@@ -5,10 +5,15 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import subprocess
 import sys
-import tomllib
 import unittest
+
+try:
+    import tomllib
+except ModuleNotFoundError:  # Python 3.10 stdlib has no tomllib
+    tomllib = None
 
 _REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 _INTEGRATIONS_DIR = os.path.join(_REPO_ROOT, "integrations")
@@ -23,7 +28,18 @@ class TestV320DistributionAndCI(unittest.TestCase):
         pyproject_path = os.path.join(_REPO_ROOT, "pyproject.toml")
         self.assertTrue(os.path.isfile(pyproject_path))
         with open(pyproject_path, "rb") as f:
-            data = tomllib.load(f)
+            raw = f.read()
+        if tomllib is None:
+            # Python 3.10 fallback: verify the same fields with strict patterns.
+            text = raw.decode("utf-8")
+            self.assertRegex(text, r'(?m)^name\s*=\s*"brick-by-brick"')
+            m = re.search(r'(?m)^version\s*=\s*"([^"]+)"', text)
+            self.assertIn(m.group(1) if m else None, ("3.2.0", "3.3.0", "3.4.0", "3.5.0", "4.0.0", "5.0.0"))
+            self.assertRegex(text, r"(?m)^dependencies\s*=\s*\[\s*\]")
+            self.assertRegex(text, r'(?m)^b2b\s*=\s*"runtime\.b2b_runtime:main"')
+            self.assertRegex(text, r'(?m)^b2b-mcp\s*=\s*"integrations\.mcp_server:cli_main"')
+            return
+        data = tomllib.loads(raw.decode("utf-8"))
         proj = data["project"]
         self.assertEqual(proj["name"], "brick-by-brick")
         self.assertIn(proj["version"], ("3.2.0", "3.3.0", "3.4.0", "3.5.0", "4.0.0", "5.0.0"))
