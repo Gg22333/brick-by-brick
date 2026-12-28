@@ -1,0 +1,23 @@
+# brick-by-brick runtime & control isolation
+.b2b/
+.b2b.lock
+*_ckpt_latest.zip
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.venv/
+venv/
+dist/
+
+# OS & editor scratch
+.DS_Store
+Thumbs.db
+*.tmp
+*.bak
+*.swp
+*.swo
+.vscode/
+.idea/

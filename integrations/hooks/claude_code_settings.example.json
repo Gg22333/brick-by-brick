@@ -1,0 +1,25 @@
+{
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Edit|Write|MultiEdit",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 /absolute/path/to/brick-by-brick/integrations/hooks/b2b_hook_guard.py --mode pre-tool"
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 /absolute/path/to/brick-by-brick/integrations/hooks/b2b_hook_guard.py --mode stop"
+          }
+        ]
+      }
+    ]
+  }
+}

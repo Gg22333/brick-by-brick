@@ -1,0 +1,757 @@
+<!doctype html>
+<html lang="en" data-lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>brick-by-brick — Zero-dependency durable execution kernel</title>
+  <meta name="description" content="brick-by-brick v2.2.0 is a zero-dependency durable execution kernel for long LLM tasks: pure-Markdown Track A, stdlib Python Track B, hash-chained ledger, Time-Travel, MCP and Fail-Closed hooks.">
+  <meta property="og:title" content="brick-by-brick — Durable work, brick by brick.">
+  <meta property="og:description" content="Zero-dependency durable execution kernel for long LLM tasks. 25 unit tests, 7 MCP tools, Fail-Closed hooks, offline docs.">
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="https://gg22333.github.io/brick-by-brick/">
+  <meta property="og:image" content="https://gg22333.github.io/brick-by-brick/social-preview.svg">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="assets/styles.css">
+</head>
+<body>
+  <a class="skip-link" href="#main"><span class="i18n en">Skip to content</span><span class="i18n zh">跳到正文</span></a>
+
+  <header class="site-header">
+    <nav class="nav container" aria-label="Primary navigation">
+      <a class="brand" href="#top" aria-label="brick-by-brick home">
+        <svg class="brand-mark" viewBox="0 0 26 26" aria-hidden="true" focusable="false">
+          <rect width="26" height="26" fill="#151515"></rect>
+          <rect x="4" y="5" width="8" height="5" fill="#f4f1ea"></rect>
+          <rect x="14" y="5" width="8" height="5" fill="#c74526"></rect>
+          <rect x="9" y="11" width="8" height="5" fill="#f4f1ea"></rect>
+          <rect x="4" y="17" width="8" height="5" fill="#c74526"></rect>
+          <rect x="14" y="17" width="8" height="5" fill="#f4f1ea"></rect>
+        </svg>
+        <span>brick-by-brick</span>
+      </a>
+
+      <button class="nav-toggle" type="button" aria-expanded="false" aria-controls="primary-nav">
+        <span class="nav-toggle-bars" aria-hidden="true"><i></i><i></i><i></i></span>
+        <span class="i18n en">Menu</span><span class="i18n zh">菜单</span>
+      </button>
+
+      <div class="nav-links" id="primary-nav">
+        <a href="#case-study"><span class="i18n en">Case Study</span><span class="i18n zh">案例</span></a>
+        <a href="#architecture"><span class="i18n en">Architecture</span><span class="i18n zh">架构</span></a>
+        <a href="#primitives"><span class="i18n en">Primitives</span><span class="i18n zh">核心原语</span></a>
+        <a href="#mcp-hooks"><span class="i18n en">MCP &amp; Hooks</span><span class="i18n zh">MCP 与 Hook</span></a>
+        <a href="#quickstart"><span class="i18n en">Quickstart</span><span class="i18n zh">快速开始</span></a>
+        <div class="lang-switch" role="group" aria-label="Language">
+          <button class="lang-btn" type="button" data-lang-btn="zh" aria-pressed="false">中文</button>
+          <button class="lang-btn" type="button" data-lang-btn="en" aria-pressed="true">EN</button>
+        </div>
+        <a class="btn btn-small" href="https://github.com/Gg22333/brick-by-brick" target="_blank" rel="noopener noreferrer">GitHub ↗</a>
+      </div>
+    </nav>
+  </header>
+
+  <main id="main">
+    <section class="hero" id="top">
+      <div class="container hero-grid">
+        <div>
+          <p class="eyebrow"><span class="i18n en">v2.2.0 · durable execution kernel</span><span class="i18n zh">v2.2.0 · 持久化执行内核</span></p>
+          <h1>
+            <span class="i18n en">Durable work,<br><span class="headline-accent">brick by brick.</span></span>
+            <span class="i18n zh">长任务持久化，<br><span class="headline-accent">一砖一验证。</span></span>
+          </h1>
+          <p class="lede i18n en">A zero-dependency execution kernel for long LLM tasks and large-I/O workflows. Keep the rules in Markdown, keep the state in a hash-chained ledger, and recover to the last verified brick when a long run drifts.</p>
+          <p class="lede i18n zh">面向长链路 LLM 任务与大输入输出工作流的零依赖执行内核。规则留在 Markdown，状态写入哈希链账本；任务漂移时，回到上一块已验证的砖。</p>
+
+          <div class="cta-row">
+            <a class="btn btn-primary" href="#quickstart"><span class="i18n en">Quickstart</span><span class="i18n zh">快速开始</span></a>
+            <a class="btn" href="https://github.com/Gg22333/brick-by-brick" target="_blank" rel="noopener noreferrer"><span class="i18n en">GitHub Repo</span><span class="i18n zh">GitHub 仓库</span></a>
+            <a class="btn btn-accent" href="https://github.com/Gg22333/brick-by-brick/releases/download/v2.2.0/brick-by-brick-v2.2.0-runtime.zip"><span class="i18n en">Download v2.2.0</span><span class="i18n zh">下载 v2.2.0</span></a>
+          </div>
+
+          <ul class="hero-facts">
+            <li><strong>0</strong><span class="i18n en">third-party dependencies</span><span class="i18n zh">第三方依赖</span></li>
+            <li><strong>25</strong><span class="i18n en">unit tests on CI</span><span class="i18n zh">个单测进入 CI</span></li>
+            <li><strong>7</strong><span class="i18n en">MCP stdio tools</span><span class="i18n zh">个 MCP stdio 工具</span></li>
+          </ul>
+        </div>
+
+        <div class="hero-terminal">
+          <div class="terminal-card">
+            <div class="terminal-bar">
+              <span class="terminal-title"><span class="terminal-dots" aria-hidden="true"><i></i><i></i><i></i></span>brick-by-brick / quickstart</span>
+              <button class="copy-btn" type="button" data-copy-target="hero-command"><span class="i18n en">Copy</span><span class="i18n zh">复制</span></button>
+            </div>
+            <pre id="hero-command"><code>python3 examples/demo_crash_vs_b2b.py</code></pre>
+          </div>
+          <div class="hero-note">
+            <span><span class="i18n en">Python 3.10+</span><span class="i18n zh">Python 3.10+</span></span>
+            <span><span class="i18n en">no pip install</span><span class="i18n zh">零 pip 安装</span></span>
+            <span><span class="i18n en">offline docs</span><span class="i18n zh">离线主页</span></span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="case-study">
+      <div class="container">
+        <div class="section-head">
+          <div>
+            <span class="section-kicker"><span class="i18n en">01 / 1-second case study</span><span class="i18n zh">01 / 1 秒真实案例</span></span>
+            <h2><span class="i18n en">Same agent. One invariant. One bad turn.</span><span class="i18n zh">同一个 Agent，同一条约束，一次写坏。</span></h2>
+          </div>
+          <p class="section-intro i18n en">The agent was told to keep an HTML app offline-only. On turn 4 it injected a forbidden CDN script and truncated the file. Left: no guardrail. Right: the actual v2.2.0 runtime output.</p>
+          <p class="section-intro i18n zh">任务是构建一个严格离线的 HTML 应用。第 4 轮模型忘记约束，写入违禁 CDN 脚本并截断文件。左边是没有护栏的结果，右边是 v2.2.0 运行时的真实输出。</p>
+        </div>
+
+        <div class="case-grid">
+          <div class="terminal-card case-card case-card--bad">
+            <div class="terminal-bar">
+              <span class="terminal-title"><span class="terminal-dots" aria-hidden="true"><i></i><i></i><i></i></span>Without brick-by-brick <span class="case-tag bad">DRIFT</span></span>
+            </div>
+            <pre><code>=== CASE STUDY: WITHOUT BRICK-BY-BRICK ===
+  CDN leak undetected : True
+  Rollback available  : False
+  Corrupted file left : &lt;html&gt;&lt;body&gt;&lt;script src="https://cdn.example.com/lib.js"&gt;&lt;/script&gt;&lt;h1&gt;Broken</code></pre>
+          </div>
+
+          <div class="terminal-card case-card case-card--good">
+            <div class="terminal-bar">
+              <span class="terminal-title"><span class="terminal-dots" aria-hidden="true"><i></i><i></i><i></i></span>With brick-by-brick v2.2.0 <span class="case-tag good">GUARDED</span></span>
+            </div>
+            <pre><code>=== CASE STUDY: WITH BRICK-BY-BRICK v2.2.0 ===
+  ORIGIN_SHA256       : 212801375df4
+  T01 checkpoint      : ckpt_T01.zip
+  T02 drift blocked   : True (REJECTED (forbid_regex matched))
+  Time-Travel rollback: TIME_TRAVEL_RECOVERY -&gt; &lt;!doctype html&gt;&lt;html&gt;&lt;body&gt;&lt;h1&gt;Offline App v1&lt;/h1&gt;&lt;/body&gt;&lt;/html&gt;
+  T02 rerun cache hit : True
+  Scoped handoff      : handoff_T03.json
+  T03 GATE_POLICY     : paused=True
+  Ledger integrity    : chain_ok=True (events=9)</code></pre>
+          </div>
+        </div>
+
+        <div class="copy-row">
+          <code>python3 examples/demo_crash_vs_b2b.py</code>
+          <button class="copy-btn" type="button" data-copy-target="case-command"><span class="i18n en">Copy command</span><span class="i18n zh">复制命令</span></button>
+          <pre id="case-command" hidden><code>python3 examples/demo_crash_vs_b2b.py</code></pre>
+        </div>
+        <p class="callout i18n en">All numbers above are from <code>examples/CASE_STUDY_DRIFT_RECOVERY.md</code> and reproduced locally by the zero-dependency demo script: storage, handoff, and GATE_POLICY pause all happen inside an isolated temporary directory.</p>
+        <p class="callout i18n zh">以上数字均来自 <code>examples/CASE_STUDY_DRIFT_RECOVERY.md</code>，并由零依赖演示脚本在隔离临时目录中实测复现：回退、交接与 GATE_POLICY 暂停都不会污染仓库。</p>
+      </div>
+    </section>
+
+    <section class="section" id="architecture">
+      <div class="container">
+        <div class="section-head">
+          <div>
+            <span class="section-kicker"><span class="i18n en">02 / architecture</span><span class="i18n zh">02 / 双轨架构</span></span>
+            <h2><span class="i18n en">Two tracks. One source of truth.</span><span class="i18n zh">双轨并行，单一事实源。</span></h2>
+          </div>
+          <p class="section-intro i18n en">Track A stays pure Markdown for web chat. Track B stays local and stdlib-only. The optional integrations layer speaks MCP over stdio and runs a Fail-Closed guard before writes.</p>
+          <p class="section-intro i18n zh">Track A 保持纯 Markdown，可直接用于网页端；Track B 只依赖本地 Python 标准库。可选集成层通过 stdio 提供 MCP 工具，并在写入前执行 Fail-Closed 守卫。</p>
+        </div>
+
+        <div class="diagram-shell">
+          <div class="diagram-scroll">
+            <svg class="architecture-svg" viewBox="0 0 1120 620" role="img" aria-labelledby="arch-svg-title arch-svg-desc">
+              <title id="arch-svg-title">brick-by-brick dual-track architecture with MCP and hooks</title>
+              <desc id="arch-svg-desc">Track A pure Markdown SKILL.md and Track B local stdlib runtime connect to an agent host through an MCP stdio server and a Fail-Closed hook guard.</desc>
+              <defs>
+                <marker id="arrow" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+                  <path d="M0 0 L10 5 L0 10 z" fill="#151515"></path>
+                </marker>
+                <marker id="arrow-blue" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+                  <path d="M0 0 L10 5 L0 10 z" fill="#2155cd"></path>
+                </marker>
+              </defs>
+
+              <rect class="arch-box" x="20" y="40" width="345" height="150" rx="4"></rect>
+              <text class="arch-title i18n en" x="38" y="67">Track A · Pure Markdown</text>
+              <text class="arch-title i18n zh" x="38" y="67">Track A · 纯 Markdown</text>
+              <text class="arch-code" x="38" y="95">SKILL.md</text>
+              <text class="arch-subtitle i18n en" x="118" y="95">no scripts required</text>
+              <text class="arch-subtitle i18n zh" x="118" y="95">零脚本可用</text>
+              <text class="arch-subtitle" x="38" y="121">B2B_ORIGIN.md · B2B_STATE.md</text>
+              <text class="arch-subtitle i18n en" x="38" y="147">Mandatory visible outputs · Evidence Triple</text>
+              <text class="arch-subtitle i18n zh" x="38" y="147">强制可见输出 · Evidence Triple</text>
+              <text class="arch-subtitle i18n en" x="38" y="169">web chat / Mode B / light tier</text>
+              <text class="arch-subtitle i18n zh" x="38" y="169">网页端 / Mode B / light 档</text>
+
+              <rect class="arch-box" x="20" y="235" width="400" height="345" rx="4"></rect>
+              <text class="arch-title i18n en" x="38" y="263">Track B · Local runtime</text>
+              <text class="arch-title i18n zh" x="38" y="263">Track B · 本地运行时</text>
+
+              <rect class="arch-subbox" x="38" y="282" width="168" height="68" rx="3"></rect>
+              <text class="arch-code" x="49" y="307">events.jsonl</text>
+              <text class="arch-subtitle" x="49" y="328">SHA-256 hash chain</text>
+              <rect class="arch-subbox" x="216" y="282" width="184" height="68" rx="3"></rect>
+              <text class="arch-code" x="227" y="307">runtime.db</text>
+              <text class="arch-subtitle" x="227" y="328">SQLite WAL projection</text>
+
+              <rect class="arch-subbox" x="38" y="365" width="168" height="68" rx="3"></rect>
+              <text class="arch-code" x="49" y="390">verify_gate.py</text>
+              <text class="arch-subtitle" x="49" y="411">input_hash cache</text>
+              <rect class="arch-subbox" x="216" y="365" width="184" height="68" rx="3"></rect>
+              <text class="arch-code" x="227" y="390">recovery_engine.py</text>
+              <text class="arch-subtitle" x="227" y="411">Time-Travel rollback</text>
+
+              <rect class="arch-subbox" x="38" y="448" width="168" height="68" rx="3"></rect>
+              <text class="arch-code" x="49" y="473">context_gateway.py</text>
+              <text class="arch-subtitle" x="49" y="494">scoped handoff</text>
+              <rect class="arch-subbox" x="216" y="448" width="184" height="68" rx="3"></rect>
+              <text class="arch-code" x="227" y="473">LedgerRuntime</text>
+              <text class="arch-subtitle" x="227" y="494">fsync + atomic lock</text>
+
+              <text class="arch-subtitle i18n en" x="38" y="552">release/ artifact + gitignored .b2b/ state</text>
+              <text class="arch-subtitle i18n zh" x="38" y="552">release/ 产物 + gitignored .b2b/ 状态</text>
+              <text class="arch-subtitle" x="38" y="572">Fail-Closed · path boundary · ZIP safety</text>
+
+              <rect class="arch-box" x="700" y="40" width="400" height="150" rx="4"></rect>
+              <text class="arch-title i18n en" x="720" y="67">Agent host</text>
+              <text class="arch-title i18n zh" x="720" y="67">Agent 宿主</text>
+              <text class="arch-subtitle" x="720" y="97">Claude Code · Cursor · Codex</text>
+              <text class="arch-subtitle i18n en" x="720" y="124">Skips rules across turns</text>
+              <text class="arch-subtitle i18n zh" x="720" y="124">多轮对话中遗忘约束</text>
+              <text class="arch-subtitle i18n en" x="720" y="148">Writes files · calls tools</text>
+              <text class="arch-subtitle i18n zh" x="720" y="148">写入文件 · 调用工具</text>
+
+              <rect class="arch-box" x="642" y="235" width="458" height="345" rx="4"></rect>
+              <text class="arch-title i18n en" x="662" y="263">Integrations · zero dependencies</text>
+              <text class="arch-title i18n zh" x="662" y="263">Integrations · 零依赖包装层</text>
+
+              <rect class="arch-accent-blue" x="662" y="282" width="418" height="102" rx="3"></rect>
+              <text class="arch-title" x="678" y="308">MCP stdio Server</text>
+              <text class="arch-subtitle" x="678" y="330">JSON-RPC 2.0 · 7 tools</text>
+              <text class="arch-subtitle" x="678" y="351">status · event · transition · verify</text>
+              <text class="arch-subtitle" x="678" y="370">checkpoint · recover · handoff</text>
+
+              <rect class="arch-accent-orange" x="662" y="404" width="418" height="124" rx="3"></rect>
+              <text class="arch-title" x="678" y="430">Hook Guard · Fail-Closed</text>
+              <text class="arch-subtitle" x="678" y="452">PreToolUse / Stop</text>
+              <text class="arch-subtitle" x="678" y="474">exit 0 = allow · exit 2 = block</text>
+              <text class="arch-subtitle" x="678" y="496">hash chain · live lock · dirty lock</text>
+              <text class="arch-subtitle" x="678" y="515">no .b2b/ = immediate allow</text>
+
+              <path class="arch-line-dashed" d="M365 115 H690"></path>
+              <text class="arch-subtitle i18n en" x="438" y="103">rules &amp; checkpoints</text>
+              <text class="arch-subtitle i18n zh" x="438" y="103">规则与检查点</text>
+
+              <path class="arch-line-dashed" d="M662 333 H432"></path>
+              <text class="arch-subtitle" x="478" y="320">JSON-RPC / stdio</text>
+
+              <path class="arch-line" d="M900 190 V223"></path>
+              <text class="arch-subtitle i18n en" x="911" y="212">tool calls</text>
+              <text class="arch-subtitle i18n zh" x="911" y="212">工具调用</text>
+
+              <path class="arch-line" d="M662 466 H432"></path>
+              <text class="arch-subtitle i18n en" x="468" y="453">audit before write</text>
+              <text class="arch-subtitle i18n zh" x="468" y="453">写入前审计</text>
+            </svg>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="primitives">
+      <div class="container">
+        <div class="section-head">
+          <div>
+            <span class="section-kicker"><span class="i18n en">03 / core primitives</span><span class="i18n zh">03 / 核心原语</span></span>
+            <h2><span class="i18n en">Six mechanisms that make retries safe.</span><span class="i18n zh">六个让重试与恢复可控的机制。</span></h2>
+          </div>
+          <p class="section-intro i18n en">Every tab pairs a design rule with a real CLI command from the v2.2.0 runtime. Copy the snippet and run it in a project root.</p>
+          <p class="section-intro i18n zh">每个标签都把机制说明与 v2.2.0 运行时的真实 CLI 命令放在一起。复制命令即可在项目根目录执行。</p>
+        </div>
+
+        <div class="tab-list" role="tablist" aria-label="Core primitives" data-tablist="primitives">
+          <button class="tab-btn" type="button" role="tab" id="prim-tab-ledger" aria-controls="prim-ledger" aria-selected="true" tabindex="0"><span class="tab-index">01</span><span><span class="i18n en">Hash-chained ledger</span><span class="i18n zh">哈希链账本</span></span></button>
+          <button class="tab-btn" type="button" role="tab" id="prim-tab-idem" aria-controls="prim-idem" aria-selected="false" tabindex="-1"><span class="tab-index">02</span><span><span class="i18n en">Idempotency keys</span><span class="i18n zh">幂等键</span></span></button>
+          <button class="tab-btn" type="button" role="tab" id="prim-tab-gate" aria-controls="prim-gate" aria-selected="false" tabindex="-1"><span class="tab-index">03</span><span><span class="i18n en">GATE_POLICY</span><span class="i18n zh">GATE_POLICY 门禁</span></span></button>
+          <button class="tab-btn" type="button" role="tab" id="prim-tab-travel" aria-controls="prim-travel" aria-selected="false" tabindex="-1"><span class="tab-index">04</span><span><span class="i18n en">Brick Time-Travel</span><span class="i18n zh">Brick 级 Time-Travel</span></span></button>
+          <button class="tab-btn" type="button" role="tab" id="prim-tab-cache" aria-controls="prim-cache" aria-selected="false" tabindex="-1"><span class="tab-index">05</span><span><span class="i18n en">input_hash cache</span><span class="i18n zh">input_hash 缓存</span></span></button>
+          <button class="tab-btn" type="button" role="tab" id="prim-tab-handoff" aria-controls="prim-handoff" aria-selected="false" tabindex="-1"><span class="tab-index">06</span><span><span class="i18n en">Scoped handoff</span><span class="i18n zh">精简 Handoff</span></span></button>
+        </div>
+
+        <div class="tab-panel" id="prim-ledger" role="tabpanel" aria-labelledby="prim-tab-ledger">
+          <div class="primitive-panel">
+            <div class="primitive-copy">
+              <h3><span class="i18n en">Tamper-evident event log</span><span class="i18n zh">可验篡改的事件账本</span></h3>
+              <p class="i18n en">Every durable event appends to <code>.b2b/events.jsonl</code> with a sequence number, previous hash, and canonical SHA-256 event hash. Writes flush and <code>fsync</code>; SQLite is only a WAL-backed projection.</p>
+              <p class="i18n zh">每个持久事件都追加写入 <code>.b2b/events.jsonl</code>，包含序号、前一条哈希与规范化 SHA-256 事件哈希。写入执行 <code>flush</code> 与 <code>fsync</code>；SQLite 只是 WAL 投影。</p>
+              <ul>
+                <li><span class="i18n en">Corrupted chain halts recovery instead of rebuilding over it.</span><span class="i18n zh">链损坏时直接停止恢复，不覆盖原账本。</span></li>
+                <li><span class="i18n en">MCP tool: <code>b2b_status</code> checks chain and projection consistency.</span><span class="i18n zh">MCP 工具：<code>b2b_status</code> 检查哈希链与投影一致性。</span></li>
+              </ul>
+            </div>
+            <div class="code-stack">
+              <div class="code-block">
+                <div class="terminal-bar">
+                  <span class="terminal-title"><span class="terminal-dots" aria-hidden="true"><i></i><i></i><i></i></span>CLI / Track B</span>
+                  <button class="copy-btn" type="button" data-copy-target="code-ledger"><span class="i18n en">Copy</span><span class="i18n zh">复制</span></button>
+                </div>
+                <pre id="code-ledger"><code>python3 runtime/b2b_runtime.py event . --type CHECKPOINT_NOTE --brick T01 --idempotency-key T01:note
+python3 runtime/b2b_runtime.py rebuild .</code></pre>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="tab-panel" id="prim-idem" role="tabpanel" aria-labelledby="prim-tab-idem" hidden>
+          <div class="primitive-panel">
+            <div class="primitive-copy">
+              <h3><span class="i18n en">Safe retries, not duplicate side effects</span><span class="i18n zh">安全重试，不重复副作用</span></h3>
+              <p class="i18n en">Attach a deterministic <code>idempotency_key</code> to a durable event or transition. Repeating the same key with the same event shape returns the recorded event with <code>deduplicated=True</code>; changing the payload raises a conflict.</p>
+              <p class="i18n zh">为持久事件或状态转换附上确定性的 <code>idempotency_key</code>。同键同结构重放会返回原事件并标记 <code>deduplicated=True</code>；同键不同载荷会报冲突。</p>
+              <ul>
+                <li><span class="i18n en">Recommended key shape: <code>&lt;brick_id&gt;:&lt;action&gt;:&lt;step&gt;</code>.</span><span class="i18n zh">推荐键格式：<code>&lt;brick_id&gt;:&lt;action&gt;:&lt;step&gt;</code>。</span></li>
+                <li><span class="i18n en">MCP tool: <code>b2b_event</code> / <code>b2b_transition</code> accept <code>idempotency_key</code>.</span><span class="i18n zh">MCP 工具：<code>b2b_event</code> / <code>b2b_transition</code> 均接受 <code>idempotency_key</code>。</span></li>
+              </ul>
+            </div>
+            <div class="code-stack">
+              <div class="code-block">
+                <div class="terminal-bar">
+                  <span class="terminal-title"><span class="terminal-dots" aria-hidden="true"><i></i><i></i><i></i></span>CLI / idempotent transition</span>
+                  <button class="copy-btn" type="button" data-copy-target="code-idem"><span class="i18n en">Copy</span><span class="i18n zh">复制</span></button>
+                </div>
+                <pre id="code-idem"><code>python3 runtime/b2b_runtime.py transition . \
+  --brick T01 --from-state READY --to-state RUNNING \
+  --idempotency-key T01:start
+# Repeat the same command: the event is returned with "deduplicated": true</code></pre>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="tab-panel" id="prim-gate" role="tabpanel" aria-labelledby="prim-tab-gate" hidden>
+          <div class="primitive-panel">
+            <div class="primitive-copy">
+              <h3><span class="i18n en">Human approval as a durable state</span><span class="i18n zh">人工审批也是持久化状态</span></h3>
+              <p class="i18n en">Pass <code>--interrupt-before &lt;state-or-brick-id&gt;</code>. When the gate matches and <code>--approved</code> is absent, the runtime writes <code>HUMAN_GATE_PAUSED</code>, returns <code>gate_paused=True</code>, and exits with code <code>3</code>.</p>
+              <p class="i18n zh">传入 <code>--interrupt-before &lt;状态或 Brick ID&gt;</code>。门禁命中且未带 <code>--approved</code> 时，运行时写入 <code>HUMAN_GATE_PAUSED</code>，返回 <code>gate_paused=True</code>，CLI 退出码为 <code>3</code>。</p>
+              <ul>
+                <li><span class="i18n en">Pause before risky transitions; resume only with explicit approval.</span><span class="i18n zh">高风险转换前暂停，只有显式批准才继续。</span></li>
+                <li><span class="i18n en">MCP tool: <code>b2b_transition</code> supports <code>interrupt_before</code> and <code>approved</code>.</span><span class="i18n zh">MCP 工具：<code>b2b_transition</code> 支持 <code>interrupt_before</code> 与 <code>approved</code>。</span></li>
+              </ul>
+            </div>
+            <div class="code-stack">
+              <div class="code-block">
+                <div class="terminal-bar">
+                  <span class="terminal-title"><span class="terminal-dots" aria-hidden="true"><i></i><i></i><i></i></span>CLI / human gate</span>
+                  <button class="copy-btn" type="button" data-copy-target="code-gate"><span class="i18n en">Copy</span><span class="i18n zh">复制</span></button>
+                </div>
+                <pre id="code-gate"><code>python3 runtime/b2b_runtime.py transition . \
+  --brick T03 --from-state READY --to-state RUNNING \
+  --interrupt-before T03
+# exits 3 with gate_paused=true; add --approved to continue</code></pre>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="tab-panel" id="prim-travel" role="tabpanel" aria-labelledby="prim-tab-travel" hidden>
+          <div class="primitive-panel">
+            <div class="primitive-copy">
+              <h3><span class="i18n en">Rollback to a verified brick, atomically</span><span class="i18n zh">原子回退到已验收的 Brick</span></h3>
+              <p class="i18n en"><code>checkpoint</code> writes a per-brick ZIP of <code>release/</code> plus a <code>CHECKPOINT_SAVED</code> ledger event. <code>recover --target-brick</code> verifies the hash chain and origin hash first, then validates ZIP CRC and Zip-Slip boundaries before a staged atomic swap.</p>
+              <p class="i18n zh"><code>checkpoint</code> 会把 <code>release/</code> 打成 Brick 级 ZIP，并追加 <code>CHECKPOINT_SAVED</code> 账本事件。<code>recover --target-brick</code> 先校验哈希链与 origin 哈希，再检查 ZIP CRC 与 Zip-Slip 边界，最后执行暂存式原子替换。</p>
+              <ul>
+                <li><span class="i18n en">Bad chain or origin mismatch returns <code>FAIL_CLOSED_MANUAL_RECOVERY</code>.</span><span class="i18n zh">坏链或 origin 失配时返回 <code>FAIL_CLOSED_MANUAL_RECOVERY</code>。</span></li>
+                <li><span class="i18n en">MCP tool: <code>b2b_checkpoint</code> / <code>b2b_recover</code>.</span><span class="i18n zh">MCP 工具：<code>b2b_checkpoint</code> / <code>b2b_recover</code>。</span></li>
+              </ul>
+            </div>
+            <div class="code-stack">
+              <div class="code-block">
+                <div class="terminal-bar">
+                  <span class="terminal-title"><span class="terminal-dots" aria-hidden="true"><i></i><i></i><i></i></span>CLI / Time-Travel</span>
+                  <button class="copy-btn" type="button" data-copy-target="code-travel"><span class="i18n en">Copy</span><span class="i18n zh">复制</span></button>
+                </div>
+                <pre id="code-travel"><code>python3 runtime/b2b_runtime.py checkpoint . --brick T01
+python3 runtime/b2b_runtime.py recover . \
+  --origin-sha256 &lt;ORIGIN_SHA256&gt; --target-brick T01 --apply-rollback</code></pre>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="tab-panel" id="prim-cache" role="tabpanel" aria-labelledby="prim-tab-cache" hidden>
+          <div class="primitive-panel">
+            <div class="primitive-copy">
+              <h3><span class="i18n en">Skip unchanged verification, safely</span><span class="i18n zh">输入未变就安全跳过重验</span></h3>
+              <p class="i18n en"><code>verify_gate.py</code> hashes file contents, origin hash, forbid regex, check command, and shell setting into an <code>input_hash</code>. Only a prior <code>VERIFIED</code> receipt is reusable; any input or option change produces a cache miss.</p>
+              <p class="i18n zh"><code>verify_gate.py</code> 会把文件内容哈希、origin 哈希、禁配正则、检查命令与 shell 开关一起算入 <code>input_hash</code>。只有此前为 <code>VERIFIED</code> 的回执可复用；任何输入或选项变化都会缓存未命中。</p>
+              <ul>
+                <li><span class="i18n en">Force a fresh run with <code>--no-cache</code> (MCP: <code>no_cache: true</code>).</span><span class="i18n zh">用 <code>--no-cache</code> 强制重验（MCP：<code>no_cache: true</code>）。</span></li>
+                <li><span class="i18n en">MCP tool: <code>b2b_verify</code>.</span><span class="i18n zh">MCP 工具：<code>b2b_verify</code>。</span></li>
+                <li><span class="i18n en">Path traversal is rejected before reading the target.</span><span class="i18n zh">读取目标前先拒绝越界路径。</span></li>
+              </ul>
+            </div>
+            <div class="code-stack">
+              <div class="code-block">
+                <div class="terminal-bar">
+                  <span class="terminal-title"><span class="terminal-dots" aria-hidden="true"><i></i><i></i><i></i></span>CLI / verification cache</span>
+                  <button class="copy-btn" type="button" data-copy-target="code-cache"><span class="i18n en">Copy</span><span class="i18n zh">复制</span></button>
+                </div>
+                <pre id="code-cache"><code>python3 runtime/b2b_runtime.py verify . --brick T02 --files release/index.html \
+  --forbid-regex "fetch\(|https://cdn\." --origin-sha256 &lt;ORIGIN_SHA256&gt;
+# Run the identical command again: the response has "cache_hit": true</code></pre>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="tab-panel" id="prim-handoff" role="tabpanel" aria-labelledby="prim-tab-handoff" hidden>
+          <div class="primitive-panel">
+            <div class="primitive-copy">
+              <h3><span class="i18n en">Give the next brick facts, not the whole chat</span><span class="i18n zh">给下一块砖事实，不给整段聊天</span></h3>
+              <p class="i18n en"><code>handoff</code> writes <code>.b2b/contexts/handoff_&lt;ID&gt;.json</code> containing only <code>ORIGIN_ANCHORS</code>, declared dependency facts, and <code>DEAD_ENDS</code>, clipped to the requested character budget.</p>
+              <p class="i18n zh"><code>handoff</code> 生成 <code>.b2b/contexts/handoff_&lt;ID&gt;.json</code>，只包含 <code>ORIGIN_ANCHORS</code>、声明的依赖事实与 <code>DEAD_ENDS</code>，并按字符预算裁剪。</p>
+              <ul>
+                <li><span class="i18n en">Declare dependencies explicitly with <code>--deps T01 T02</code>.</span><span class="i18n zh">用 <code>--deps T01 T02</code> 显式声明依赖。</span></li>
+                <li><span class="i18n en">MCP tool: <code>b2b_handoff</code>.</span><span class="i18n zh">MCP 工具：<code>b2b_handoff</code>。</span></li>
+              </ul>
+            </div>
+            <div class="code-stack">
+              <div class="code-block">
+                <div class="terminal-bar">
+                  <span class="terminal-title"><span class="terminal-dots" aria-hidden="true"><i></i><i></i><i></i></span>CLI / scoped handoff</span>
+                  <button class="copy-btn" type="button" data-copy-target="code-handoff"><span class="i18n en">Copy</span><span class="i18n zh">复制</span></button>
+                </div>
+                <pre id="code-handoff"><code>python3 runtime/b2b_runtime.py handoff . --next-brick T03 --deps T01 T02 --max-chars 2000</code></pre>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="mcp-hooks">
+      <div class="container">
+        <div class="section-head">
+          <div>
+            <span class="section-kicker"><span class="i18n en">04 / integrations</span><span class="i18n zh">04 / 原生集成</span></span>
+            <h2><span class="i18n en">MCP tools and a guard that says no.</span><span class="i18n zh">MCP 工具，加一个敢说“不”的守卫。</span></h2>
+          </div>
+          <p class="section-intro i18n en">The integrations stay in the same zero-dependency stdlib envelope. No daemon, no network listener: a JSON-RPC 2.0 stdio server and one small hook script.</p>
+          <p class="section-intro i18n zh">集成层同样保持零依赖标准库边界：没有守护进程，没有网络监听，只有一个 JSON-RPC 2.0 stdio 服务和一个很小的 Hook 脚本。</p>
+        </div>
+
+        <div class="mcp-grid">
+          <div class="info-card">
+            <h3><span class="i18n en">MCP stdio Server</span><span class="i18n zh">MCP stdio 服务器</span></h3>
+            <p class="i18n en"><code>integrations/mcp_server.py</code> speaks JSON-RPC 2.0 over stdio and exposes 7 tools backed directly by <code>runtime/</code>.</p>
+            <p class="i18n zh"><code>integrations/mcp_server.py</code> 通过 stdio 说 JSON-RPC 2.0，直接暴露 7 个由 <code>runtime/</code> 支撑的工具。</p>
+            <ul class="tool-list">
+              <li><code>b2b_status</code><span><span class="i18n en">Check chain integrity, projection consistency, and latest event.</span><span class="i18n zh">检查链完整性、投影一致性与最新事件。</span></span></li>
+              <li><code>b2b_event</code><span><span class="i18n en">Append an audited event; optional idempotency key.</span><span class="i18n zh">追加审计事件，可选幂等键。</span></span></li>
+              <li><code>b2b_transition</code><span><span class="i18n en">Guarded state transition with optional GATE_POLICY.</span><span class="i18n zh">带校验的状态转换，可选 GATE_POLICY。</span></span></li>
+              <li><code>b2b_verify</code><span><span class="i18n en">Path-bounded verification and input_hash cache.</span><span class="i18n zh">路径边界校验与 input_hash 缓存。</span></span></li>
+              <li><code>b2b_checkpoint</code><span><span class="i18n en">Save a per-brick release/ snapshot.</span><span class="i18n zh">保存 Brick 级 release/ 快照。</span></span></li>
+              <li><code>b2b_recover</code><span><span class="i18n en">Fail-Closed audit and optional atomic rollback.</span><span class="i18n zh">Fail-Closed 审计与可选原子回退。</span></span></li>
+              <li><code>b2b_handoff</code><span><span class="i18n en">Generate a budget-capped downstream handoff JSON.</span><span class="i18n zh">生成预算受限的下游交接 JSON。</span></span></li>
+            </ul>
+          </div>
+
+          <div class="info-card">
+            <h3><span class="i18n en">Fail-Closed Hook Guard</span><span class="i18n zh">Fail-Closed Hook 守卫</span></h3>
+            <p class="i18n en"><code>integrations/hooks/b2b_hook_guard.py</code> runs before writes or at stop time. A clean project passes; a broken runtime cannot quietly continue.</p>
+            <p class="i18n zh"><code>integrations/hooks/b2b_hook_guard.py</code> 在写入前或回合结束时运行。干净项目直接放行；损坏的运行时不能悄悄继续。</p>
+            <div class="exit-grid">
+              <div class="exit-card exit-card--allow"><strong>0</strong><span><span class="i18n en">Allow: clean chain, or no .b2b/ active.</span><span class="i18n zh">放行：链完整，或项目未启用 .b2b/。</span></span></div>
+              <div class="exit-card exit-card--block"><strong>2</strong><span><span class="i18n en">Block: corrupted chain, dirty lock, or live foreign lock.</span><span class="i18n zh">拦截：坏链、脏锁或活的外部锁。</span></span></div>
+            </div>
+            <ul class="hook-points">
+              <li><span class="i18n en"><code>--mode pre-tool</code>: checks the hash chain and lock files.</span><span class="i18n zh"><code>--mode pre-tool</code>：检查哈希链与锁文件。</span></li>
+              <li><span class="i18n en"><code>--mode stop</code>: checks the hash chain only.</span><span class="i18n zh"><code>--mode stop</code>：只检查哈希链。</span></li>
+              <li><span class="i18n en">Hook templates: <a href="https://github.com/Gg22333/brick-by-brick/blob/main/integrations/hooks/claude_code_settings.example.json" target="_blank" rel="noopener noreferrer">Claude Code JSON</a> and <a href="https://github.com/Gg22333/brick-by-brick/blob/main/integrations/hooks/cursor_rules.example.mdc" target="_blank" rel="noopener noreferrer">Cursor rule</a>.</span><span class="i18n zh">Hook 模板：<a href="https://github.com/Gg22333/brick-by-brick/blob/main/integrations/hooks/claude_code_settings.example.json" target="_blank" rel="noopener noreferrer">Claude Code JSON</a> 与 <a href="https://github.com/Gg22333/brick-by-brick/blob/main/integrations/hooks/cursor_rules.example.mdc" target="_blank" rel="noopener noreferrer">Cursor 规则</a>。</span></li>
+            </ul>
+            <div class="code-block" style="margin-top: 16px;">
+              <div class="terminal-bar">
+                <span class="terminal-title"><span class="terminal-dots" aria-hidden="true"><i></i><i></i><i></i></span>terminal / integrations</span>
+                <button class="copy-btn" type="button" data-copy-target="hook-command"><span class="i18n en">Copy</span><span class="i18n zh">复制</span></button>
+              </div>
+              <pre id="hook-command"><code>python3 integrations/mcp_server.py
+python3 integrations/hooks/b2b_hook_guard.py --mode pre-tool --project-root .</code></pre>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="quickstart">
+      <div class="container">
+        <div class="section-head">
+          <div>
+            <span class="section-kicker"><span class="i18n en">05 / quickstart</span><span class="i18n zh">05 / 快速开始</span></span>
+            <h2><span class="i18n en">Pick the smallest path that fits.</span><span class="i18n zh">选一条最轻的接入路径。</span></h2>
+          </div>
+          <p class="section-intro i18n en">Web-only chat needs one Markdown file. Coding agents can register the MCP server and hook guard. Local projects can call the CLI directly.</p>
+          <p class="section-intro i18n zh">纯网页端只需要一个 Markdown 文件；编码 Agent 可注册 MCP Server 与 Hook 守卫；本地项目可直接调用 CLI。</p>
+        </div>
+
+        <div class="tab-list" role="tablist" aria-label="Quickstart paths" data-tablist="quickstart">
+          <button class="tab-btn" type="button" role="tab" id="qs-tab-web" aria-controls="qs-web" aria-selected="true" tabindex="0"><span class="tab-index">A</span><span><span class="i18n en">Web-only SKILL.md</span><span class="i18n zh">网页端 SKILL.md</span></span></button>
+          <button class="tab-btn" type="button" role="tab" id="qs-tab-agent" aria-controls="qs-agent" aria-selected="false" tabindex="-1"><span class="tab-index">B</span><span><span class="i18n en">Agent MCP &amp; Hooks</span><span class="i18n zh">Agent 接入 MCP &amp; Hook</span></span></button>
+          <button class="tab-btn" type="button" role="tab" id="qs-tab-cli" aria-controls="qs-cli" aria-selected="false" tabindex="-1"><span class="tab-index">C</span><span><span class="i18n en">Local CLI</span><span class="i18n zh">本地命令行</span></span></button>
+        </div>
+
+        <div class="tab-panel" id="qs-web" role="tabpanel" aria-labelledby="qs-tab-web">
+          <div class="quickstart-panel">
+            <div class="quickstart-copy">
+              <h3><span class="i18n en">Attach one Markdown file</span><span class="i18n zh">只导入一个 Markdown 文件</span></h3>
+              <p class="i18n en">For hosted web chat where Python scripts are disallowed, Track A is the entire protocol.</p>
+              <p class="i18n zh">在禁止上传 Python 脚本的托管网页端，Track A 就是完整协议。</p>
+              <ol>
+                <li><span class="i18n en">Import or attach <code>SKILL.md</code>.</span><span class="i18n zh">导入或附加 <code>SKILL.md</code>。</span></li>
+                <li><span class="i18n en">Declare <code>mode=B</code> and <code>guard_tier=light</code> in Phase 0.</span><span class="i18n zh">在 Phase 0 声明 <code>mode=B</code>、<code>guard_tier=light</code>。</span></li>
+                <li><span class="i18n en">Let the protocol freeze <code>B2B_ORIGIN.md</code> and print <code>ORIGIN_SHA256</code> before <code>T01</code>.</span><span class="i18n zh">让协议在 <code>T01</code> 前冻结 <code>B2B_ORIGIN.md</code> 并输出 <code>ORIGIN_SHA256</code>。</span></li>
+              </ol>
+              <div class="inline-link-row">
+                <a class="btn btn-small" href="https://github.com/Gg22333/brick-by-brick/blob/main/SKILL.md" target="_blank" rel="noopener noreferrer">SKILL.md ↗</a>
+                <a class="btn btn-small" href="https://raw.githubusercontent.com/Gg22333/brick-by-brick/main/SKILL.md" target="_blank" rel="noopener noreferrer">Raw ↗</a>
+              </div>
+            </div>
+            <div class="code-stack">
+              <div>
+                <p class="code-label">Track A / single-file protocol</p>
+                <div class="code-block">
+                  <div class="terminal-bar">
+                    <span class="terminal-title"><span class="terminal-dots" aria-hidden="true"><i></i><i></i><i></i></span>web chat / import target</span>
+                    <button class="copy-btn" type="button" data-copy-target="code-web"><span class="i18n en">Copy</span><span class="i18n zh">复制</span></button>
+                  </div>
+                  <pre id="code-web"><code>SKILL.md
+https://github.com/Gg22333/brick-by-brick/blob/main/SKILL.md</code></pre>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="tab-panel" id="qs-agent" role="tabpanel" aria-labelledby="qs-tab-agent" hidden>
+          <div class="quickstart-panel">
+            <div class="quickstart-copy">
+              <h3><span class="i18n en">Register MCP, then guard writes</span><span class="i18n zh">注册 MCP，再给写入加守卫</span></h3>
+              <p class="i18n en">Replace <code>/absolute/path/to/brick-by-brick</code> with the checkout path on your machine. Use <code>python</code> instead of <code>python3</code> on Windows if needed.</p>
+              <p class="i18n zh">把 <code>/absolute/path/to/brick-by-brick</code> 换成你机器上的仓库路径；Windows 上按需把 <code>python3</code> 换成 <code>python</code>。</p>
+              <ul>
+                <li><span class="i18n en">MCP JSON works for Claude Code, Cursor, Claude Desktop-compatible clients.</span><span class="i18n zh">MCP JSON 适用于 Claude Code、Cursor 以及兼容 Claude Desktop 的客户端。</span></li>
+                <li><span class="i18n en">Codex uses the same command and args in its MCP config; TOML is shown below.</span><span class="i18n zh">Codex 在其 MCP 配置里注册相同 command/args；下面给出 TOML。</span></li>
+                <li><span class="i18n en">Hook JSON mirrors <code>integrations/hooks/claude_code_settings.example.json</code>.</span><span class="i18n zh">Hook JSON 与 <code>integrations/hooks/claude_code_settings.example.json</code> 一致。</span></li>
+              </ul>
+            </div>
+            <div class="code-stack">
+              <div>
+                <p class="code-label">MCP / JSON config</p>
+                <div class="code-block">
+                  <div class="terminal-bar">
+                    <span class="terminal-title"><span class="terminal-dots" aria-hidden="true"><i></i><i></i><i></i></span>mcp.json</span>
+                    <button class="copy-btn" type="button" data-copy-target="code-mcp"><span class="i18n en">Copy</span><span class="i18n zh">复制</span></button>
+                  </div>
+                  <pre id="code-mcp"><code>{
+  "mcpServers": {
+    "brick-by-brick": {
+      "command": "python3",
+      "args": ["/absolute/path/to/brick-by-brick/integrations/mcp_server.py"]
+    }
+  }
+}</code></pre>
+                </div>
+              </div>
+
+              <div>
+                <p class="code-label">Claude Code / hooks JSON</p>
+                <div class="code-block">
+                  <div class="terminal-bar">
+                    <span class="terminal-title"><span class="terminal-dots" aria-hidden="true"><i></i><i></i><i></i></span>claude_code_settings.json</span>
+                    <button class="copy-btn" type="button" data-copy-target="code-hooks"><span class="i18n en">Copy</span><span class="i18n zh">复制</span></button>
+                  </div>
+                  <pre id="code-hooks"><code>{
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Edit|Write|MultiEdit",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 /absolute/path/to/brick-by-brick/integrations/hooks/b2b_hook_guard.py --mode pre-tool"
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 /absolute/path/to/brick-by-brick/integrations/hooks/b2b_hook_guard.py --mode stop"
+          }
+        ]
+      }
+    ]
+  }
+}</code></pre>
+                </div>
+              </div>
+
+              <div>
+                <p class="code-label">Codex / config.toml</p>
+                <div class="code-block">
+                  <div class="terminal-bar">
+                    <span class="terminal-title"><span class="terminal-dots" aria-hidden="true"><i></i><i></i><i></i></span>config.toml</span>
+                    <button class="copy-btn" type="button" data-copy-target="code-codex"><span class="i18n en">Copy</span><span class="i18n zh">复制</span></button>
+                  </div>
+                  <pre id="code-codex"><code>[mcp_servers.brick-by-brick]
+command = "python3"
+args = ["/absolute/path/to/brick-by-brick/integrations/mcp_server.py"]</code></pre>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="tab-panel" id="qs-cli" role="tabpanel" aria-labelledby="qs-tab-cli" hidden>
+          <div class="quickstart-panel">
+            <div class="quickstart-copy">
+              <h3><span class="i18n en">Run Track B locally</span><span class="i18n zh">本地运行 Track B</span></h3>
+              <p class="i18n en">Python 3.10+ standard library only. Clone, run the 1-second case study, then open the CLI help.</p>
+              <p class="i18n zh">只需 Python 3.10+ 标准库。克隆仓库，先跑 1 秒案例，再查看 CLI 帮助。</p>
+              <ul>
+                <li><span class="i18n en">Case study uses a temporary directory and leaves no files behind.</span><span class="i18n zh">案例脚本在临时目录运行，不留下文件。</span></li>
+                <li><span class="i18n en">The runtime writes state only under the project’s gitignored <code>.b2b/</code> and <code>release/</code>.</span><span class="i18n zh">运行时只在项目被 gitignore 的 <code>.b2b/</code> 与 <code>release/</code> 下写状态。</span></li>
+              </ul>
+            </div>
+            <div class="code-stack">
+              <div>
+                <p class="code-label">Track B / clone &amp; demo</p>
+                <div class="code-block">
+                  <div class="terminal-bar">
+                    <span class="terminal-title"><span class="terminal-dots" aria-hidden="true"><i></i><i></i><i></i></span>terminal</span>
+                    <button class="copy-btn" type="button" data-copy-target="code-cli"><span class="i18n en">Copy</span><span class="i18n zh">复制</span></button>
+                  </div>
+                  <pre id="code-cli"><code>git clone https://github.com/Gg22333/brick-by-brick.git
+cd brick-by-brick
+python3 examples/demo_crash_vs_b2b.py
+python3 runtime/b2b_runtime.py --help</code></pre>
+                </div>
+              </div>
+
+              <div>
+                <p class="code-label">Verification / three hard gates</p>
+                <div class="code-block">
+                  <div class="terminal-bar">
+                    <span class="terminal-title"><span class="terminal-dots" aria-hidden="true"><i></i><i></i><i></i></span>local verification</span>
+                    <button class="copy-btn" type="button" data-copy-target="code-gates"><span class="i18n en">Copy</span><span class="i18n zh">复制</span></button>
+                  </div>
+                  <pre id="code-gates"><code>PYTHONDONTWRITEBYTECODE=1 python3 -W error::ResourceWarning -m unittest discover -s tests -v
+PYTHONDONTWRITEBYTECODE=1 python3 scripts/self_test.py
+PYTHONDONTWRITEBYTECODE=1 python3 scripts/pre_end_check.py .</code></pre>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section section-tight" id="faq">
+      <div class="container">
+        <div class="section-head">
+          <div>
+            <span class="section-kicker"><span class="i18n en">06 / FAQ</span><span class="i18n zh">06 / 常见问题</span></span>
+            <h2><span class="i18n en">Short answers, no hand-waving.</span><span class="i18n zh">简短回答，不绕弯。</span></h2>
+          </div>
+        </div>
+
+        <div class="faq-list">
+          <details class="faq-item">
+            <summary><span class="i18n en">Is it really zero-dependency?</span><span class="i18n zh">真的零第三方依赖吗？</span></summary>
+            <div class="faq-answer">
+              <p class="i18n en">Yes. <code>runtime/</code>, <code>scripts/</code>, <code>integrations/</code>, and <code>tests/</code> use the Python 3.10+ standard library only. The GitHub Pages site is plain HTML/CSS/JS with local assets.</p>
+              <p class="i18n zh">是。<code>runtime/</code>、<code>scripts/</code>、<code>integrations/</code>、<code>tests/</code> 只使用 Python 3.10+ 标准库；GitHub Pages 主页是纯原生 HTML/CSS/JS，全部资源本地化。</p>
+            </div>
+          </details>
+
+          <details class="faq-item">
+            <summary><span class="i18n en">Does it replace LangGraph, CrewAI, or Temporal?</span><span class="i18n zh">它会替代 LangGraph、CrewAI 或 Temporal 吗？</span></summary>
+            <div class="faq-answer">
+              <p class="i18n en">No. It is a portable protocol plus local sidecar kernel for invariants, verification, human gates, checkpoints, and handoffs. It can run beside a heavier orchestrator instead of replacing it.</p>
+              <p class="i18n zh">不会。它是一套可携带的协议加本地旁路内核，负责约束、校验、人工门禁、检查点与交接；可以和更重的编排器并行使用。</p>
+            </div>
+          </details>
+
+          <details class="faq-item">
+            <summary><span class="i18n en">What happens when the ledger is corrupted?</span><span class="i18n zh">账本损坏时会发生什么？</span></summary>
+            <div class="faq-answer">
+              <p class="i18n en">Recovery returns <code>FAIL_CLOSED_MANUAL_RECOVERY</code> and the Hook Guard exits <code>2</code>. It does not silently rebuild over a broken chain. See <a href="https://github.com/Gg22333/brick-by-brick/blob/main/SECURITY.md" target="_blank" rel="noopener noreferrer">SECURITY.md</a> for the full model.</p>
+              <p class="i18n zh">恢复流程返回 <code>FAIL_CLOSED_MANUAL_RECOVERY</code>，Hook 守卫返回退出码 <code>2</code>，不会静默覆盖坏链。完整安全模型见 <a href="https://github.com/Gg22333/brick-by-brick/blob/main/SECURITY.md" target="_blank" rel="noopener noreferrer">SECURITY.md</a>。</p>
+            </div>
+          </details>
+
+          <details class="faq-item">
+            <summary><span class="i18n en">Which platforms and Python versions are tested?</span><span class="i18n zh">测试覆盖哪些平台与 Python 版本？</span></summary>
+            <div class="faq-answer">
+              <p class="i18n en">The CI matrix runs 25 unit tests, the 5-script self-test, the Pre-END gate, and the case-study demo on Ubuntu, macOS, and Windows with Python 3.10, 3.11, and 3.12.</p>
+              <p class="i18n zh">CI 矩阵在 Ubuntu、macOS、Windows 上，用 Python 3.10、3.11、3.12 运行 25 个单测、5 脚本自测、Pre-END 门禁与案例演示。</p>
+            </div>
+          </details>
+
+          <details class="faq-item">
+            <summary><span class="i18n en">Where does runtime state live?</span><span class="i18n zh">运行时状态写在哪里？</span></summary>
+            <div class="faq-answer">
+              <p class="i18n en"><code>.b2b/</code> holds <code>events.jsonl</code>, <code>runtime.db</code>, evidence, checkpoints, and handoffs; <code>release/</code> holds clean deliverables. Both the ledger and lock artifacts are gitignored in consuming projects.</p>
+              <p class="i18n zh"><code>.b2b/</code> 存放 <code>events.jsonl</code>、<code>runtime.db</code>、evidence、checkpoints 与 handoffs；<code>release/</code> 存放干净产物。在接入项目里，账本与锁文件都应被 gitignore。</p>
+            </div>
+          </details>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container">
+      <div class="footer-grid">
+        <div>
+          <a class="footer-brand" href="#top">
+            <svg class="brand-mark" viewBox="0 0 26 26" aria-hidden="true" focusable="false">
+              <rect width="26" height="26" fill="#f4f1ea"></rect>
+              <rect x="4" y="5" width="8" height="5" fill="#151515"></rect>
+              <rect x="14" y="5" width="8" height="5" fill="#c74526"></rect>
+              <rect x="9" y="11" width="8" height="5" fill="#151515"></rect>
+              <rect x="4" y="17" width="8" height="5" fill="#c74526"></rect>
+              <rect x="14" y="17" width="8" height="5" fill="#151515"></rect>
+            </svg>
+            <span>brick-by-brick</span>
+          </a>
+          <p class="footer-blurb i18n en">A zero-dependency durable execution kernel for long LLM tasks. Pure Markdown protocol, stdlib Python runtime, native MCP and hooks.</p>
+          <p class="footer-blurb i18n zh">面向长链路 LLM 任务的零依赖持久化执行内核。纯 Markdown 协议、Python 标准库运行时、原生 MCP 与 Hook。</p>
+        </div>
+        <div>
+          <h2 class="footer-heading"><span class="i18n en">Project</span><span class="i18n zh">项目</span></h2>
+          <ul class="footer-links">
+            <li><a href="https://github.com/Gg22333/brick-by-brick" target="_blank" rel="noopener noreferrer">GitHub Repository ↗</a></li>
+            <li><a href="https://github.com/Gg22333/brick-by-brick/releases" target="_blank" rel="noopener noreferrer">Releases ↗</a></li>
+            <li><a href="https://github.com/Gg22333/brick-by-brick/blob/main/CHANGELOG.md" target="_blank" rel="noopener noreferrer">Changelog ↗</a></li>
+            <li><a href="https://github.com/Gg22333/brick-by-brick/blob/main/LICENSE" target="_blank" rel="noopener noreferrer">MIT License ↗</a></li>
+          </ul>
+        </div>
+        <div>
+          <h2 class="footer-heading"><span class="i18n en">Trust</span><span class="i18n zh">信任</span></h2>
+          <ul class="footer-links">
+            <li><a href="https://github.com/Gg22333/brick-by-brick/blob/main/SECURITY.md" target="_blank" rel="noopener noreferrer">Security Policy ↗</a></li>
+            <li><a href="https://github.com/Gg22333/brick-by-brick/security/advisories/new" target="_blank" rel="noopener noreferrer">Private Report ↗</a></li>
+            <li><a href="https://github.com/Gg22333/brick-by-brick/blob/main/CONTRIBUTING.md" target="_blank" rel="noopener noreferrer">Contributing ↗</a></li>
+            <li><a href="https://github.com/Gg22333/brick-by-brick/blob/main/CODE_OF_CONDUCT.md" target="_blank" rel="noopener noreferrer">Code of Conduct ↗</a></li>
+          </ul>
+        </div>
+      </div>
+      <div class="footer-bottom">
+        <span>© 2026 Gg22333 and brick-by-brick contributors · MIT</span>
+        <span><span class="i18n en">Pure HTML/CSS/JS · offline-ready</span><span class="i18n zh">纯 HTML/CSS/JS · 可离线打开</span></span>
+      </div>
+    </div>
+  </footer>
+
+  <script src="assets/app.js"></script>
+</body>
+</html>
+
