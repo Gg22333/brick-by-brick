@@ -1,1223 +1,1340 @@
 <!doctype html>
-<html lang="en" data-lang="en" data-theme="light">
+<html lang="zh-CN">
 <head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>brick-by-brick v3.0.0 — Modular Lite/Heavy Execution Kernel</title>
-  <meta name="description" content="brick-by-brick v3.0.0 is a zero-dependency lightweight core with pluggable heavy modules: 74/74 strict unit tests, 37 MCP stdio tools, 5/5 self-test, 6 agent host adapters, Mode C memory, optimistic rollback, open archive and offline deterministic replay.">
-  <meta property="og:title" content="brick-by-brick v3.0.0 — Modular Lite/Heavy Execution Kernel">
-  <meta property="og:description" content="Lite zero-dependency core + pluggable heavy modules · 74/74 strict tests · 37 MCP stdio tools · 6 agent hosts · Mode C memory · open archive · offline light/dark docs.">
-  <meta property="og:type" content="website">
-  <meta property="og:url" content="https://gg22333.github.io/brick-by-brick/">
-  <meta property="og:image" content="https://gg22333.github.io/brick-by-brick/social-preview.svg">
-  <meta name="twitter:card" content="summary_large_image">
-  <link rel="icon" href="favicon.svg" type="image/svg+xml">
-  <script>
-    (function () {
-      var saved = null;
-      try {
-        saved = window.localStorage.getItem("b2b-site-theme");
-      } catch (error) {
-        saved = null;
-      }
-      var dark = false;
-      try {
-        dark = !!(window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches);
-      } catch (error) {
-        dark = false;
-      }
-      document.documentElement.dataset.theme =
-        saved === "dark" || (saved !== "light" && dark) ? "dark" : "light";
-    })();
-  </script>
-  <link rel="stylesheet" href="assets/styles.css?v=3.0.0">
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>brick-by-brick v5.0.0 — 轻核零依赖 · 长任务执行内核与认知地平线</title>
+  <meta name="description" content="brick-by-brick v5.0.0: 轻核零依赖 + 重能力分块插拔的 AI 长任务持久化执行内核，覆盖 Mode C 双时态记忆、Goal-Horizon 自扩展、Swarm/PID、Git Merge Driver、免疫抗体库、EVOI 假设与因果二分。" />
+  <style>
+    :root {
+      --bg: #0b1020;
+      --bg-elev: #11182c;
+      --bg-card: #151e36;
+      --bg-code: #090e1c;
+      --border: rgba(148, 163, 184, 0.18);
+      --border-strong: rgba(245, 158, 11, 0.45);
+      --text: #e2e8f0;
+      --muted: #94a3b8;
+      --accent: #f59e0b;
+      --accent-soft: rgba(245, 158, 11, 0.14);
+      --green: #10b981;
+      --green-soft: rgba(16, 185, 129, 0.14);
+      --cyan: #38bdf8;
+      --cyan-soft: rgba(56, 189, 248, 0.14);
+      --radius: 14px;
+      --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+      --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+    }
+
+    * { box-sizing: border-box; }
+    [hidden] { display: none !important; }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      background: radial-gradient(1200px 600px at 15% -10%, rgba(245, 158, 11, 0.12), transparent 60%),
+                  radial-gradient(900px 500px at 90% 0%, rgba(56, 189, 248, 0.10), transparent 55%),
+                  var(--bg);
+      color: var(--text);
+      font-family: var(--sans);
+      line-height: 1.6;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    a { color: var(--cyan); text-decoration: none; }
+    a:hover { text-decoration: underline; }
+
+    .container {
+      width: 100%;
+      max-width: 1160px;
+      margin: 0 auto;
+      padding: 0 24px;
+    }
+
+    /* Top Navbar */
+    header {
+      position: sticky;
+      top: 0;
+      z-index: 40;
+      backdrop-filter: blur(12px);
+      background: rgba(11, 16, 32, 0.84);
+      border-bottom: 1px solid var(--border);
+    }
+    .nav-inner {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      height: 64px;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-weight: 700;
+      font-size: 16px;
+      color: var(--text);
+      white-space: nowrap;
+    }
+    .brand-icon {
+      width: 28px;
+      height: 28px;
+      border-radius: 8px;
+      background: linear-gradient(135deg, #f59e0b, #ea580c);
+      display: grid;
+      place-items: center;
+      color: #0b1020;
+      font-family: var(--mono);
+      font-weight: 800;
+      font-size: 13px;
+    }
+    .version-pill {
+      font-family: var(--mono);
+      font-size: 12px;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: var(--accent-soft);
+      color: var(--accent);
+      border: 1px solid var(--border-strong);
+    }
+    .nav-links {
+      display: flex;
+      align-items: center;
+      gap: 18px;
+      flex-wrap: wrap;
+    }
+    .nav-links a {
+      color: var(--muted);
+      font-size: 14px;
+      white-space: nowrap;
+    }
+    .nav-links a:hover { color: var(--text); text-decoration: none; }
+    .lang-btn {
+      font-family: var(--mono);
+      font-size: 12px;
+      padding: 6px 12px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--bg-elev);
+      color: var(--text);
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    .lang-btn:hover { border-color: var(--accent); color: var(--accent); }
+
+    /* Hero */
+    .hero {
+      padding: 64px 0 44px;
+    }
+    .hero-grid {
+      display: grid;
+      grid-template-columns: 1.25fr 0.95fr;
+      gap: 32px;
+      align-items: center;
+    }
+    .eyebrow {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      font-family: var(--mono);
+      font-size: 12px;
+      color: var(--green);
+      background: var(--green-soft);
+      border: 1px solid rgba(16, 185, 129, 0.32);
+      padding: 4px 12px;
+      border-radius: 999px;
+      margin-bottom: 16px;
+    }
+    h1 {
+      margin: 0 0 16px;
+      font-size: clamp(30px, 4vw, 44px);
+      line-height: 1.18;
+      letter-spacing: -0.02em;
+    }
+    .hero-accent { color: var(--accent); }
+    .hero-sub {
+      margin: 0 0 24px;
+      font-size: 16px;
+      color: var(--muted);
+      max-width: 60ch;
+    }
+    .hero-actions {
+      display: flex;
+      gap: 12px;
+      flex-wrap: wrap;
+      margin-bottom: 24px;
+    }
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      padding: 10px 18px;
+      border-radius: 10px;
+      font-size: 14px;
+      font-weight: 600;
+      border: 1px solid transparent;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    .btn-primary {
+      background: var(--accent);
+      color: #0b1020;
+    }
+    .btn-primary:hover { background: #fbbf24; text-decoration: none; }
+    .btn-ghost {
+      background: var(--bg-elev);
+      color: var(--text);
+      border-color: var(--border);
+    }
+    .btn-ghost:hover { border-color: var(--cyan); color: var(--cyan); text-decoration: none; }
+
+    /* Terminal Preview Card */
+    .terminal-card {
+      background: var(--bg-code);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      overflow: hidden;
+      box-shadow: 0 20px 48px rgba(0, 0, 0, 0.38);
+    }
+    .terminal-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 10px 14px;
+      background: rgba(255, 255, 255, 0.03);
+      border-bottom: 1px solid var(--border);
+      font-family: var(--mono);
+      font-size: 12px;
+      color: var(--muted);
+    }
+    .dots { display: flex; gap: 6px; }
+    .dot { width: 10px; height: 10px; border-radius: 50%; background: #334155; }
+    .dot.r { background: #ef4444; }
+    .dot.y { background: #f59e0b; }
+    .dot.g { background: #10b981; }
+    .terminal-body {
+      padding: 16px;
+      font-family: var(--mono);
+      font-size: 12.5px;
+      line-height: 1.6;
+      overflow-x: auto;
+      margin: 0;
+      color: #cbd5e1;
+    }
+    .t-cmd { color: var(--cyan); }
+    .t-ok { color: var(--green); }
+    .t-key { color: var(--accent); }
+
+    /* KPI Strip */
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 14px;
+      margin-top: 12px;
+    }
+    .kpi-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 16px 18px;
+    }
+    .kpi-val {
+      font-family: var(--mono);
+      font-size: 24px;
+      font-weight: 700;
+      color: var(--text);
+      line-height: 1.2;
+    }
+    .kpi-label {
+      margin-top: 4px;
+      font-size: 13px;
+      color: var(--muted);
+    }
+
+    /* Sections */
+    section {
+      padding: 44px 0;
+      border-top: 1px solid var(--border);
+      scroll-margin-top: 76px;
+    }
+    p code { font-family: var(--mono); font-size: 12px; padding: 1px 5px; border-radius: 5px; background: var(--bg-code); color: var(--cyan); border: 1px solid var(--border); }
+    .sec-head {
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 16px;
+      margin-bottom: 24px;
+      flex-wrap: wrap;
+    }
+    h2 {
+      margin: 0 0 6px;
+      font-size: 24px;
+      letter-spacing: -0.01em;
+    }
+    .sec-desc {
+      margin: 0;
+      color: var(--muted);
+      font-size: 14.5px;
+    }
+
+    /* Benchmark Tables */
+    .bench-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 18px;
+    }
+    .table-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 18px 20px;
+      overflow-x: auto;
+    }
+    .table-card h3 {
+      margin: 0 0 12px;
+      font-size: 15.5px;
+      color: var(--text);
+    }
+    table.data-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13.5px;
+    }
+    table.data-table th,
+    table.data-table td {
+      padding: 10px 12px;
+      text-align: left;
+      border-bottom: 1px solid var(--border);
+    }
+    table.data-table th {
+      font-family: var(--mono);
+      font-size: 12px;
+      color: var(--muted);
+      font-weight: 600;
+      white-space: nowrap;
+    }
+    table.data-table tr:last-child td { border-bottom: none; }
+    .num { font-family: var(--mono); text-align: right !important; white-space: nowrap; }
+    .badge-keep {
+      display: inline-block;
+      font-family: var(--mono);
+      font-size: 11.5px;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: var(--green-soft);
+      color: var(--green);
+      border: 1px solid rgba(16, 185, 129, 0.35);
+      white-space: nowrap;
+    }
+
+    /* Interactive Modular Composer */
+    .composer-grid {
+      display: grid;
+      grid-template-columns: 1.2fr 0.8fr;
+      gap: 20px;
+      align-items: start;
+    }
+    .preset-row {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+      margin-bottom: 16px;
+    }
+    .preset-btn {
+      font-family: var(--mono);
+      font-size: 12.5px;
+      padding: 7px 14px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--bg-elev);
+      color: var(--muted);
+      cursor: pointer;
+    }
+    .preset-btn.active {
+      background: var(--accent-soft);
+      border-color: var(--accent);
+      color: var(--accent);
+      font-weight: 600;
+    }
+    .module-list {
+      display: grid;
+      gap: 10px;
+    }
+    .module-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      padding: 12px 14px;
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+    }
+    .mod-info strong { display: block; font-size: 14px; }
+    .mod-info span { font-size: 12.5px; color: var(--muted); }
+    .seg-toggle {
+      display: inline-flex;
+      background: var(--bg-code);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 2px;
+      flex-shrink: 0;
+    }
+    .seg-toggle button {
+      border: none;
+      background: transparent;
+      color: var(--muted);
+      font-family: var(--mono);
+      font-size: 12px;
+      padding: 5px 10px;
+      border-radius: 6px;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    .seg-toggle button.active-lite {
+      background: var(--green-soft);
+      color: var(--green);
+      font-weight: 600;
+    }
+    .seg-toggle button.active-heavy {
+      background: var(--cyan-soft);
+      color: var(--cyan);
+      font-weight: 600;
+    }
+
+    .config-panel {
+      background: var(--bg-code);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 16px;
+    }
+    .config-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 10px;
+      font-family: var(--mono);
+      font-size: 12.5px;
+      color: var(--muted);
+    }
+    .copy-btn {
+      font-family: var(--mono);
+      font-size: 12px;
+      padding: 5px 10px;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      background: var(--bg-elev);
+      color: var(--text);
+      cursor: pointer;
+    }
+    .copy-btn:hover { border-color: var(--accent); color: var(--accent); }
+    .config-pre {
+      margin: 0;
+      font-family: var(--mono);
+      font-size: 12px;
+      line-height: 1.55;
+      color: #cbd5e1;
+      overflow-x: auto;
+    }
+    .fallback-note {
+      margin-top: 12px;
+      padding: 10px 12px;
+      border-radius: 8px;
+      background: var(--green-soft);
+      border: 1px solid rgba(16, 185, 129, 0.28);
+      font-size: 12.5px;
+      color: #a7f3d0;
+    }
+
+    /* Release Tabs */
+    .tab-bar {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+      margin-bottom: 18px;
+    }
+    .tab-btn {
+      padding: 9px 14px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--bg-elev);
+      color: var(--muted);
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .tab-btn.active {
+      background: var(--accent-soft);
+      border-color: var(--accent);
+      color: var(--accent);
+    }
+    .tab-panel {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 22px;
+    }
+    .feature-cards {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 14px;
+    }
+    .f-card {
+      background: var(--bg-elev);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 16px;
+    }
+    .f-card h3 {
+      margin: 0 0 6px;
+      font-size: 15px;
+      color: var(--text);
+    }
+    .f-card p {
+      margin: 0;
+      font-size: 13.5px;
+      color: var(--muted);
+    }
+    .code-tag {
+      display: inline-block;
+      margin-top: 8px;
+      font-family: var(--mono);
+      font-size: 11.5px;
+      padding: 2px 7px;
+      border-radius: 6px;
+      background: var(--bg-code);
+      color: var(--cyan);
+      border: 1px solid var(--border);
+    }
+
+    /* Recipes */
+    .recipe-layout {
+      display: grid;
+      grid-template-columns: 0.9fr 1.1fr;
+      gap: 20px;
+      align-items: start;
+    }
+    .recipe-list {
+      display: grid;
+      gap: 8px;
+    }
+    .recipe-btn {
+      text-align: left;
+      padding: 12px 14px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--bg-card);
+      color: var(--text);
+      cursor: pointer;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+    }
+    .recipe-btn.active {
+      border-color: var(--accent);
+      background: var(--accent-soft);
+    }
+    .recipe-btn small {
+      font-family: var(--mono);
+      font-size: 11.5px;
+      color: var(--muted);
+      white-space: nowrap;
+    }
+    .recipe-detail {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 20px;
+    }
+    .recipe-meta {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin: 10px 0 14px;
+    }
+    .pill {
+      font-family: var(--mono);
+      font-size: 12px;
+      padding: 3px 9px;
+      border-radius: 999px;
+      background: var(--bg-code);
+      border: 1px solid var(--border);
+      color: var(--cyan);
+    }
+    .brick-steps {
+      margin: 0 0 14px;
+      padding-left: 18px;
+      font-size: 13.5px;
+      color: var(--text);
+    }
+    .brick-steps li { margin-bottom: 6px; }
+    .cmd-box {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      background: var(--bg-code);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px 12px;
+      font-family: var(--mono);
+      font-size: 12px;
+      color: var(--green);
+      overflow-x: auto;
+    }
+
+    /* Hosts Strip */
+    .hosts-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 12px;
+    }
+    .host-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 14px 16px;
+    }
+    .host-card strong { font-size: 14px; display: block; margin-bottom: 4px; }
+    .host-card code {
+      font-family: var(--mono);
+      font-size: 12px;
+      color: var(--accent);
+    }
+
+    footer {
+      border-top: 1px solid var(--border);
+      padding: 28px 0 44px;
+      color: var(--muted);
+      font-size: 13px;
+    }
+    .footer-inner {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 16px;
+      flex-wrap: wrap;
+    }
+
+    @media (max-width: 900px) {
+      .hero-grid, .composer-grid, .recipe-layout { grid-template-columns: 1fr; }
+      .kpi-grid { grid-template-columns: repeat(2, 1fr); }
+      .feature-cards, .hosts-grid { grid-template-columns: 1fr; }
+    }
+  </style>
 </head>
 <body>
-  <a class="skip-link" href="#main"><span class="i18n en">Skip to content</span><span class="i18n zh">跳到正文</span></a>
-
-  <header class="site-header">
-    <nav class="nav container" aria-label="Primary navigation">
-      <a class="brand" href="#top" aria-label="brick-by-brick home">
-        <svg class="brand-mark" viewBox="0 0 26 26" aria-hidden="true" focusable="false">
-          <rect class="logo-bg" width="26" height="26"></rect>
-          <rect class="logo-ink" x="4" y="5" width="8" height="5"></rect>
-          <rect class="logo-accent" x="14" y="5" width="8" height="5"></rect>
-          <rect class="logo-ink" x="9" y="11" width="8" height="5"></rect>
-          <rect class="logo-accent" x="4" y="17" width="8" height="5"></rect>
-          <rect class="logo-ink" x="14" y="17" width="8" height="5"></rect>
-        </svg>
+  <header>
+    <div class="container nav-inner">
+      <div class="brand">
+        <span class="brand-icon">B2B</span>
         <span>brick-by-brick</span>
-        <span class="version-badge">v3.0.0</span>
-      </a>
-
-      <button class="nav-toggle" type="button" aria-expanded="false" aria-controls="primary-nav">
-        <span class="nav-toggle-bars" aria-hidden="true"><i></i><i></i><i></i></span>
-        <span class="i18n en">Menu</span><span class="i18n zh">菜单</span>
-      </button>
-
-      <div class="nav-links" id="primary-nav">
-        <a href="#case-study"><span class="i18n en">Case Study</span><span class="i18n zh">案例</span></a>
-        <a href="#architecture"><span class="i18n en">Architecture</span><span class="i18n zh">架构</span></a>
-        <a href="#primitives"><span class="i18n en">Primitives</span><span class="i18n zh">核心原语</span></a>
-        <a href="#mcp-hooks"><span class="i18n en">MCP &amp; Hooks</span><span class="i18n zh">MCP 与 Hook</span></a>
-        <a href="#modules"><span class="i18n en">Modules</span><span class="i18n zh">模块矩阵</span></a>
-        <a href="#whats-new"><span class="i18n en">v3.0</span><span class="i18n zh">新能力</span></a>
-        <a href="#quickstart"><span class="i18n en">Quickstart</span><span class="i18n zh">快速开始</span></a>
-        <div class="nav-tools">
-          <button class="theme-toggle" type="button" data-theme-toggle aria-label="Switch to dark theme" aria-pressed="false" title="Switch to dark theme">
-            <svg class="theme-icon theme-icon-moon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M20 15.2A8.5 8.5 0 0 1 8.8 4 8.5 8.5 0 1 0 20 15.2Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"></path></svg>
-            <svg class="theme-icon theme-icon-sun" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="3.6" fill="none" stroke="currentColor" stroke-width="1.8"></circle><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.3 5.3l1.6 1.6M17.1 17.1l1.6 1.6M18.7 5.3l-1.6 1.6M6.9 17.1l-1.6 1.6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"></path></svg>
-          </button>
-          <div class="lang-switch" role="group" aria-label="Language">
-            <button class="lang-btn" type="button" data-lang-btn="zh" aria-pressed="false">中文</button>
-            <button class="lang-btn" type="button" data-lang-btn="en" aria-pressed="true">EN</button>
-          </div>
-        </div>
-        <a class="btn btn-small" href="https://github.com/Gg22333/brick-by-brick" target="_blank" rel="noopener noreferrer">GitHub ↗</a>
+        <span class="version-pill">v5.0.0</span>
       </div>
-    </nav>
+      <nav class="nav-links" aria-label="Primary">
+        <a href="#benchmarks" data-i18n="nav_benchmarks">实测基准</a>
+        <a href="#modular" data-i18n="nav_modular">轻重组合</a>
+        <a href="#milestones" data-i18n="nav_milestones">核心能力</a>
+        <a href="#recipes" data-i18n="nav_recipes">场景配方</a>
+        <a href="#hosts" data-i18n="nav_hosts">多宿主生态</a>
+        <a href="https://github.com/Gg22333/brick-by-brick" target="_blank" rel="noopener">GitHub</a>
+        <button id="langToggle" class="lang-btn" type="button">EN</button>
+      </nav>
+    </div>
   </header>
 
-  <main id="main">
-    <section class="hero" id="top">
-      <div class="container hero-grid">
+  <main class="container">
+    <section class="hero" style="border-top:none;">
+      <div class="hero-grid">
         <div>
-          <p class="eyebrow"><span class="i18n en">v3.0.0 · Lite core + pluggable heavy modules</span><span class="i18n zh">v3.0.0 · 轻核零依赖 + 重能力分块自由插拔</span></p>
-          <h1>
-            <span class="i18n en">Durable work,<br><span class="headline-accent">brick by brick.</span></span>
-            <span class="i18n zh">长任务持久化，<br><span class="headline-accent">一砖一验证。</span></span>
-          </h1>
-          <p class="lede i18n en">A zero-dependency 5-layer execution kernel for long-horizon LLM work and large-I/O pipelines. The Lite core runs on Python 3 stdlib + Markdown with no <code>pip install</code>; heavy capabilities plug in per module through Lite / Standard / Pro config, and fall back gracefully when optional dependencies are missing.</p>
-          <p class="lede i18n zh">面向长链路 LLM 任务与大 I/O 管线的零依赖 5 层执行内核。轻核使用 Python 3 标准库 + Markdown，零 <code>pip install</code> 开箱即跑；重型能力按模块自由插拔（Lite / Standard / Pro），缺少可选依赖时自动优雅降级回 Lite。</p>
-
-          <div class="cta-row">
-            <a class="btn btn-primary" href="#quickstart"><span class="i18n en">Quickstart</span><span class="i18n zh">快速开始</span></a>
-            <a class="btn" href="https://github.com/Gg22333/brick-by-brick" target="_blank" rel="noopener noreferrer"><span class="i18n en">GitHub Repo</span><span class="i18n zh">GitHub 仓库</span></a>
-            <a class="btn btn-accent" href="https://github.com/Gg22333/brick-by-brick/releases/download/v3.0.0/brick-by-brick-v3.0.0-runtime.zip"><span class="i18n en">Download v3.0.0</span><span class="i18n zh">下载 v3.0.0</span></a>
+          <div class="eyebrow" data-i18n="hero_badge">零外部依赖 · Python 3.10+ Stdlib + Markdown · 112/112 严格单测通过</div>
+          <h1 data-i18n="hero_title">让 AI 长任务<span class="hero-accent">稳如砖石</span>：<br />轻核零依赖，重能力分块插拔</h1>
+          <p class="hero-sub" data-i18n="hero_sub">
+            brick-by-brick v5.0.0 完整贯通防漂移账本、Mode C 双时态记忆、Goal-Horizon 自扩展、Swarm/PID 稳态调控、Git Merge Driver、适应性免疫抗体库，以及 v5.0 EVOI 认知假设、因果二分与三大正交门面——缺依赖 100% 自动回退 Lite。
+          </p>
+          <div class="hero-actions">
+            <button id="copyQuickstartBtn" class="btn btn-primary" type="button" data-i18n="btn_copy_qs">复制 v5.0 基准体验命令</button>
+            <a href="#modular" class="btn btn-ghost" data-i18n="btn_try_composer">定制 Lite / Heavy 组合</a>
           </div>
-
-          <ul class="hero-facts">
-            <li><strong>0</strong><span class="i18n en">external runtime deps</span><span class="i18n zh">外部运行依赖</span></li>
-            <li><strong>74/74</strong><span class="i18n en">strict unit tests, 0 warnings</span><span class="i18n zh">严格单测（0 警告）</span></li>
-            <li><strong>37</strong><span class="i18n en">zero-dep MCP stdio tools</span><span class="i18n zh">零依赖 stdio MCP 工具</span></li>
-            <li><strong>5/5</strong><span class="i18n en">Heavy Armor self-test</span><span class="i18n zh">重甲自检</span></li>
-            <li><strong>6</strong><span class="i18n en">agent host adapters</span><span class="i18n zh">大 Agent 宿主适配</span></li>
-          </ul>
         </div>
 
-        <div class="hero-terminal">
-          <div class="terminal-card">
-            <div class="terminal-bar">
-              <span class="terminal-title"><span class="terminal-dots" aria-hidden="true"><i></i><i></i><i></i></span>brick-by-brick / quickstart</span>
-              <button class="copy-btn" type="button" data-copy-target="hero-command"><span class="i18n en">Copy</span><span class="i18n zh">复制</span></button>
-            </div>
-            <pre id="hero-command"><code>python3 -B examples/quickstart_60s.py</code></pre>
+        <div class="terminal-card" aria-label="v5.0.0 Benchmark Output">
+          <div class="terminal-bar">
+            <div class="dots"><span class="dot r"></span><span class="dot y"></span><span class="dot g"></span></div>
+            <span>benchmarks/run_suite.py (v5.0.0)</span>
           </div>
-          <div class="hero-note">
-            <span><span class="i18n en">Python 3.10+</span><span class="i18n zh">Python 3.10+</span></span>
-            <span><span class="i18n en">no pip install</span><span class="i18n zh">零 pip 安装</span></span>
-            <span><span class="i18n en">37 MCP tools</span><span class="i18n zh">37 个 MCP 工具</span></span>
-            <span><span class="i18n en">Lite / Standard / Pro</span><span class="i18n zh">轻 / 标准 / 专业三档</span></span>
-            <span><span class="i18n en">offline docs</span><span class="i18n zh">离线主页</span></span>
-          </div>
+          <pre class="terminal-body"><span class="t-cmd">$ python3 benchmarks/run_suite.py</span>
+=== BRICK-BY-BRICK v5.0.0 DETERMINISTIC SUITE ===
+{
+  <span class="t-key">"strict_unit_tests"</span>: "112 / 112 PASS",
+  <span class="t-key">"runtime_ms"</span>: 38.21,
+  <span class="t-key">"composite_raw"</span>: 0.205,
+  <span class="t-key">"composite_b2b_lite"</span>: <span class="t-ok">0.9663</span>,
+  <span class="t-key">"composite_b2b_pro"</span>: <span class="t-ok">0.9788</span>,
+  <span class="t-key">"cost_reduction"</span>: <span class="t-ok">"-73.0% (200.0 -> 54.0)"</span>,
+  <span class="t-key">"security_intercepts"</span>: <span class="t-ok">"4 / 4"</span>,
+  <span class="t-key">"ablation_gate_5_rows"</span>: <span class="t-ok">"ALL KEEP_IN_CORE"</span>
+}</pre>
+        </div>
+      </div>
+
+      <div class="kpi-grid">
+        <div class="kpi-card">
+          <div class="kpi-val">112 / 112</div>
+          <div class="kpi-label" data-i18n="kpi_tests">严格单测通过（-W error::ResourceWarning）</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-val">39 Tools</div>
+          <div class="kpi-label" data-i18n="kpi_mcp">零依赖 stdio MCP Server 工具集</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-val">0 Deps</div>
+          <div class="kpi-label" data-i18n="kpi_deps">核心运行零 pip install / 零守护进程</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-val">0.9788</div>
+          <div class="kpi-label" data-i18n="kpi_bench">4 维离线基准得分（执行成本 -73.0%）</div>
         </div>
       </div>
     </section>
 
-    <section class="section" id="case-study">
-      <div class="container">
-        <div class="section-head">
-          <div>
-            <span class="section-kicker"><span class="i18n en">01 / 1-second case study</span><span class="i18n zh">01 / 1 秒真实案例</span></span>
-            <h2><span class="i18n en">Same agent. One invariant. One bad turn.</span><span class="i18n zh">同一个 Agent，同一条约束，一次写坏。</span></h2>
-          </div>
-          <p class="section-intro i18n en">The agent was told to keep an HTML app offline-only. On turn 4 it injected a forbidden CDN script and truncated the file. Left: no guardrail. Right: the actual v3.0.0 runtime output.</p>
-          <p class="section-intro i18n zh">任务是构建一个严格离线的 HTML 应用。第 4 轮模型忘记约束，写入违禁 CDN 脚本并截断文件。左边是没有护栏的结果，右边是 v3.0.0 运行时的真实输出。</p>
-        </div>
-
-        <div class="case-grid">
-          <div class="terminal-card case-card case-card--bad">
-            <div class="terminal-bar">
-              <span class="terminal-title"><span class="terminal-dots" aria-hidden="true"><i></i><i></i><i></i></span>Without brick-by-brick <span class="case-tag bad">DRIFT</span></span>
-            </div>
-            <pre><code>=== CASE STUDY: WITHOUT BRICK-BY-BRICK ===
-  CDN leak undetected : True
-  Rollback available  : False
-  Corrupted file left : &lt;html&gt;&lt;body&gt;&lt;script src="https://cdn.example.com/lib.js"&gt;&lt;/script&gt;&lt;h1&gt;Broken</code></pre>
-          </div>
-
-          <div class="terminal-card case-card case-card--good">
-            <div class="terminal-bar">
-              <span class="terminal-title"><span class="terminal-dots" aria-hidden="true"><i></i><i></i><i></i></span>With brick-by-brick v3.0.0 <span class="case-tag good">GUARDED</span></span>
-            </div>
-            <pre><code>=== CASE STUDY: WITH BRICK-BY-BRICK v3.0.0 ===
-  ORIGIN_SHA256       : 212801375df4
-  T01 checkpoint      : ckpt_T01.zip
-  T02 drift blocked   : True (REJECTED (forbid_regex matched))
-  Time-Travel rollback: TIME_TRAVEL_RECOVERY -&gt; &lt;!doctype html&gt;&lt;html&gt;&lt;body&gt;&lt;h1&gt;Offline App v1&lt;/h1&gt;&lt;/body&gt;&lt;/html&gt;
-  T02 rerun cache hit : True
-  Scoped handoff      : handoff_T03.json
-  T03 GATE_POLICY     : paused=True
-  Ledger integrity    : chain_ok=True (events=9)</code></pre>
-          </div>
-        </div>
-
-        <div class="copy-row">
-          <code>python3 examples/demo_crash_vs_b2b.py</code>
-          <button class="copy-btn" type="button" data-copy-target="case-command"><span class="i18n en">Copy command</span><span class="i18n zh">复制命令</span></button>
-          <pre id="case-command" hidden><code>python3 examples/demo_crash_vs_b2b.py</code></pre>
-        </div>
-        <p class="callout i18n en">All numbers above are from <code>examples/CASE_STUDY_DRIFT_RECOVERY.md</code> and reproduced locally by the zero-dependency demo script: storage, handoff, and GATE_POLICY pause all happen inside an isolated temporary directory.</p>
-        <p class="callout i18n zh">以上数字均来自 <code>examples/CASE_STUDY_DRIFT_RECOVERY.md</code>，并由零依赖演示脚本在隔离临时目录中实测复现：回退、交接与 GATE_POLICY 暂停都不会污染仓库。</p>
-      </div>
-    </section>
-
-    <section class="section" id="architecture">
-      <div class="container">
-        <div class="section-head">
-          <div>
-            <span class="section-kicker"><span class="i18n en">02 / 5-layer architecture</span><span class="i18n zh">02 / 5 层调度架构</span></span>
-            <h2><span class="i18n en">Five layers. One deterministic pipeline.</span><span class="i18n zh">五层分工，一条确定性管线。</span></h2>
-          </div>
-          <p class="section-intro i18n en">v3.0.0 closes the 5-layer loop: frozen contracts and manifests, DAG planning and admission, durable ledger + leases + Mode C memory, independent verification and recovery, then six host adapters with open archive export/import and offline replay.</p>
-          <p class="section-intro i18n zh">v3.0.0 补全 5 层闭环：冻结契约与清单、DAG 调度与预算准入、持久化账本 + 租约 + Mode C 记忆、独立校验与恢复，再到 6 大宿主适配与开放存档导入导出、离线确定性重放。</p>
-        </div>
-
-        <div class="diagram-shell">
-          <div class="diagram-scroll">
-            <svg class="architecture-svg" viewBox="0 0 1120 760" role="img" aria-labelledby="arch-svg-title arch-svg-desc">
-              <title id="arch-svg-title">brick-by-brick v3.0.0 5-layer architecture</title>
-              <desc id="arch-svg-desc">Five layers: contract and asset manifest, DAG scheduler and admission, deterministic ledger and leases, independent verification and recovery, host and protocol adapters. MCP stdio server and hook guard connect the layers to agent hosts.</desc>
-              <defs>
-                <marker id="arrow" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
-                  <path class="arch-arrow" d="M0 0 L10 5 L0 10 z"></path>
-                </marker>
-                <marker id="arrow-blue" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
-                  <path class="arch-arrow-blue" d="M0 0 L10 5 L0 10 z"></path>
-                </marker>
-              </defs>
-
-              <!-- L1 -->
-              <rect class="arch-box" x="20" y="24" width="700" height="126" rx="4"></rect>
-              <rect class="arch-accent-blue" x="34" y="40" width="52" height="28" rx="3"></rect>
-              <text class="arch-code" x="60" y="59" text-anchor="middle">L1</text>
-              <text class="arch-title i18n en" x="104" y="58">Contract &amp; Asset Manifest</text>
-              <text class="arch-title i18n zh" x="104" y="58">契约与资产清单</text>
-              <text class="arch-subtitle i18n en" x="104" y="83">Immutable rules · protected verifier hashes · pointer manifests</text>
-              <text class="arch-subtitle i18n zh" x="104" y="83">不可变规则 · 防篡改校验哈希 · 指针清单</text>
-              <text class="arch-subtitle" x="104" y="108">B2B_ORIGIN.md · ORIGIN_SHA256 · B2B_STATE.md</text>
-              <text class="arch-subtitle" x="104" y="130">io_manifest.json · resumable cursors · Map-Reduce pointers</text>
-
-              <!-- L2 -->
-              <rect class="arch-box" x="20" y="162" width="700" height="126" rx="4"></rect>
-              <rect class="arch-accent-orange" x="34" y="178" width="52" height="28" rx="3"></rect>
-              <text class="arch-code" x="60" y="197" text-anchor="middle">L2</text>
-              <text class="arch-title i18n en" x="104" y="196">DAG Scheduler &amp; Admission</text>
-              <text class="arch-title i18n zh" x="104" y="196">DAG 调度与预算准入</text>
-              <text class="arch-subtitle i18n en" x="104" y="221">Critical Path + Unblock scoring · CASCADE_BLOCKED · fallback_of · mode=wave</text>
-              <text class="arch-subtitle i18n zh" x="104" y="221">关键路径 + 解锁评分 · 单砖挂起不卡全盘 · 失败改道 · 可选蜂群 wave</text>
-              <text class="arch-subtitle" x="104" y="246">runtime/scheduler.py · plan-next · claim · project-state</text>
-              <text class="arch-subtitle" x="104" y="268">budget-check · ADMIT / BACKPRESSURE_WARN / REJECT_OVER_BUDGET</text>
-
-              <!-- L3 -->
-              <rect class="arch-box" x="20" y="300" width="700" height="126" rx="4"></rect>
-              <rect class="arch-accent-blue" x="34" y="316" width="52" height="28" rx="3"></rect>
-              <text class="arch-code" x="60" y="335" text-anchor="middle">L3</text>
-              <text class="arch-title i18n en" x="104" y="334">Deterministic Ledger &amp; Leases</text>
-              <text class="arch-title i18n zh" x="104" y="334">确定性账本与租约</text>
-              <text class="arch-subtitle i18n en" x="104" y="359">Hash-chained events · SQLite WAL projection · TTL leases</text>
-              <text class="arch-subtitle i18n zh" x="104" y="359">哈希链事件 · SQLite WAL 投影 · TTL 文件租约</text>
-              <text class="arch-subtitle" x="104" y="384">events.jsonl · idempotency_key · claim / BRICK_CLAIMED</text>
-              <text class="arch-subtitle" x="104" y="406">project-state -&gt; B2B_STATE.projected.md</text>
-
-              <!-- L4 -->
-              <rect class="arch-box" x="20" y="438" width="700" height="126" rx="4"></rect>
-              <rect class="arch-accent-orange" x="34" y="454" width="52" height="28" rx="3"></rect>
-              <text class="arch-code" x="60" y="473" text-anchor="middle">L4</text>
-              <text class="arch-title i18n en" x="104" y="472">Independent Verification &amp; Recovery</text>
-              <text class="arch-title i18n zh" x="104" y="472">独立校验与恢复</text>
-              <text class="arch-subtitle i18n en" x="104" y="497">Anti-tamper protected_hashes · owned_paths · Fail-Closed recovery</text>
-              <text class="arch-subtitle i18n zh" x="104" y="497">防测试篡改哈希锁 · 路径所有权边界 · Fail-Closed 恢复</text>
-              <text class="arch-subtitle" x="104" y="522">verify_gate.py · input_hash cache · recovery_engine.py</text>
-              <text class="arch-subtitle" x="104" y="544">Time-Travel · pre_end_check.py · drift_diff.py</text>
-
-              <!-- L5 -->
-              <rect class="arch-box" x="20" y="576" width="700" height="126" rx="4"></rect>
-              <rect class="arch-accent-blue" x="34" y="592" width="52" height="28" rx="3"></rect>
-              <text class="arch-code" x="60" y="611" text-anchor="middle">L5</text>
-              <text class="arch-title i18n en" x="104" y="610">Host &amp; Protocol Adapters</text>
-              <text class="arch-title i18n zh" x="104" y="610">宿主与协议适配层</text>
-              <text class="arch-subtitle i18n en" x="104" y="635">Track A Markdown skill · Track B CLI · MCP and hooks</text>
-              <text class="arch-subtitle i18n zh" x="104" y="635">Track A Markdown 协议 · Track B CLI · MCP 与 Hook</text>
-              <text class="arch-subtitle" x="104" y="660">SKILL.md · b2b_runtime.py (40 subcommands)</text>
-              <text class="arch-subtitle" x="104" y="682">mcp_server.py (37 tools) · b2b_hook_guard.py</text>
-
-              <!-- Right column -->
-              <rect class="arch-box" x="700" y="24" width="400" height="126" rx="4"></rect>
-              <text class="arch-title i18n en" x="720" y="56">Agent host</text>
-              <text class="arch-title i18n zh" x="720" y="56">Agent 宿主</text>
-              <text class="arch-subtitle" x="720" y="84">AGENTS.md · Claude Code · Cursor</text>
-              <text class="arch-subtitle" x="720" y="110">Gemini CLI · Codex CLI · Copilot</text>
-              <text class="arch-subtitle i18n en" x="720" y="134">6 host adapters · rules are externalized</text>
-              <text class="arch-subtitle i18n zh" x="720" y="134">6 大宿主适配 · 规则被外置</text>
-
-              <rect class="arch-accent-blue" x="700" y="162" width="400" height="126" rx="4"></rect>
-              <text class="arch-title" x="720" y="190">MCP stdio Server</text>
-              <text class="arch-subtitle" x="720" y="214">JSON-RPC 2.0 · 37 tools</text>
-              <text class="arch-subtitle" x="720" y="238">Core 8 · Sched 6 · I/O 5 · Mem 5 · Ops 7 · Eco 6</text>
-              <text class="arch-subtitle" x="720" y="262">b2b_plan_next · b2b_mem_retrieve · b2b_archive_export</text>
-
-              <rect class="arch-accent-orange" x="700" y="300" width="400" height="126" rx="4"></rect>
-              <text class="arch-title" x="720" y="328">Hook Guard · Fail-Closed</text>
-              <text class="arch-subtitle" x="720" y="352">PreToolUse / Stop</text>
-              <text class="arch-subtitle i18n en" x="720" y="376">exit 0 = allow · exit 2 = block</text>
-              <text class="arch-subtitle i18n zh" x="720" y="376">退出码 0 放行 · 2 拦截</text>
-              <text class="arch-subtitle" x="720" y="400">hash chain · live lock · dirty lock</text>
-
-              <rect class="arch-subbox" x="700" y="438" width="400" height="126" rx="4"></rect>
-              <text class="arch-title i18n en" x="720" y="468">Local durable state</text>
-              <text class="arch-title i18n zh" x="720" y="468">本地持久状态</text>
-              <text class="arch-subtitle" x="720" y="494">.b2b/events.jsonl · runtime.db</text>
-              <text class="arch-subtitle" x="720" y="518">.b2b/plan.json · config.json · facts.jsonl</text>
-              <text class="arch-subtitle" x="720" y="542">checkpoints/ · snapshots/ · evidence/ · lessons.md</text>
-
-              <path class="arch-line-dashed" d="M700 228 H660"></path>
-              <text class="arch-subtitle i18n en" x="640" y="286">tools map to L2–L5</text>
-              <text class="arch-subtitle i18n zh" x="640" y="286">工具映射到 L2–L5</text>
-              <path class="arch-line" d="M700 370 C676 370 676 500 660 500"></path>
-              <text class="arch-subtitle i18n en" x="640" y="530">guard before write</text>
-              <text class="arch-subtitle i18n zh" x="640" y="530">写入前守卫</text>
-
-              <text class="arch-subtitle i18n en" x="34" y="738">Zero dependencies · Python 3.10+ stdlib · Fail-Closed by construction</text>
-              <text class="arch-subtitle i18n zh" x="34" y="738">零依赖 · Python 3.10+ 标准库 · 构造即 Fail-Closed</text>
-            </svg>
-          </div>
+    <!-- Live Benchmarks & 5-Row Ablation -->
+    <section id="benchmarks">
+      <div class="sec-head">
+        <div>
+          <h2 data-i18n="bench_title">v5.0.0 离线 4 维基准与 5 行消融准入门</h2>
+          <p class="sec-desc" data-i18n="bench_desc">纯标准库 38.21 ms 离线可复现评测，每个核心机制必须通过反膨胀消融校验才允许保留在核心中。</p>
         </div>
       </div>
-    </section>
 
-    <section class="section" id="primitives">
-      <div class="container">
-        <div class="section-head">
-          <div>
-            <span class="section-kicker"><span class="i18n en">03 / core primitives</span><span class="i18n zh">03 / 核心原语</span></span>
-            <h2><span class="i18n en">Ten mechanisms that make long runs safe.</span><span class="i18n zh">十个让长任务与大 I/O 可控的机制。</span></h2>
-          </div>
-          <p class="section-intro i18n en">Every tab pairs a design rule with a real CLI command from the v3.0.0 runtime — the durable core plus the scheduler, large-I/O, anti-tamper, budget and handoff layers. Copy the snippet and run it in a project root.</p>
-          <p class="section-intro i18n zh">每个标签都把机制说明与 v3.0.0 运行时的真实 CLI 命令放在一起——持久化核心加上调度器、大 I/O、防篡改、预算准入与交接层。复制命令即可在项目根目录执行。</p>
-        </div>
-
-        <div class="tab-list" role="tablist" aria-label="Core primitives" data-tablist="primitives">
-          <button class="tab-btn" type="button" role="tab" id="prim-tab-ledger" aria-controls="prim-ledger" aria-selected="true" tabindex="0"><span class="tab-index">01</span><span><span class="i18n en">Hash-chained ledger</span><span class="i18n zh">哈希链账本</span></span></button>
-          <button class="tab-btn" type="button" role="tab" id="prim-tab-idem" aria-controls="prim-idem" aria-selected="false" tabindex="-1"><span class="tab-index">02</span><span><span class="i18n en">Idempotency keys</span><span class="i18n zh">幂等键</span></span></button>
-          <button class="tab-btn" type="button" role="tab" id="prim-tab-gate" aria-controls="prim-gate" aria-selected="false" tabindex="-1"><span class="tab-index">03</span><span><span class="i18n en">GATE_POLICY</span><span class="i18n zh">GATE_POLICY 门禁</span></span></button>
-          <button class="tab-btn" type="button" role="tab" id="prim-tab-travel" aria-controls="prim-travel" aria-selected="false" tabindex="-1"><span class="tab-index">04</span><span><span class="i18n en">Brick Time-Travel</span><span class="i18n zh">Brick 级 Time-Travel</span></span></button>
-          <button class="tab-btn" type="button" role="tab" id="prim-tab-cache" aria-controls="prim-cache" aria-selected="false" tabindex="-1"><span class="tab-index">05</span><span><span class="i18n en">input_hash cache</span><span class="i18n zh">input_hash 缓存</span></span></button>
-          <button class="tab-btn" type="button" role="tab" id="prim-tab-handoff" aria-controls="prim-handoff" aria-selected="false" tabindex="-1"><span class="tab-index">06</span><span><span class="i18n en">Scoped handoff</span><span class="i18n zh">精简 Handoff</span></span></button>
-          <button class="tab-btn" type="button" role="tab" id="prim-tab-scheduler" aria-controls="prim-scheduler" aria-selected="false" tabindex="-1"><span class="tab-index">07</span><span><span class="i18n en">DAG scheduler</span><span class="i18n zh">DAG 调度器</span></span></button>
-          <button class="tab-btn" type="button" role="tab" id="prim-tab-antitamper" aria-controls="prim-antitamper" aria-selected="false" tabindex="-1"><span class="tab-index">08</span><span><span class="i18n en">Anti-tamper verification</span><span class="i18n zh">防测试篡改校验</span></span></button>
-          <button class="tab-btn" type="button" role="tab" id="prim-tab-io" aria-controls="prim-io" aria-selected="false" tabindex="-1"><span class="tab-index">09</span><span><span class="i18n en">Large-I/O slicer</span><span class="i18n zh">大 I/O 切片归约</span></span></button>
-          <button class="tab-btn" type="button" role="tab" id="prim-tab-budget" aria-controls="prim-budget" aria-selected="false" tabindex="-1"><span class="tab-index">10</span><span><span class="i18n en">Budget admission</span><span class="i18n zh">运行中预算准入</span></span></button>
-        </div>
-
-        <div class="tab-panel" id="prim-ledger" role="tabpanel" aria-labelledby="prim-tab-ledger">
-          <div class="primitive-panel">
-            <div class="primitive-copy">
-              <h3><span class="i18n en">Tamper-evident event log</span><span class="i18n zh">可验篡改的事件账本</span></h3>
-              <p class="i18n en">Every durable event appends to <code>.b2b/events.jsonl</code> with a sequence number, previous hash, and canonical SHA-256 event hash. Writes flush and <code>fsync</code>; SQLite is only a WAL-backed projection.</p>
-              <p class="i18n zh">每个持久事件都追加写入 <code>.b2b/events.jsonl</code>，包含序号、前一条哈希与规范化 SHA-256 事件哈希。写入执行 <code>flush</code> 与 <code>fsync</code>；SQLite 只是 WAL 投影。</p>
-              <ul>
-                <li><span class="i18n en">Corrupted chain halts recovery instead of rebuilding over it.</span><span class="i18n zh">链损坏时直接停止恢复，不覆盖原账本。</span></li>
-                <li><span class="i18n en">MCP tool: <code>b2b_status</code> checks chain and projection consistency.</span><span class="i18n zh">MCP 工具：<code>b2b_status</code> 检查哈希链与投影一致性。</span></li>
-              </ul>
-            </div>
-            <div class="code-stack">
-              <div class="code-block">
-                <div class="terminal-bar">
-                  <span class="terminal-title"><span class="terminal-dots" aria-hidden="true"><i></i><i></i><i></i></span>CLI / Track B</span>
-                  <button class="copy-btn" type="button" data-copy-target="code-ledger"><span class="i18n en">Copy</span><span class="i18n zh">复制</span></button>
-                </div>
-                <pre id="code-ledger"><code>python3 runtime/b2b_runtime.py event . --type CHECKPOINT_NOTE --brick T01 --idempotency-key T01:note
-python3 runtime/b2b_runtime.py rebuild .</code></pre>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        <div class="tab-panel" id="prim-idem" role="tabpanel" aria-labelledby="prim-tab-idem" hidden>
-          <div class="primitive-panel">
-            <div class="primitive-copy">
-              <h3><span class="i18n en">Safe retries, not duplicate side effects</span><span class="i18n zh">安全重试，不重复副作用</span></h3>
-              <p class="i18n en">Attach a deterministic <code>idempotency_key</code> to a durable event or transition. Repeating the same key with the same event shape returns the recorded event with <code>deduplicated=True</code>; changing the payload raises a conflict.</p>
-              <p class="i18n zh">为持久事件或状态转换附上确定性的 <code>idempotency_key</code>。同键同结构重放会返回原事件并标记 <code>deduplicated=True</code>；同键不同载荷会报冲突。</p>
-              <ul>
-                <li><span class="i18n en">Recommended key shape: <code>&lt;brick_id&gt;:&lt;action&gt;:&lt;step&gt;</code>.</span><span class="i18n zh">推荐键格式：<code>&lt;brick_id&gt;:&lt;action&gt;:&lt;step&gt;</code>。</span></li>
-                <li><span class="i18n en">MCP tool: <code>b2b_event</code> / <code>b2b_transition</code> accept <code>idempotency_key</code>.</span><span class="i18n zh">MCP 工具：<code>b2b_event</code> / <code>b2b_transition</code> 均接受 <code>idempotency_key</code>。</span></li>
-              </ul>
-            </div>
-            <div class="code-stack">
-              <div class="code-block">
-                <div class="terminal-bar">
-                  <span class="terminal-title"><span class="terminal-dots" aria-hidden="true"><i></i><i></i><i></i></span>CLI / idempotent transition</span>
-                  <button class="copy-btn" type="button" data-copy-target="code-idem"><span class="i18n en">Copy</span><span class="i18n zh">复制</span></button>
-                </div>
-                <pre id="code-idem"><code>python3 runtime/b2b_runtime.py transition . \
-  --brick T01 --from-state READY --to-state RUNNING \
-  --idempotency-key T01:start
-# Repeat the same command: the event is returned with "deduplicated": true</code></pre>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        <div class="tab-panel" id="prim-gate" role="tabpanel" aria-labelledby="prim-tab-gate" hidden>
-          <div class="primitive-panel">
-            <div class="primitive-copy">
-              <h3><span class="i18n en">Human approval as a durable state</span><span class="i18n zh">人工审批也是持久化状态</span></h3>
-              <p class="i18n en">Pass <code>--interrupt-before &lt;state-or-brick-id&gt;</code>. When the gate matches and <code>--approved</code> is absent, the runtime writes <code>HUMAN_GATE_PAUSED</code>, returns <code>gate_paused=True</code>, and exits with code <code>3</code>.</p>
-              <p class="i18n zh">传入 <code>--interrupt-before &lt;状态或 Brick ID&gt;</code>。门禁命中且未带 <code>--approved</code> 时，运行时写入 <code>HUMAN_GATE_PAUSED</code>，返回 <code>gate_paused=True</code>，CLI 退出码为 <code>3</code>。</p>
-              <ul>
-                <li><span class="i18n en">Pause before risky transitions; resume only with explicit approval.</span><span class="i18n zh">高风险转换前暂停，只有显式批准才继续。</span></li>
-                <li><span class="i18n en">MCP tool: <code>b2b_transition</code> supports <code>interrupt_before</code> and <code>approved</code>.</span><span class="i18n zh">MCP 工具：<code>b2b_transition</code> 支持 <code>interrupt_before</code> 与 <code>approved</code>。</span></li>
-              </ul>
-            </div>
-            <div class="code-stack">
-              <div class="code-block">
-                <div class="terminal-bar">
-                  <span class="terminal-title"><span class="terminal-dots" aria-hidden="true"><i></i><i></i><i></i></span>CLI / human gate</span>
-                  <button class="copy-btn" type="button" data-copy-target="code-gate"><span class="i18n en">Copy</span><span class="i18n zh">复制</span></button>
-                </div>
-                <pre id="code-gate"><code>python3 runtime/b2b_runtime.py transition . \
-  --brick T03 --from-state READY --to-state RUNNING \
-  --interrupt-before T03
-# exits 3 with gate_paused=true; add --approved to continue</code></pre>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        <div class="tab-panel" id="prim-travel" role="tabpanel" aria-labelledby="prim-tab-travel" hidden>
-          <div class="primitive-panel">
-            <div class="primitive-copy">
-              <h3><span class="i18n en">Rollback to a verified brick, atomically</span><span class="i18n zh">原子回退到已验收的 Brick</span></h3>
-              <p class="i18n en"><code>checkpoint</code> writes a per-brick ZIP of <code>release/</code> plus a <code>CHECKPOINT_SAVED</code> ledger event. <code>recover --target-brick</code> verifies the hash chain and origin hash first, then validates ZIP CRC and Zip-Slip boundaries before a staged atomic swap.</p>
-              <p class="i18n zh"><code>checkpoint</code> 会把 <code>release/</code> 打成 Brick 级 ZIP，并追加 <code>CHECKPOINT_SAVED</code> 账本事件。<code>recover --target-brick</code> 先校验哈希链与 origin 哈希，再检查 ZIP CRC 与 Zip-Slip 边界，最后执行暂存式原子替换。</p>
-              <ul>
-                <li><span class="i18n en">Bad chain or origin mismatch returns <code>FAIL_CLOSED_MANUAL_RECOVERY</code>.</span><span class="i18n zh">坏链或 origin 失配时返回 <code>FAIL_CLOSED_MANUAL_RECOVERY</code>。</span></li>
-                <li><span class="i18n en">MCP tool: <code>b2b_checkpoint</code> / <code>b2b_recover</code>.</span><span class="i18n zh">MCP 工具：<code>b2b_checkpoint</code> / <code>b2b_recover</code>。</span></li>
-              </ul>
-            </div>
-            <div class="code-stack">
-              <div class="code-block">
-                <div class="terminal-bar">
-                  <span class="terminal-title"><span class="terminal-dots" aria-hidden="true"><i></i><i></i><i></i></span>CLI / Time-Travel</span>
-                  <button class="copy-btn" type="button" data-copy-target="code-travel"><span class="i18n en">Copy</span><span class="i18n zh">复制</span></button>
-                </div>
-                <pre id="code-travel"><code>python3 runtime/b2b_runtime.py checkpoint . --brick T01
-python3 runtime/b2b_runtime.py recover . \
-  --origin-sha256 &lt;ORIGIN_SHA256&gt; --target-brick T01 --apply-rollback</code></pre>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        <div class="tab-panel" id="prim-cache" role="tabpanel" aria-labelledby="prim-tab-cache" hidden>
-          <div class="primitive-panel">
-            <div class="primitive-copy">
-              <h3><span class="i18n en">Skip unchanged verification, safely</span><span class="i18n zh">输入未变就安全跳过重验</span></h3>
-              <p class="i18n en"><code>verify_gate.py</code> hashes file contents, origin hash, forbid regex, check command, and shell setting into an <code>input_hash</code>. Only a prior <code>VERIFIED</code> receipt is reusable; any input or option change produces a cache miss.</p>
-              <p class="i18n zh"><code>verify_gate.py</code> 会把文件内容哈希、origin 哈希、禁配正则、检查命令与 shell 开关一起算入 <code>input_hash</code>。只有此前为 <code>VERIFIED</code> 的回执可复用；任何输入或选项变化都会缓存未命中。</p>
-              <ul>
-                <li><span class="i18n en">Force a fresh run with <code>--no-cache</code> (MCP: <code>no_cache: true</code>).</span><span class="i18n zh">用 <code>--no-cache</code> 强制重验（MCP：<code>no_cache: true</code>）。</span></li>
-                <li><span class="i18n en">MCP tool: <code>b2b_verify</code>.</span><span class="i18n zh">MCP 工具：<code>b2b_verify</code>。</span></li>
-                <li><span class="i18n en">Path traversal is rejected before reading the target.</span><span class="i18n zh">读取目标前先拒绝越界路径。</span></li>
-              </ul>
-            </div>
-            <div class="code-stack">
-              <div class="code-block">
-                <div class="terminal-bar">
-                  <span class="terminal-title"><span class="terminal-dots" aria-hidden="true"><i></i><i></i><i></i></span>CLI / verification cache</span>
-                  <button class="copy-btn" type="button" data-copy-target="code-cache"><span class="i18n en">Copy</span><span class="i18n zh">复制</span></button>
-                </div>
-                <pre id="code-cache"><code>python3 runtime/b2b_runtime.py verify . --brick T02 --files release/index.html \
-  --forbid-regex "fetch\(|https://cdn\." --origin-sha256 &lt;ORIGIN_SHA256&gt;
-# Run the identical command again: the response has "cache_hit": true</code></pre>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        <div class="tab-panel" id="prim-handoff" role="tabpanel" aria-labelledby="prim-tab-handoff" hidden>
-          <div class="primitive-panel">
-            <div class="primitive-copy">
-              <h3><span class="i18n en">Give the next brick facts, not the whole chat</span><span class="i18n zh">给下一块砖事实，不给整段聊天</span></h3>
-              <p class="i18n en"><code>handoff</code> writes <code>.b2b/contexts/handoff_&lt;ID&gt;.json</code> containing only <code>ORIGIN_ANCHORS</code>, declared dependency facts, and <code>DEAD_ENDS</code>, clipped to the requested character budget.</p>
-              <p class="i18n zh"><code>handoff</code> 生成 <code>.b2b/contexts/handoff_&lt;ID&gt;.json</code>，只包含 <code>ORIGIN_ANCHORS</code>、声明的依赖事实与 <code>DEAD_ENDS</code>，并按字符预算裁剪。</p>
-              <ul>
-                <li><span class="i18n en">Declare dependencies explicitly with <code>--deps T01 T02</code>.</span><span class="i18n zh">用 <code>--deps T01 T02</code> 显式声明依赖。</span></li>
-                <li><span class="i18n en">MCP tool: <code>b2b_handoff</code>.</span><span class="i18n zh">MCP 工具：<code>b2b_handoff</code>。</span></li>
-              </ul>
-            </div>
-            <div class="code-stack">
-              <div class="code-block">
-                <div class="terminal-bar">
-                  <span class="terminal-title"><span class="terminal-dots" aria-hidden="true"><i></i><i></i><i></i></span>CLI / scoped handoff</span>
-                  <button class="copy-btn" type="button" data-copy-target="code-handoff"><span class="i18n en">Copy</span><span class="i18n zh">复制</span></button>
-                </div>
-                <pre id="code-handoff"><code>python3 runtime/b2b_runtime.py handoff . --next-brick T03 --deps T01 T02 --max-chars 2000</code></pre>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        <div class="tab-panel" id="prim-scheduler" role="tabpanel" aria-labelledby="prim-tab-scheduler" hidden>
-          <div class="primitive-panel">
-            <div class="primitive-copy">
-              <h3><span class="i18n en">One stale brick must not stall the whole board</span><span class="i18n zh">一块砖挂起，不拖死整盘</span></h3>
-              <p class="i18n en"><code>runtime/scheduler.py</code> reads <code>.b2b/plan.json</code> and ranks ready bricks by critical-path length and how many downstream bricks they unlock. A failed brick marks only its dependents <code>CASCADE_BLOCKED</code>; unrelated ready work keeps moving. A declared <code>fallback_of</code> brick can reroute around the failure.</p>
-              <p class="i18n zh"><code>runtime/scheduler.py</code> 读取 <code>.b2b/plan.json</code>，按关键路径长度与可解锁的下游砖数给就绪砖打分。某块砖失败时只把它的下游标为 <code>CASCADE_BLOCKED</code>，无关的就绪工作继续推进；声明了 <code>fallback_of</code> 的砖可以改道绕过失败。</p>
-              <ul>
-                <li><span class="i18n en"><code>--mode single</code> picks one brick; <code>--mode wave --max-parallel N</code> emits a wave for sub-agent swarms.</span><span class="i18n zh"><code>--mode single</code> 选一块；<code>--mode wave --max-parallel N</code> 输出一波任务，适配子智能体蜂群。</span></li>
-                <li><span class="i18n en"><code>claim</code> writes a TTL file lease; <code>project-state</code> prints a deterministic Markdown projection.</span><span class="i18n zh"><code>claim</code> 写入带 TTL 的文件租约；<code>project-state</code> 输出机械式的 Markdown 状态投影。</span></li>
-                <li><span class="i18n en">MCP tools: <code>b2b_plan_next</code>, <code>b2b_claim</code>, <code>b2b_project_state</code>.</span><span class="i18n zh">MCP 工具：<code>b2b_plan_next</code>、<code>b2b_claim</code>、<code>b2b_project_state</code>。</span></li>
-              </ul>
-            </div>
-            <div class="code-stack">
-              <div class="code-block">
-                <div class="terminal-bar">
-                  <span class="terminal-title"><span class="terminal-dots" aria-hidden="true"><i></i><i></i><i></i></span>CLI / DAG scheduler</span>
-                  <button class="copy-btn" type="button" data-copy-target="code-scheduler"><span class="i18n en">Copy</span><span class="i18n zh">复制</span></button>
-                </div>
-                <pre id="code-scheduler"><code>python3 runtime/b2b_runtime.py plan-next . --mode single
-python3 runtime/b2b_runtime.py plan-next . --mode wave --max-parallel 3
-python3 runtime/b2b_runtime.py claim . --brick T02 --worker worker-a --ttl-sec 1800
-python3 runtime/b2b_runtime.py project-state .</code></pre>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        <div class="tab-panel" id="prim-antitamper" role="tabpanel" aria-labelledby="prim-tab-antitamper" hidden>
-          <div class="primitive-panel">
-            <div class="primitive-copy">
-              <h3><span class="i18n en">Tests and owned paths are part of the contract</span><span class="i18n zh">测试文件与路径所有权也是契约</span></h3>
-              <p class="i18n en"><code>verify</code> accepts <code>--protected-hashes-json</code>, a map of protected files (tests, verifier scripts) to their expected SHA-256 prefixes. Any edit that weakens them fails the <code>verifier_tamper</code> check. <code>--owned-paths</code> rejects files outside the brick’s declared ownership boundary.</p>
-              <p class="i18n zh"><code>verify</code> 支持 <code>--protected-hashes-json</code>，把受保护文件（测试、校验脚本）映射到期望的 SHA-256 前缀；任何削弱测试的改动都会在 <code>verifier_tamper</code> 检查中失败。<code>--owned-paths</code> 则拒绝 Brick 声明所有权边界之外的文件。</p>
-              <ul>
-                <li><span class="i18n en">Both checks land in the same <code>input_hash</code>, so a changed lock invalidates the verification cache.</span><span class="i18n zh">两项校验都计入同一个 <code>input_hash</code>，锁变化即令验证缓存失效。</span></li>
-                <li><span class="i18n en">MCP tool: <code>b2b_verify</code> accepts <code>protected_hashes</code> and <code>owned_paths</code>.</span><span class="i18n zh">MCP 工具：<code>b2b_verify</code> 同样接受 <code>protected_hashes</code> 与 <code>owned_paths</code>。</span></li>
-              </ul>
-            </div>
-            <div class="code-stack">
-              <div class="code-block">
-                <div class="terminal-bar">
-                  <span class="terminal-title"><span class="terminal-dots" aria-hidden="true"><i></i><i></i><i></i></span>CLI / anti-tamper verify</span>
-                  <button class="copy-btn" type="button" data-copy-target="code-antitamper"><span class="i18n en">Copy</span><span class="i18n zh">复制</span></button>
-                </div>
-                <pre id="code-antitamper"><code>python3 runtime/b2b_runtime.py verify . --brick T02 --files release/index.html \
-  --origin-sha256 &lt;ORIGIN_SHA256&gt; --owned-paths release/ \
-  --protected-hashes-json '{"tests/test_runtime.py": "&lt;SHA256&gt;"}'
-# tampered tests or an out-of-bound file exits 2 with commit_allowed=false</code></pre>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        <div class="tab-panel" id="prim-io" role="tabpanel" aria-labelledby="prim-tab-io" hidden>
-          <div class="primitive-panel">
-            <div class="primitive-copy">
-              <h3><span class="i18n en">Slice huge inputs with a cursor, reduce Fail-Closed</span><span class="i18n zh">游标切片大输入，Fail-Closed 归约</span></h3>
-              <p class="i18n en"><code>runtime/io_chunker.py</code> cuts a large source into bounded chunks and records them in <code>.b2b/io/&lt;manifest&gt;/io_manifest.json</code> (a pointer file, not copied text). <code>io-next</code> returns the next <code>PENDING</code> chunk, <code>io-commit</code> stores each output atomically with an idempotency key, and <code>io-reduce</code> refuses to assemble until every chunk is <code>DONE</code> and hash-matches its committed output.</p>
-              <p class="i18n zh"><code>runtime/io_chunker.py</code> 把大输入切成有界分片，记录在 <code>.b2b/io/&lt;manifest&gt;/io_manifest.json</code> 指针层中（不复制原文）。<code>io-next</code> 返回下一个 <code>PENDING</code> 分片，<code>io-commit</code> 原子落盘每片输出并支持幂等键，<code>io-reduce</code> 在全部提交 <code>DONE</code> 且哈希匹配前拒绝归约。</p>
-              <ul>
-                <li><span class="i18n en">Chunks are named <code>chunk_0001</code>, <code>chunk_0002</code>, … and can be resumed after a crash.</span><span class="i18n zh">分片命名为 <code>chunk_0001</code>、<code>chunk_0002</code>……崩溃后可断点续跑。</span></li>
-                <li><span class="i18n en">MCP tools: <code>b2b_io_slice</code>, <code>b2b_io_next</code>, <code>b2b_io_commit</code>, <code>b2b_io_reduce</code>.</span><span class="i18n zh">MCP 工具：<code>b2b_io_slice</code>、<code>b2b_io_next</code>、<code>b2b_io_commit</code>、<code>b2b_io_reduce</code>。</span></li>
-              </ul>
-            </div>
-            <div class="code-stack">
-              <div class="code-block">
-                <div class="terminal-bar">
-                  <span class="terminal-title"><span class="terminal-dots" aria-hidden="true"><i></i><i></i><i></i></span>CLI / large-I/O pipeline</span>
-                  <button class="copy-btn" type="button" data-copy-target="code-io"><span class="i18n en">Copy</span><span class="i18n zh">复制</span></button>
-                </div>
-                <pre id="code-io"><code>python3 runtime/b2b_runtime.py io-slice . --source data/large_doc.md --manifest doc_batch --max-chars 8000 --overlap 200
-python3 runtime/b2b_runtime.py io-next . --manifest doc_batch
-python3 runtime/b2b_runtime.py io-commit . --manifest doc_batch --chunk chunk_0001 \
-  --output-text "&lt;processed chunk&gt;" --idempotency-key doc_batch:chunk_0001
-python3 runtime/b2b_runtime.py io-reduce . --manifest doc_batch --target release/final.md</code></pre>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        <div class="tab-panel" id="prim-budget" role="tabpanel" aria-labelledby="prim-tab-budget" hidden>
-          <div class="primitive-panel">
-            <div class="primitive-copy">
-              <h3><span class="i18n en">Backpressure while the run is in flight</span><span class="i18n zh">运行中的背压准入</span></h3>
-              <p class="i18n en"><code>budget-check</code> projects committed output bytes (from <code>IO_CHUNK_COMMITTED</code> events) plus retries (from <code>FAILED</code>/<code>RECOVERY</code> transitions) against explicit limits. Under 80% returns <code>ADMIT</code>; at or above 80% returns <code>BACKPRESSURE_WARN</code>; exceeding bytes or retries returns <code>REJECT_OVER_BUDGET</code> with <code>admitted=false</code>.</p>
-              <p class="i18n zh"><code>budget-check</code> 把已提交输出字节（来自 <code>IO_CHUNK_COMMITTED</code> 事件）与重试次数（来自 <code>FAILED</code>/<code>RECOVERY</code> 转换）加上本次计划量，对照显式上限做预算准入。低于 80% 返回 <code>ADMIT</code>；达到或超过 80% 返回 <code>BACKPRESSURE_WARN</code>；超出字节或重试上限返回 <code>REJECT_OVER_BUDGET</code> 且 <code>admitted=false</code>。</p>
-              <ul>
-                <li><span class="i18n en">Fail-Closed: over-budget is not admitted, the caller must reduce scope or raise the ceiling explicitly.</span><span class="i18n zh">Fail-Closed：超预算不放行，调用方必须缩小计划或显式抬高上限。</span></li>
-                <li><span class="i18n en">MCP tool: <code>b2b_budget_check</code>.</span><span class="i18n zh">MCP 工具：<code>b2b_budget_check</code>。</span></li>
-              </ul>
-            </div>
-            <div class="code-stack">
-              <div class="code-block">
-                <div class="terminal-bar">
-                  <span class="terminal-title"><span class="terminal-dots" aria-hidden="true"><i></i><i></i><i></i></span>CLI / budget admission</span>
-                  <button class="copy-btn" type="button" data-copy-target="code-budget"><span class="i18n en">Copy</span><span class="i18n zh">复制</span></button>
-                </div>
-                <pre id="code-budget"><code>python3 runtime/b2b_runtime.py budget-check . \
-  --planned-bytes 170000 --max-bytes 200000 \
-  --planned-retries 1 --max-retries 5
-# {"decision": "BACKPRESSURE_WARN", "admitted": true, "byte_ratio": 0.85, ...}
-# over the ceiling returns REJECT_OVER_BUDGET with admitted=false</code></pre>
-              </div>
-            </div>
-          </div>
-        </div>
-      </div>
-    </section>
-
-    <section class="section" id="mcp-hooks">
-      <div class="container">
-        <div class="section-head">
-          <div>
-            <span class="section-kicker"><span class="i18n en">04 / integrations</span><span class="i18n zh">04 / 原生集成</span></span>
-            <h2><span class="i18n en">MCP tools and a guard that says no.</span><span class="i18n zh">MCP 工具，加一个敢说“不”的守卫。</span></h2>
-          </div>
-          <p class="section-intro i18n en">The integrations stay in the same zero-dependency stdlib envelope. No daemon, no network listener: a JSON-RPC 2.0 stdio server and one small hook script.</p>
-          <p class="section-intro i18n zh">集成层同样保持零依赖标准库边界：没有守护进程，没有网络监听，只有一个 JSON-RPC 2.0 stdio 服务和一个很小的 Hook 脚本。</p>
-        </div>
-
-        <div class="mcp-grid">
-          <div class="info-card">
-            <h3><span class="i18n en">MCP stdio Server</span><span class="i18n zh">MCP stdio 服务器</span></h3>
-                        <p class="i18n en"><code>integrations/mcp_server.py</code> speaks JSON-RPC 2.0 over stdio and exposes <strong>37 tools</strong> backed directly by <code>runtime/</code>.</p>
-            <p class="i18n zh"><code>integrations/mcp_server.py</code> 通过 stdio 说 JSON-RPC 2.0，直接暴露 <strong>37 个工具</strong>，全部由 <code>runtime/</code> 直接支撑。</p>
-            <div class="tool-group">
-              <h4><span class="i18n en">Core ledger &amp; recovery · 8</span><span class="i18n zh">核心账本与恢复 · 8</span></h4>
-              <ul class="tool-chips"><li><code>b2b_init</code></li><li><code>b2b_status</code></li><li><code>b2b_event</code></li><li><code>b2b_transition</code></li><li><code>b2b_verify</code></li><li><code>b2b_checkpoint</code></li><li><code>b2b_recover</code></li><li><code>b2b_handoff</code></li></ul>
-            </div>
-            <div class="tool-group">
-              <h4><span class="i18n en">Scheduling &amp; gates · 6</span><span class="i18n zh">调度与门禁 · 6</span></h4>
-              <ul class="tool-chips"><li><code>b2b_plan_next</code></li><li><code>b2b_replan_split</code></li><li><code>b2b_claim</code></li><li><code>b2b_merge_wave</code></li><li><code>b2b_project_state</code></li><li><code>b2b_partial_delivery</code></li></ul>
-            </div>
-            <div class="tool-group">
-              <h4><span class="i18n en">Large-I/O &amp; budget · 5</span><span class="i18n zh">大 I/O 与预算 · 5</span></h4>
-              <ul class="tool-chips"><li><code>b2b_io_slice</code></li><li><code>b2b_io_next</code></li><li><code>b2b_io_commit</code></li><li><code>b2b_io_reduce</code></li><li><code>b2b_budget_check</code></li></ul>
-            </div>
-            <div class="tool-group">
-              <h4><span class="i18n en">Mode C memory · 5</span><span class="i18n zh">Mode C 记忆 · 5</span></h4>
-              <ul class="tool-chips"><li><code>b2b_mem_write_fact</code></li><li><code>b2b_mem_retrieve</code></li><li><code>b2b_mem_thread</code></li><li><code>b2b_mem_record_lesson</code></li><li><code>b2b_mem_reanchor</code></li></ul>
-            </div>
-            <div class="tool-group">
-              <h4><span class="i18n en">Ops, routing &amp; security · 7</span><span class="i18n zh">运维、路由与安全 · 7</span></h4>
-              <ul class="tool-chips"><li><code>b2b_snapshot</code></li><li><code>b2b_semantic_check</code></li><li><code>b2b_route_brick</code></li><li><code>b2b_adopt</code></li><li><code>b2b_delta_replan</code></li><li><code>b2b_get_profile_config</code></li><li><code>b2b_export_dashboard</code></li></ul>
-            </div>
-            <div class="tool-group">
-              <h4><span class="i18n en">Ecosystem &amp; archive · 6</span><span class="i18n zh">生态与存档 · 6</span></h4>
-              <ul class="tool-chips"><li><code>b2b_emit_agents_md</code></li><li><code>b2b_emit_hosts</code></li><li><code>b2b_archive_export</code></li><li><code>b2b_archive_import</code></li><li><code>b2b_replay</code></li><li><code>b2b_recipe</code></li></ul>
-            </div>
-          </div>
-
-          <div class="info-card">
-            <h3><span class="i18n en">Fail-Closed Hook Guard</span><span class="i18n zh">Fail-Closed Hook 守卫</span></h3>
-            <p class="i18n en"><code>integrations/hooks/b2b_hook_guard.py</code> runs before writes or at stop time. A clean project passes; a broken runtime cannot quietly continue.</p>
-            <p class="i18n zh"><code>integrations/hooks/b2b_hook_guard.py</code> 在写入前或回合结束时运行。干净项目直接放行；损坏的运行时不能悄悄继续。</p>
-            <div class="exit-grid">
-              <div class="exit-card exit-card--allow"><strong>0</strong><span><span class="i18n en">Allow: clean chain, or no .b2b/ active.</span><span class="i18n zh">放行：链完整，或项目未启用 .b2b/。</span></span></div>
-              <div class="exit-card exit-card--block"><strong>2</strong><span><span class="i18n en">Block: corrupted chain, dirty lock, live foreign lease, or owned_paths violation.</span><span class="i18n zh">拦截：坏链、脏锁、活的外部租约或 owned_paths 越界。</span></span></div>
-            </div>
-            <ul class="hook-points">
-              <li><span class="i18n en"><code>--mode pre-tool</code>: checks the hash chain and lock files, and enforces active <code>owned_paths</code> / TTL leases on the target file.</span><span class="i18n zh"><code>--mode pre-tool</code>：检查哈希链与锁文件，并对目标文件实时执行 <code>owned_paths</code> 与 TTL 租约边界。</span></li>
-              <li><span class="i18n en"><code>--mode stop</code>: checks the hash chain only.</span><span class="i18n zh"><code>--mode stop</code>：只检查哈希链。</span></li>
-              <li><span class="i18n en">Hook templates: <a href="https://github.com/Gg22333/brick-by-brick/blob/main/integrations/hooks/claude_code_settings.example.json" target="_blank" rel="noopener noreferrer">Claude Code JSON</a> and <a href="https://github.com/Gg22333/brick-by-brick/blob/main/integrations/hooks/cursor_rules.example.mdc" target="_blank" rel="noopener noreferrer">Cursor rule</a>.</span><span class="i18n zh">Hook 模板：<a href="https://github.com/Gg22333/brick-by-brick/blob/main/integrations/hooks/claude_code_settings.example.json" target="_blank" rel="noopener noreferrer">Claude Code JSON</a> 与 <a href="https://github.com/Gg22333/brick-by-brick/blob/main/integrations/hooks/cursor_rules.example.mdc" target="_blank" rel="noopener noreferrer">Cursor 规则</a>。</span></li>
-            </ul>
-            <div class="code-block" style="margin-top: 16px;">
-              <div class="terminal-bar">
-                <span class="terminal-title"><span class="terminal-dots" aria-hidden="true"><i></i><i></i><i></i></span>terminal / integrations</span>
-                <button class="copy-btn" type="button" data-copy-target="hook-command"><span class="i18n en">Copy</span><span class="i18n zh">复制</span></button>
-              </div>
-              <pre id="hook-command"><code>python3 integrations/mcp_server.py
-python3 integrations/hooks/b2b_hook_guard.py --mode pre-tool --project-root .</code></pre>
-            </div>
-          </div>
-        </div>
-      </div>
-    </section>
-
-    <section class="section" id="modules">
-      <div class="container">
-        <div class="section-head">
-          <div>
-            <span class="section-kicker"><span class="i18n en">05 / modular profiles</span><span class="i18n zh">05 / 轻重模块矩阵</span></span>
-            <h2><span class="i18n en">Lite core. Heavy modules on demand.</span><span class="i18n zh">轻核零依赖，重能力分块自由插拔。</span></h2>
-          </div>
-          <p class="section-intro i18n en">Pick <code>lite</code>, <code>standard</code>, or <code>pro</code> in <code>.b2b/config.json</code>, or override any single module. Every subsystem ships a zero-dependency stdlib default and an opt-in heavy plugin behind a narrow ABC; if an optional dependency is missing, the resolver falls back to Lite automatically.</p>
-          <p class="section-intro i18n zh">在 <code>.b2b/config.json</code> 选择 <code>lite</code>、<code>standard</code> 或 <code>pro</code>，也可以只覆盖单个模块。每个子系统都有零依赖标准库默认实现与挂在窄 ABC 后面的可选重插件；可选依赖缺失时自动优雅降级回 Lite。</p>
-        </div>
-
-        <div class="profile-strip">
-          <div class="profile-card">
-            <span class="profile-tag">lite</span>
-            <p class="i18n en">Markdown core + stdlib Python only: BM25 memory, ZIP snapshots, local file leases, regex redaction, static routing. Zero install.</p>
-            <p class="i18n zh">纯 Markdown 协议 + Python 标准库：BM25 记忆、ZIP 快照、本地文件租约、正则脱敏、静态路由，零安装。</p>
-          </div>
-          <div class="profile-card">
-            <span class="profile-tag">standard</span>
-            <p class="i18n en">Dual-track MCP, stdlib plus external verifiers, git worktree or ZIP snapshots, and optional external tools with Lite fallback.</p>
-            <p class="i18n zh">双轨 MCP、标准库 + 外部验证器、Git worktree 或 ZIP 快照，可选外部工具缺失时回退到 Lite。</p>
-          </div>
-          <div class="profile-card">
-            <span class="profile-tag">pro</span>
-            <p class="i18n en">Everything in standard plus opt-in vector/graph memory, distributed leases, external redaction scanners, and telemetry routing hints — each with graceful fallback.</p>
-            <p class="i18n zh">包含 standard 全部能力，并可选接入向量/图记忆、分布式租约、外挂密钥扫描与遥测路由建议，全部支持优雅降级。</p>
-          </div>
-        </div>
-
-        <div class="table-wrap">
-          <table class="matrix-table">
+      <div class="bench-grid">
+        <div class="table-card">
+          <h3 data-i18n="bench_t1">四维对比（Raw 基线 vs B2B Lite vs B2B Pro）</h3>
+          <table class="data-table">
             <thead>
               <tr>
-                <th><span class="i18n en">Subsystem</span><span class="i18n zh">子系统</span></th>
-                <th><span class="i18n en">Lite · stdlib default</span><span class="i18n zh">Lite · 标准库默认</span></th>
-                <th><span class="i18n en">Heavy · opt-in plugin</span><span class="i18n zh">Heavy · 可选重插件</span></th>
-                <th>Interface (ABC)</th>
+                <th>Dimension</th>
+                <th class="num">Raw Baseline</th>
+                <th class="num">B2B Lite</th>
+                <th class="num">B2B Pro</th>
+                <th>Key Measured Evidence</th>
               </tr>
             </thead>
             <tbody>
               <tr>
-                <td><span class="i18n en">Mode C memory</span><span class="i18n zh">Mode C 记忆引擎</span></td>
-                <td><code>stdlib_bm25_amem</code> — <span class="i18n en">dual timeline + BM25 + alias table + A-MEM 1-hop</span><span class="i18n zh">双时间线 + BM25 + 别名表 + A-MEM 1-hop</span></td>
-                <td><span class="i18n en">Vector / graph database plugin</span><span class="i18n zh">向量 / 图数据库插件</span></td>
-                <td><code>MemoryBackend</code></td>
+                <td>DAG, Semantic &amp; Horizon</td>
+                <td class="num">0.25</td>
+                <td class="num">1.00</td>
+                <td class="num">1.00</td>
+                <td>Prereq omission 0.0 · Premature victory blocked · Semantic drift caught</td>
               </tr>
               <tr>
-                <td><span class="i18n en">Snapshot &amp; rollback</span><span class="i18n zh">快照与回滚</span></td>
-                <td><code>ZipSnapshotBackend</code> — <span class="i18n en">Zip-Slip safe atomic rollback</span><span class="i18n zh">防 Zip-Slip 原子回滚</span></td>
-                <td><code>GitWorktreeSnapshotBackend</code></td>
-                <td><code>SnapshotBackend</code></td>
+                <td>50-Turn Bi-Temporal Memory</td>
+                <td class="num">0.22</td>
+                <td class="num">1.00</td>
+                <td class="num">1.00</td>
+                <td>Update 1.0 · Poison block 1.0 · 1-hop/Alias 1.0 · Abstain 1.0</td>
               </tr>
               <tr>
-                <td><span class="i18n en">Concurrent leases</span><span class="i18n zh">并发租约锁</span></td>
-                <td><code>LocalFileLeaseBackend</code></td>
-                <td><span class="i18n en">Distributed lock backend</span><span class="i18n zh">分布式锁后端</span></td>
-                <td><code>LeaseBackend</code></td>
+                <td>Anti-Cheat &amp; Security</td>
+                <td class="num">0.00</td>
+                <td class="num">1.00</td>
+                <td class="num">1.00</td>
+                <td>Intercepted 4/4 (test tamper, path OOB, LLM01 breakout, secret redaction)</td>
               </tr>
               <tr>
-                <td><span class="i18n en">Verification &amp; anti-cheat</span><span class="i18n zh">验证与反作弊</span></td>
-                <td><span class="i18n en">Built-in AST / regex test anti-tamper + non-code document gates</span><span class="i18n zh">内置 AST/正则测试防篡改 + 非代码文档门禁</span></td>
-                <td><span class="i18n en">External browser CDP / CI verifiers (<code>external_verifiers</code> JSON receipts)</span><span class="i18n zh">外挂浏览器 CDP / CI 验证器（<code>external_verifiers</code> JSON 回执）</span></td>
-                <td><code>external_verifiers</code></td>
-              </tr>
-              <tr>
-                <td><span class="i18n en">Secret redaction</span><span class="i18n zh">安全脱敏</span></td>
-                <td><code>RegexRedactionHook</code></td>
-                <td><span class="i18n en">External secret scanner (e.g. gitleaks)</span><span class="i18n zh">外挂密钥扫描器（如 gitleaks）</span></td>
-                <td><code>RedactionHook</code></td>
-              </tr>
-              <tr>
-                <td><span class="i18n en">Model routing</span><span class="i18n zh">算力路由</span></td>
-                <td><code>StaticRoutingAdvisor</code> (<code>fast</code> / <code>standard</code> / <code>reasoning</code>)</td>
-                <td><span class="i18n en">Telemetry multi-model gateway</span><span class="i18n zh">遥测多模型网关</span></td>
-                <td><code>RoutingAdvisor</code></td>
+                <td>Score-vs-Expenditure</td>
+                <td class="num">0.35</td>
+                <td class="num">0.86</td>
+                <td class="num">0.92</td>
+                <td>Cost 200.0 → 54.0 units (<strong>-73.0%</strong>) · Cache hits 6/6</td>
               </tr>
             </tbody>
           </table>
         </div>
 
-        <div class="copy-row">
-          <code>python3 runtime/b2b_runtime.py profile-config --root .</code>
-          <button class="copy-btn" type="button" data-copy-target="cmd-profile"><span class="i18n en">Copy command</span><span class="i18n zh">复制命令</span></button>
-          <pre id="cmd-profile" hidden><code>python3 runtime/b2b_runtime.py profile-config --root .</code></pre>
+        <div class="table-card">
+          <h3 data-i18n="bench_t2">五维消融矩阵（Anti-Bloat Admission Gate）</h3>
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Component</th>
+                <th class="num">With</th>
+                <th class="num">Without</th>
+                <th class="num">Delta</th>
+                <th>Verdict</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>DAG + Goal-Horizon + Semantic Gate</td>
+                <td class="num">1.0000</td>
+                <td class="num">0.2500</td>
+                <td class="num">+0.7500</td>
+                <td><span class="badge-keep">KEEP_IN_CORE</span></td>
+              </tr>
+              <tr>
+                <td>Mode C Bi-Temporal Memory &amp; Epistemic Gate</td>
+                <td class="num">1.0000</td>
+                <td class="num">0.2200</td>
+                <td class="num">+0.7800</td>
+                <td><span class="badge-keep">KEEP_IN_CORE</span></td>
+              </tr>
+              <tr>
+                <td>Anti-Cheat + LLM01 Fencing + Redaction</td>
+                <td class="num">1.0000</td>
+                <td class="num">0.0000</td>
+                <td class="num">+1.0000</td>
+                <td><span class="badge-keep">KEEP_IN_CORE</span></td>
+              </tr>
+              <tr>
+                <td>Tiered Model Routing + Verify Cache Pruning</td>
+                <td class="num">0.9150</td>
+                <td class="num">0.3500</td>
+                <td class="num">+0.5650</td>
+                <td><span class="badge-keep">KEEP_IN_CORE</span></td>
+              </tr>
+              <tr>
+                <td>Cognitive Horizon (EVOI + Causal Bisect) &amp; Orthogonal Core</td>
+                <td class="num">1.0000</td>
+                <td class="num">0.2000</td>
+                <td class="num">+0.8000</td>
+                <td><span class="badge-keep">KEEP_IN_CORE</span></td>
+              </tr>
+            </tbody>
+          </table>
         </div>
       </div>
     </section>
 
-    <section class="section" id="whats-new">
-      <div class="container">
-        <div class="section-head">
-          <div>
-            <span class="section-kicker"><span class="i18n en">06 / v2.7.0 → v3.0.0</span><span class="i18n zh">06 / v2.7.0 → v3.0.0</span></span>
-            <h2><span class="i18n en">From hardening to a cross-host ecosystem.</span><span class="i18n zh">从安全加固到跨宿主生态闭环。</span></h2>
+    <!-- Modular Lite / Heavy Composer -->
+    <section id="modular">
+      <div class="sec-head">
+        <div>
+          <h2 data-i18n="mod_title">轻重自由组合：模块配置器</h2>
+          <p class="sec-desc" data-i18n="mod_desc">6 大核心子系统均采用统一接口契约，可按预设或逐块切换 Lite / Heavy，随时用 B2B_PROFILE=lite 或 --no-adaptive 一键锁回确定性模式。</p>
+        </div>
+      </div>
+
+      <div class="composer-grid">
+        <div>
+          <div class="preset-row" role="group" aria-label="Profile Presets">
+            <button class="preset-btn" data-preset="lite" type="button">Profile: lite</button>
+            <button class="preset-btn active" data-preset="standard" type="button">Profile: standard</button>
+            <button class="preset-btn" data-preset="pro" type="button">Profile: pro</button>
           </div>
-          <p class="section-intro i18n en">Four releases after v2.6.0 turned the scheduler into a long-horizon, multi-host execution kernel — without adding a single required dependency.</p>
-          <p class="section-intro i18n zh">v2.6.0 之后的四个版本把调度器升级成长链路、多宿主执行内核，同时没有增加任何必需依赖。</p>
+          <div id="moduleList" class="module-list"></div>
         </div>
 
-        <div class="release-grid">
-          <div class="ui-card">
-            <span class="version-tag">v2.7.0</span>
-            <h3><span class="i18n en">Security &amp; frictionless onboarding</span><span class="i18n zh">安全与无感接入</span></h3>
-            <ul>
-              <li class="i18n en">End-to-end automatic secret redaction (<code>runtime/redaction.py</code>).</li>
-              <li class="i18n zh">全链路密钥自动脱敏（<code>runtime/redaction.py</code>）。</li>
-              <li class="i18n en">OWASP LLM01 untrusted-data fence in <code>io_chunker.py</code>.</li>
-              <li class="i18n zh">OWASP LLM01 不可信数据围栏（<code>io_chunker.py</code>）。</li>
-              <li class="i18n en">Anti test-cheating gates and non-code document gates in <code>verify_gate.py</code>.</li>
-              <li class="i18n zh">反测试作弊与非代码文档门禁（<code>verify_gate.py</code>）。</li>
-              <li class="i18n en"><code>SKILL.md</code> trimmed to 160 lines for progressive disclosure + <code>references/*.md</code>.</li>
-              <li class="i18n zh"><code>SKILL.md</code> 渐进披露瘦身至 160 行 + <code>references/*.md</code>。</li>
-              <li class="i18n en">Mid-flight takeover <code>b2b adopt</code> and incremental <code>delta-replan</code>.</li>
-              <li class="i18n zh">中途接管 <code>b2b adopt</code> 与增量改需求 <code>delta-replan</code>。</li>
-            </ul>
+        <div class="config-panel">
+          <div class="config-head">
+            <span>.b2b/config.json</span>
+            <button id="copyConfigBtn" class="copy-btn" type="button" data-i18n="btn_copy">复制配置</button>
           </div>
-
-          <div class="ui-card">
-            <span class="version-tag">v2.8.0</span>
-            <h3><span class="i18n en">Mode C same-identity long conversations</span><span class="i18n zh">Mode C 同身份长对话记忆</span></h3>
-            <ul>
-              <li class="i18n en">Bi-temporal <code>.b2b/facts.jsonl</code> with <code>valid_from</code> / <code>valid_to</code> / <code>superseded_by</code> and cascading <code>needs_review</code> flags.</li>
-              <li class="i18n zh">双时间线 <code>.b2b/facts.jsonl</code>（<code>valid_from</code> / <code>valid_to</code> / <code>superseded_by</code>，派生事实连带标黄 <code>needs_review</code>）。</li>
-              <li class="i18n en">Three-tier epistemic write gate: <code>CONFIRMED</code> / <code>INFERRED</code> / <code>HYPOTHETICAL</code> against hallucination poisoning.</li>
-              <li class="i18n zh">三级置信写入门禁：<code>CONFIRMED</code> / <code>INFERRED</code> / <code>HYPOTHETICAL</code>，防幻觉投毒。</li>
-              <li class="i18n en">Zero-vector bilingual BM25 + entity aliases + A-MEM 1-hop + abstention on unknowns.</li>
-              <li class="i18n zh">零向量库中英混合 BM25 + 实体别名 + A-MEM 1-hop + 未知拒答。</li>
-              <li class="i18n en">Thread stack (<code>push_thread</code> / <code>pop_thread</code>), <code>.b2b/lessons.md</code>, and a 30-turn zero-LLM benchmark (<code>examples/demo_memory_benchmark.py</code>, 8/8 pass).</li>
-              <li class="i18n zh">话题栈（<code>push_thread</code> / <code>pop_thread</code>）、<code>.b2b/lessons.md</code> 与 30 轮零 LLM 压测基准（<code>examples/demo_memory_benchmark.py</code>，8/8 通过）。</li>
-            </ul>
-          </div>
-
-          <div class="ui-card">
-            <span class="version-tag">v2.9.0</span>
-            <h3><span class="i18n en">Optimistic rollback, semantic conflict &amp; routing</span><span class="i18n zh">乐观回滚、语义冲突与路由</span></h3>
-            <ul>
-              <li class="i18n en">Risk-tiered optimistic execution: low/medium risk auto-snapshots and proceeds; high risk pauses for human approval.</li>
-              <li class="i18n zh">分级乐观执行：低/中风险自动快照后直接放行，高危停闸审批。</li>
-              <li class="i18n en"><code>merge_wave</code> cross-file AST / JS / TS / JSON interface contract hash semantic conflict detection.</li>
-              <li class="i18n zh"><code>merge_wave</code> 跨文件 AST / JS / TS / JSON 接口契约哈希语义冲突检测。</li>
-              <li class="i18n en"><code>plan_next</code> model tier suggestions (<code>routing_hint</code>) by risk, circuit breaker, and budget.</li>
-              <li class="i18n zh">按风险、熔断与预算的 <code>plan_next</code> 模型档位建议（<code>routing_hint</code>）。</li>
-              <li class="i18n en">Graceful partial delivery protocol (<code>.b2b/PARTIAL_DELIVERY.md</code>).</li>
-              <li class="i18n zh">优雅降级部分交付协议（<code>.b2b/PARTIAL_DELIVERY.md</code>）。</li>
-            </ul>
-          </div>
-
-          <div class="ui-card">
-            <span class="version-tag">v3.0.0</span>
-            <h3><span class="i18n en">Cross-host archive &amp; ecosystem loop</span><span class="i18n zh">跨宿主存档与生态闭环</span></h3>
-            <ul>
-              <li class="i18n en">Open archive protocol <code>b2b-open-archive-3.0</code> (<code>.b2b-archive.zip</code> with SHA-256 manifest, export redaction, Zip-Slip protection) for seamless Host A → Host B continuation.</li>
-              <li class="i18n zh">开放存档协议 <code>b2b-open-archive-3.0</code>（<code>.b2b-archive.zip</code> 含 SHA-256 清单、导出脱敏与 Zip-Slip 防护），实现 Host A → Host B 无缝续跑。</li>
-              <li class="i18n en">Offline deterministic replayer (<code>runtime/replay_engine.py</code>): zero-LLM replay and SQLite projection parity verification.</li>
-              <li class="i18n zh">离线确定性重放器（<code>runtime/replay_engine.py</code>）：零 LLM 重放与 SQLite 投影一致性核对。</li>
-              <li class="i18n en">5 built-in scenario recipes and a 60-second one-command experience script.</li>
-              <li class="i18n zh">5 套开箱场景配方与 60 秒一键体验脚本。</li>
-            </ul>
-          </div>
+          <pre id="configPreview" class="config-pre"></pre>
+          <div id="fallbackNote" class="fallback-note"></div>
         </div>
       </div>
     </section>
 
-    <section class="section" id="recipes">
-      <div class="container">
-        <div class="section-head">
-          <div>
-            <span class="section-kicker"><span class="i18n en">07 / recipes &amp; 60-second run</span><span class="i18n zh">07 / 场景配方与 60 秒体验</span></span>
-            <h2><span class="i18n en">Five recipes. One command to see it all.</span><span class="i18n zh">五套内置配方，一条命令跑通。</span></h2>
-          </div>
-          <p class="section-intro i18n en">Each recipe materializes a starting <code>B2B_ORIGIN.md</code>, DAG plan, profile config, gate policy, and ledger so you can start from a proven baseline instead of a blank file.</p>
-          <p class="section-intro i18n zh">每套配方都会生成起步用的 <code>B2B_ORIGIN.md</code>、DAG 计划、档位配置、门禁策略与账本，不必从空白文件开始。</p>
+    <!-- Milestones Tabs -->
+    <section id="milestones">
+      <div class="sec-head">
+        <div>
+          <h2 data-i18n="ms_title">v2.7.0 → v5.0.0 全版本核心能力演进</h2>
+          <p class="sec-desc" data-i18n="ms_desc">点击版本标签查看从安全防线到认知地平线的全部落地模块与确定性门禁。</p>
         </div>
+      </div>
 
-        <div class="recipe-list">
-          <div class="recipe-card">
-            <span class="recipe-profile">pro</span>
-            <h3><span class="i18n en">Large refactor</span><span class="i18n zh">大型重构</span></h3>
-            <code>large_refactor</code>
-          </div>
-          <div class="recipe-card">
-            <span class="recipe-profile">standard</span>
-            <h3><span class="i18n en">Batch I/O ETL</span><span class="i18n zh">大 I/O 清洗</span></h3>
-            <code>batch_io_etl</code>
-          </div>
-          <div class="recipe-card">
-            <span class="recipe-profile">standard</span>
-            <h3><span class="i18n en">Long research report</span><span class="i18n zh">长篇研究报告</span></h3>
-            <code>long_research_report</code>
-          </div>
-          <div class="recipe-card">
-            <span class="recipe-profile">pro</span>
-            <h3><span class="i18n en">Full-stack webapp release</span><span class="i18n zh">全栈网页发版</span></h3>
-            <code>fullstack_webapp_release</code>
-          </div>
-          <div class="recipe-card">
-            <span class="recipe-profile">lite</span>
-            <h3><span class="i18n en">Course study pack</span><span class="i18n zh">课程学习资料</span></h3>
-            <code>course_study_pack</code>
-          </div>
-        </div>
+      <div class="tab-bar" role="tablist" aria-label="Release Milestones">
+        <button class="tab-btn active" role="tab" aria-selected="true" data-tab="v500" type="button">v5.0.0 认知地平线与正交核</button>
+        <button class="tab-btn" role="tab" aria-selected="false" data-tab="v400" type="button">v4.0.0 协作免疫与 SFT/OTel</button>
+        <button class="tab-btn" role="tab" aria-selected="false" data-tab="v350" type="button">v3.5.0 Swarm / PID / 演进</button>
+        <button class="tab-btn" role="tab" aria-selected="false" data-tab="v340" type="button">v3.4.0 重插件与增量压缩</button>
+        <button class="tab-btn" role="tab" aria-selected="false" data-tab="v313" type="button">v3.1–v3.3 目标自检与分发</button>
+        <button class="tab-btn" role="tab" aria-selected="false" data-tab="v300" type="button">v3.0.0 跨宿主与生态</button>
+        <button class="tab-btn" role="tab" aria-selected="false" data-tab="v279" type="button">v2.7–v2.9 安全/记忆/回滚</button>
+      </div>
 
-        <div class="code-stack" style="margin-top: 22px;">
-          <div>
-            <p class="code-label">v3.0.0 / 60-second experience &amp; core commands</p>
-            <div class="code-block">
-              <div class="terminal-bar">
-                <span class="terminal-title"><span class="terminal-dots" aria-hidden="true"><i></i><i></i><i></i></span>terminal / recipes &amp; ecosystem</span>
-                <button class="copy-btn" type="button" data-copy-target="code-v3-commands"><span class="i18n en">Copy</span><span class="i18n zh">复制</span></button>
-              </div>
-              <pre id="code-v3-commands"><code>python3 -B examples/quickstart_60s.py
-python3 runtime/b2b_runtime.py recipe-apply --root . --recipe fullstack_webapp_release
-python3 runtime/b2b_runtime.py emit-hosts --root . --hosts all
-python3 runtime/b2b_runtime.py replay --root . --write-report
-python3 runtime/b2b_runtime.py archive-export --root . --output handoff.b2b-archive.zip</code></pre>
-            </div>
+      <div id="panel-v500" class="tab-panel" role="tabpanel">
+        <div class="feature-cards">
+          <div class="f-card">
+            <h3>认知假设账本与 EVOI 门控</h3>
+            <p>维护 <code>.b2b/hypotheses.jsonl</code> 概率假设账本，按期望信息价值（EVOI）决定先做低成本探针还是直接执行，避免在错误假设上盲目消耗 Token。</p>
+            <span class="code-tag">runtime/hypothesis_evoi.py</span>
+          </div>
+          <div class="f-card">
+            <h3>O(log N) 因果二分与反事实回放</h3>
+            <p>对失败序列执行对数级因果二分定位根因节点，结合反事实回放验证修复假设，并经门控晋升为长期免疫抗体。</p>
+            <span class="code-tag">runtime/causal_bisect.py</span>
+          </div>
+          <div class="f-card">
+            <h3>离线元调优与宏 Playbook 编译器</h3>
+            <p>离线蒸馏历史轨迹生成 <code>.b2b/profile_tuned.json</code>（强制人工审批门禁），并将高频验真路径编译为 <code>recipes/compiled/</code> 参数化 Playbook。</p>
+            <span class="code-tag">meta_harness.py &amp; macro_compiler.py</span>
+          </div>
+          <div class="f-card">
+            <h3>三大正交收敛门面</h3>
+            <p>通过 <code>HomeostasisController</code>、<code>ContextPipeline</code> 与 <code>DeterministicGate</code> 收敛底层复杂子系统，保持调用面正交清晰并通过 5 行消融门禁。</p>
+            <span class="code-tag">runtime/orthogonal_core.py</span>
           </div>
         </div>
       </div>
-    </section>
 
-    <section class="section" id="hosts">
-      <div class="container">
-        <div class="section-head">
-          <div>
-            <span class="section-kicker"><span class="i18n en">08 / six host adapters</span><span class="i18n zh">08 / 六大宿主适配</span></span>
-            <h2><span class="i18n en">One kernel, six agent hosts.</span><span class="i18n zh">一套内核，接入六大 Agent 宿主。</span></h2>
+      <div id="panel-v400" class="tab-panel" role="tabpanel" hidden>
+        <div class="feature-cards">
+          <div class="f-card">
+            <h3>events.jsonl 专用三路 Git Merge Driver</h3>
+            <p>多分支并行开发合并 <code>.b2b/events.jsonl</code> 时自动按幂等键去重、按因果序重排并重新封存 SHA-256 哈希链，告别账本冲突。</p>
+            <span class="code-tag">runtime/git_merge_driver.py</span>
           </div>
-          <p class="section-intro i18n en"><code>emit-hosts --hosts all</code> generates thin, idiomatic adapter files with idempotent marker blocks, so existing user customizations are preserved. Export an archive in Host A, import it in Host B, and continue from the same verified state.</p>
-          <p class="section-intro i18n zh"><code>emit-hosts --hosts all</code> 生成薄而地道的宿主适配文件，并用幂等标记块保留已有自定义内容。在宿主 A 导出存档、宿主 B 导入即可从同一份已验证状态继续。</p>
-        </div>
-
-        <div class="host-grid">
-          <div class="host-card">
-            <h3>AGENTS.md</h3>
-            <code>AGENTS.md</code>
-            <p class="i18n en">Open standard for any AGENTS-aware host.</p>
-            <p class="i18n zh">开放标准，适配任意支持 AGENTS 的宿主。</p>
+          <div class="f-card">
+            <h3>适应性免疫抗体库（Antibodies）</h3>
+            <p>将历史踩坑与失败模式沉淀到 <code>.b2b/antibodies.json</code>，在执行前进行 O(1) 正则/AST 预筛并支持 TTL 衰减，防止同类故障复发。</p>
+            <span class="code-tag">runtime/antibodies.py</span>
           </div>
-          <div class="host-card">
-            <h3>Claude Code</h3>
-            <code>CLAUDE.md + .claude/settings.json</code>
-            <p class="i18n en">Instructions plus PreToolUse / Stop hooks.</p>
-            <p class="i18n zh">指令文件 + PreToolUse / Stop Hook 配置。</p>
+          <div class="f-card">
+            <h3>MinHash 去重与 export-sft 轨迹导出</h3>
+            <p>纯标准库 64-hash N-gram MinHash 去重合并 <code>lessons.md</code>；<code>b2b export-sft</code> 仅导出验真轨迹并自动过脱敏引擎（支持 TOON 紧凑格式）。</p>
+            <span class="code-tag">sleep_consolidate.py &amp; sft_exporter.py</span>
           </div>
-          <div class="host-card">
-            <h3>Cursor</h3>
-            <code>.cursor/rules/brick-by-brick.mdc</code>
-            <p class="i18n en">Project rule file for Cursor agents.</p>
-            <p class="i18n zh">Cursor Agent 的项目规则文件。</p>
+          <div class="f-card">
+            <h3>OTel 导出与本地只读 SSE 监控</h3>
+            <p>导出标准 OpenTelemetry GenAI/MCP JSONL Span（<code>b2b export-otel</code>），并提供仅监听 <code>127.0.0.1</code> 的纯标准库只读 SSE <code>b2b watch</code>。</p>
+            <span class="code-tag">runtime/watch_otel.py</span>
           </div>
-          <div class="host-card">
-            <h3>Gemini CLI</h3>
-            <code>GEMINI.md</code>
-            <p class="i18n en">Host instructions for Gemini CLI sessions.</p>
-            <p class="i18n zh">Gemini CLI 会话的宿主指令。</p>
-          </div>
-          <div class="host-card">
-            <h3>Codex CLI</h3>
-            <code>CODEX.md</code>
-            <p class="i18n en">Host instructions for Codex CLI sessions.</p>
-            <p class="i18n zh">Codex CLI 会话的宿主指令。</p>
-          </div>
-          <div class="host-card">
-            <h3>GitHub Copilot</h3>
-            <code>.github/copilot-instructions.md</code>
-            <p class="i18n en">Repository-wide Copilot instructions.</p>
-            <p class="i18n zh">仓库级 GitHub Copilot 指令文件。</p>
-          </div>
-        </div>
-
-        <div class="copy-row">
-          <code>python3 runtime/b2b_runtime.py emit-hosts --root . --hosts all</code>
-          <button class="copy-btn" type="button" data-copy-target="cmd-hosts"><span class="i18n en">Copy command</span><span class="i18n zh">复制命令</span></button>
-          <pre id="cmd-hosts" hidden><code>python3 runtime/b2b_runtime.py emit-hosts --root . --hosts all</code></pre>
         </div>
       </div>
-    </section>
 
-    <section class="section" id="quickstart">
-      <div class="container">
-        <div class="section-head">
-          <div>
-            <span class="section-kicker"><span class="i18n en">09 / quickstart</span><span class="i18n zh">09 / 快速开始</span></span>
-            <h2><span class="i18n en">Pick the smallest path that fits.</span><span class="i18n zh">选一条最轻的接入路径。</span></h2>
+      <div id="panel-v350" class="tab-panel" role="tabpanel" hidden>
+        <div class="feature-cards">
+          <div class="f-card">
+            <h3>Swarm 推测执行与后缀回滚</h3>
+            <p>纯标准库隔离暂存多分支推测执行，支持自适应分支数 <code>k</code>、空间分支挽救、确定性后缀回滚与一键熔断。</p>
+            <span class="code-tag">runtime/swarm_speculator.py</span>
           </div>
-          <p class="section-intro i18n en">Web-only chat needs one Markdown file. Coding agents can register the 37-tool MCP server and hook guard. Local projects can call the 40 CLI subcommands directly, or start with the 60-second experience script.</p>
-          <p class="section-intro i18n zh">纯网页端只需要一个 Markdown 文件；编码 Agent 可注册 37 工具的 MCP Server 与 Hook 守卫；本地项目可直接调用 40 个 CLI 子命令，或先跑 60 秒体验脚本。</p>
-        </div>
-
-        <div class="tab-list" role="tablist" aria-label="Quickstart paths" data-tablist="quickstart">
-          <button class="tab-btn" type="button" role="tab" id="qs-tab-web" aria-controls="qs-web" aria-selected="true" tabindex="0"><span class="tab-index">A</span><span><span class="i18n en">Web-only SKILL.md</span><span class="i18n zh">网页端 SKILL.md</span></span></button>
-          <button class="tab-btn" type="button" role="tab" id="qs-tab-agent" aria-controls="qs-agent" aria-selected="false" tabindex="-1"><span class="tab-index">B</span><span><span class="i18n en">Agent MCP &amp; Hooks</span><span class="i18n zh">Agent 接入 MCP &amp; Hook</span></span></button>
-          <button class="tab-btn" type="button" role="tab" id="qs-tab-cli" aria-controls="qs-cli" aria-selected="false" tabindex="-1"><span class="tab-index">C</span><span><span class="i18n en">Local CLI</span><span class="i18n zh">本地命令行</span></span></button>
-        </div>
-
-        <div class="tab-panel" id="qs-web" role="tabpanel" aria-labelledby="qs-tab-web">
-          <div class="quickstart-panel">
-            <div class="quickstart-copy">
-              <h3><span class="i18n en">Attach one Markdown file</span><span class="i18n zh">只导入一个 Markdown 文件</span></h3>
-              <p class="i18n en">For hosted web chat where Python scripts are disallowed, Track A is the entire protocol.</p>
-              <p class="i18n zh">在禁止上传 Python 脚本的托管网页端，Track A 就是完整协议。</p>
-              <ol>
-                <li><span class="i18n en">Import or attach <code>SKILL.md</code>.</span><span class="i18n zh">导入或附加 <code>SKILL.md</code>。</span></li>
-                <li><span class="i18n en">Declare <code>mode=B</code> and <code>guard_tier=light</code> in Phase 0.</span><span class="i18n zh">在 Phase 0 声明 <code>mode=B</code>、<code>guard_tier=light</code>。</span></li>
-                <li><span class="i18n en">Let the protocol freeze <code>B2B_ORIGIN.md</code> and print <code>ORIGIN_SHA256</code> before <code>T01</code>.</span><span class="i18n zh">让协议在 <code>T01</code> 前冻结 <code>B2B_ORIGIN.md</code> 并输出 <code>ORIGIN_SHA256</code>。</span></li>
-              </ol>
-              <div class="inline-link-row">
-                <a class="btn btn-small" href="https://github.com/Gg22333/brick-by-brick/blob/main/SKILL.md" target="_blank" rel="noopener noreferrer">SKILL.md ↗</a>
-                <a class="btn btn-small" href="https://raw.githubusercontent.com/Gg22333/brick-by-brick/main/SKILL.md" target="_blank" rel="noopener noreferrer">Raw ↗</a>
-              </div>
-            </div>
-            <div class="code-stack">
-              <div>
-                <p class="code-label">Track A / single-file protocol</p>
-                <div class="code-block">
-                  <div class="terminal-bar">
-                    <span class="terminal-title"><span class="terminal-dots" aria-hidden="true"><i></i><i></i><i></i></span>web chat / import target</span>
-                    <button class="copy-btn" type="button" data-copy-target="code-web"><span class="i18n en">Copy</span><span class="i18n zh">复制</span></button>
-                  </div>
-                  <pre id="code-web"><code>SKILL.md
-https://github.com/Gg22333/brick-by-brick/blob/main/SKILL.md</code></pre>
-                </div>
-              </div>
-            </div>
+          <div class="f-card">
+            <h3>6 通道信息素与 PID 稳态调控器</h3>
+            <p>维护 MAX-MIN 信息素场（<code>.b2b/pheromone_field.json</code>）、赤字悬赏与带防抖/退火的有界 PID 控制器，可随时由 <code>--no-adaptive</code> 锁定。</p>
+            <span class="code-tag">runtime/pheromone_thermostat.py</span>
+          </div>
+          <div class="f-card">
+            <h3>MAP-Elites 与 # EVOLVE-BLOCK 局部演进</h3>
+            <p>2D 精英网格（<code>.b2b/elites_grid.json</code>）配合 <code># EVOLVE-BLOCK</code> 零块外字节改动强制器与可复现红队打分，实现受控局部代码优化。</p>
+            <span class="code-tag">runtime/elites_archive.py</span>
+          </div>
+          <div class="f-card">
+            <h3>全可审计合成激励记录</h3>
+            <p>所有自适应调节均写入 <code>SYNTHETIC_STIMULUS_APPLIED</code> 审计事件，保证每一次调控都可追溯、可离线重放。</p>
+            <span class="code-tag">B2B_PROFILE=lite / --no-adaptive</span>
           </div>
         </div>
+      </div>
 
-        <div class="tab-panel" id="qs-agent" role="tabpanel" aria-labelledby="qs-tab-agent" hidden>
-          <div class="quickstart-panel">
-            <div class="quickstart-copy">
-              <h3><span class="i18n en">Register MCP, then guard writes</span><span class="i18n zh">注册 MCP，再给写入加守卫</span></h3>
-              <p class="i18n en">Replace <code>/absolute/path/to/brick-by-brick</code> with the checkout path on your machine. Use <code>python</code> instead of <code>python3</code> on Windows if needed.</p>
-              <p class="i18n zh">把 <code>/absolute/path/to/brick-by-brick</code> 换成你机器上的仓库路径；Windows 上按需把 <code>python3</code> 换成 <code>python</code>。</p>
-              <ul>
-                <li><span class="i18n en">MCP JSON works for Claude Code, Cursor, Claude Desktop-compatible clients.</span><span class="i18n zh">MCP JSON 适用于 Claude Code、Cursor 以及兼容 Claude Desktop 的客户端。</span></li>
-                <li><span class="i18n en">Codex uses the same command and args in its MCP config; TOML is shown below.</span><span class="i18n zh">Codex 在其 MCP 配置里注册相同 command/args；下面给出 TOML。</span></li>
-                <li><span class="i18n en">Hook JSON mirrors <code>integrations/hooks/claude_code_settings.example.json</code>.</span><span class="i18n zh">Hook JSON 与 <code>integrations/hooks/claude_code_settings.example.json</code> 一致。</span></li>
-              </ul>
-            </div>
-            <div class="code-stack">
-              <div>
-                <p class="code-label">MCP / JSON config</p>
-                <div class="code-block">
-                  <div class="terminal-bar">
-                    <span class="terminal-title"><span class="terminal-dots" aria-hidden="true"><i></i><i></i><i></i></span>mcp.json</span>
-                    <button class="copy-btn" type="button" data-copy-target="code-mcp"><span class="i18n en">Copy</span><span class="i18n zh">复制</span></button>
-                  </div>
-                  <pre id="code-mcp"><code>{
-  "mcpServers": {
-    "brick-by-brick": {
-      "command": "python3",
-      "args": ["/absolute/path/to/brick-by-brick/integrations/mcp_server.py"]
-    }
-  }
-}</code></pre>
-                </div>
-              </div>
-
-              <div>
-                <p class="code-label">Claude Code / hooks JSON</p>
-                <div class="code-block">
-                  <div class="terminal-bar">
-                    <span class="terminal-title"><span class="terminal-dots" aria-hidden="true"><i></i><i></i><i></i></span>claude_code_settings.json</span>
-                    <button class="copy-btn" type="button" data-copy-target="code-hooks"><span class="i18n en">Copy</span><span class="i18n zh">复制</span></button>
-                  </div>
-                  <pre id="code-hooks"><code>{
-  "hooks": {
-    "PreToolUse": [
-      {
-        "matcher": "Edit|Write|MultiEdit",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "python3 /absolute/path/to/brick-by-brick/integrations/hooks/b2b_hook_guard.py --mode pre-tool"
-          }
-        ]
-      }
-    ],
-    "Stop": [
-      {
-        "hooks": [
-          {
-            "type": "command",
-            "command": "python3 /absolute/path/to/brick-by-brick/integrations/hooks/b2b_hook_guard.py --mode stop"
-          }
-        ]
-      }
-    ]
-  }
-}</code></pre>
-                </div>
-              </div>
-
-              <div>
-                <p class="code-label">Codex / config.toml</p>
-                <div class="code-block">
-                  <div class="terminal-bar">
-                    <span class="terminal-title"><span class="terminal-dots" aria-hidden="true"><i></i><i></i><i></i></span>config.toml</span>
-                    <button class="copy-btn" type="button" data-copy-target="code-codex"><span class="i18n en">Copy</span><span class="i18n zh">复制</span></button>
-                  </div>
-                  <pre id="code-codex"><code>[mcp_servers.brick-by-brick]
-command = "python3"
-args = ["/absolute/path/to/brick-by-brick/integrations/mcp_server.py"]</code></pre>
-                </div>
-              </div>
-            </div>
+      <div id="panel-v340" class="tab-panel" role="tabpanel" hidden>
+        <div class="feature-cards">
+          <div class="f-card">
+            <h3>可插拔 Heavy 插件层（100% Lite 回退）</h3>
+            <p>提供 CDP 无头浏览器校验、1-bit 二值指纹 + MRL 混合记忆、Liskov 对齐 Redis 分布式租约与带防抖的路由遥测，缺失依赖自动降级。</p>
+            <span class="code-tag">plugins/*.py</span>
+          </div>
+          <div class="f-card">
+            <h3>Sink + 滑动窗口弹性前缀压缩</h3>
+            <p>升级 <code>context_gateway.py</code>：锚定只读 Sink 前缀与滑动工作窗，按预算弹性分配上下文配额，兼顾 KV 缓存命中与低漂移。</p>
+            <span class="code-tag">runtime/context_gateway.py</span>
+          </div>
+          <div class="f-card">
+            <h3>Base + Delta 增量快照后端</h3>
+            <p>新增 <code>BaseDeltaSnapshotBackend</code>，在大型项目高频砖块提交时仅存储增量文件差异，大幅降低磁盘占用与快照耗时。</p>
+            <span class="code-tag">runtime/snapshot_backend.py</span>
+          </div>
+          <div class="f-card">
+            <h3>统一接口契约与逃生开关</h3>
+            <p>所有 Heavy 插件严格继承 Lite 基类契约；CI 或受限环境设置 <code>B2B_PROFILE=lite</code> 即可零副作用切回纯标准库模式。</p>
+            <span class="code-tag">runtime/profile_config.py</span>
           </div>
         </div>
+      </div>
 
-        <div class="tab-panel" id="qs-cli" role="tabpanel" aria-labelledby="qs-tab-cli" hidden>
-          <div class="quickstart-panel">
-            <div class="quickstart-copy">
-              <h3><span class="i18n en">Run Track B locally</span><span class="i18n zh">本地运行 Track B</span></h3>
-              <p class="i18n en">Python 3.10+ standard library only. Clone, run the 1-second case study, then open the CLI help.</p>
-              <p class="i18n zh">只需 Python 3.10+ 标准库。克隆仓库，先跑 1 秒案例，再查看 CLI 帮助。</p>
-              <ul>
-                <li><span class="i18n en">The 60-second experience, case study, and memory benchmark run in temporary directories and leave no files behind.</span><span class="i18n zh">60 秒体验、案例脚本与记忆压测都在临时目录运行，不留下文件。</span></li>
-                <li><span class="i18n en">The runtime writes state only under the project’s gitignored <code>.b2b/</code> and <code>release/</code>.</span><span class="i18n zh">运行时只在项目被 gitignore 的 <code>.b2b/</code> 与 <code>release/</code> 下写状态。</span></li>
-              </ul>
-            </div>
-            <div class="code-stack">
-              <div>
-                <p class="code-label">Track B / clone &amp; demo</p>
-                <div class="code-block">
-                  <div class="terminal-bar">
-                    <span class="terminal-title"><span class="terminal-dots" aria-hidden="true"><i></i><i></i><i></i></span>terminal</span>
-                    <button class="copy-btn" type="button" data-copy-target="code-cli"><span class="i18n en">Copy</span><span class="i18n zh">复制</span></button>
-                  </div>
-                  <pre id="code-cli"><code>git clone https://github.com/Gg22333/brick-by-brick.git
-cd brick-by-brick
-python3 -B examples/quickstart_60s.py
-python3 -B examples/demo_crash_vs_b2b.py
-python3 -B examples/demo_memory_benchmark.py
-python3 runtime/b2b_runtime.py --help</code></pre>
-                </div>
-              </div>
+      <div id="panel-v313" class="tab-panel" role="tabpanel" hidden>
+        <div class="feature-cards">
+          <div class="f-card">
+            <h3>Goal-Horizon 目标充分性自检</h3>
+            <p>在任务收口前自动评估目标缺口并主动扩展后续砖块，阻断「过早宣布完成」；深度接入调度器并扩展至 39 个 MCP 工具。</p>
+            <span class="code-tag">runtime/goal_horizon.py</span>
+          </div>
+          <div class="f-card">
+            <h3>零依赖 uvx/pipx 分发与 MCP Registry</h3>
+            <p>提供 <code>dependencies = []</code> 的 <code>pyproject.toml</code>（注册 <code>b2b</code> / <code>b2b-mcp</code> 命令）与官方 MCP Registry 清单 <code>server.json</code>。</p>
+            <span class="code-tag">pyproject.toml &amp; server.json</span>
+          </div>
+          <div class="f-card">
+            <h3>5 客户端配置生成器与 GitHub CI Gate</h3>
+            <p><code>b2b-mcp --print-config</code> 一键生成 5 大主流客户端配置；内置 <code>b2b-ci-gate.yml</code> 工作流模板直接接入 PR 门禁。</p>
+            <span class="code-tag">.github/workflows/b2b-ci-gate.yml</span>
+          </div>
+          <div class="f-card">
+            <h3>4 维离线基准与 Score-vs-Expenditure</h3>
+            <p>覆盖 DAG 先置、50 轮记忆改口、反作弊/防注入与成本曲线评测，自动生成可直接引用的 Markdown/JSON 对比报告。</p>
+            <span class="code-tag">benchmarks/run_suite.py</span>
+          </div>
+        </div>
+      </div>
 
-              <div>
-                <p class="code-label">Verification / three hard gates</p>
-                <div class="code-block">
-                  <div class="terminal-bar">
-                    <span class="terminal-title"><span class="terminal-dots" aria-hidden="true"><i></i><i></i><i></i></span>local verification</span>
-                    <button class="copy-btn" type="button" data-copy-target="code-gates"><span class="i18n en">Copy</span><span class="i18n zh">复制</span></button>
-                  </div>
-                  <pre id="code-gates"><code>PYTHONDONTWRITEBYTECODE=1 python3 -W error::ResourceWarning -m unittest discover -s tests -v
-PYTHONDONTWRITEBYTECODE=1 python3 scripts/self_test.py
-PYTHONDONTWRITEBYTECODE=1 python3 scripts/pre_end_check.py .</code></pre>
-                </div>
-              </div>
-            </div>
+      <div id="panel-v300" class="tab-panel" role="tabpanel" hidden>
+        <div class="feature-cards">
+          <div class="f-card">
+            <h3>跨工具开放存档协议（Open Archive 3.0）</h3>
+            <p>导出便携 <code>.b2b-archive.zip</code>（含逐文件 SHA-256 清单、Git HEAD、已完成砖块与下一步动作），导入执行 Zip-Slip 防护与账本链重算。</p>
+            <span class="code-tag">runtime/open_archive.py</span>
+          </div>
+          <div class="f-card">
+            <h3>一核多端适配层生成器</h3>
+            <p>从单一原点生成并幂等更新 AGENTS.md、Claude Code、Cursor、Gemini CLI、Codex CLI 与 Copilot 配置，保留用户自定义段落。</p>
+            <span class="code-tag">runtime/host_adapters.py</span>
+          </div>
+          <div class="f-card">
+            <h3>离线确定性重放引擎</h3>
+            <p>零 LLM 调用纯离线重放 <code>.b2b/events.jsonl</code>，支持任意 <code>up_to_seq</code> 时间切片重建、SQLite 投影一致性核对与审计报告导出。</p>
+            <span class="code-tag">runtime/replay_engine.py</span>
+          </div>
+          <div class="f-card">
+            <h3>5 套场景配方库与 60 秒闭环</h3>
+            <p>内置大型重构、大 I/O 清洗、长篇报告、全栈发版与课程学习 5 套开箱配方，配合 <code>examples/quickstart_60s.py</code> 一键跑通闭环。</p>
+            <span class="code-tag">runtime/recipes.py</span>
+          </div>
+        </div>
+      </div>
+
+      <div id="panel-v279" class="tab-panel" role="tabpanel" hidden>
+        <div class="feature-cards">
+          <div class="f-card">
+            <h3>全链路脱敏、OWASP LLM01 与反测试作弊</h3>
+            <p><code>RedactionHook</code> 自动掩码密钥；<code>fence_untrusted_chunk</code> 隔离外部注入；<code>verify_gate.py</code> 拦截测试篡改与非代码占位符残留。</p>
+            <span class="code-tag">redaction.py &amp; verify_gate.py</span>
+          </div>
+          <div class="f-card">
+            <h3>Mode C 双时态记忆与三级置信门禁</h3>
+            <p><code>.b2b/facts.jsonl</code> 支持改口连带标黄、零向量库 BM25 + 别名 + A-MEM 1-hop 联想检索、话题栈与未知诚实拒答。</p>
+            <span class="code-tag">runtime/memory_engine.py</span>
+          </div>
+          <div class="f-card">
+            <h3>分级乐观快照与跨文件语义契约</h3>
+            <p>低中风险事前零打扰 + 自动快照回滚；Python AST 与 JS/TS 契约哈希拦截“文件未冲突但签名已破坏”的并行语义错位。</p>
+            <span class="code-tag">semantic_contract.py &amp; routing_advisor.py</span>
+          </div>
+          <div class="f-card">
+            <h3>中途接管、增量改需求与部分交付</h3>
+            <p><code>b2b adopt</code> 接管半成品仓库；<code>delta-replan</code> 按 DAG 局部标脏；预算耗尽时生成 <code>.b2b/PARTIAL_DELIVERY.md</code> 优雅部分交付。</p>
+            <span class="code-tag">runtime/scheduler.py</span>
           </div>
         </div>
       </div>
     </section>
 
-    <section class="section section-tight" id="faq">
-      <div class="container">
-        <div class="section-head">
-          <div>
-            <span class="section-kicker"><span class="i18n en">10 / FAQ</span><span class="i18n zh">10 / 常见问题</span></span>
-            <h2><span class="i18n en">Short answers, no hand-waving.</span><span class="i18n zh">简短回答，不绕弯。</span></h2>
-          </div>
+    <!-- Scenario Recipes -->
+    <section id="recipes">
+      <div class="sec-head">
+        <div>
+          <h2 data-i18n="rec_title">5 套开箱即用场景配方（Recipes）</h2>
+          <p class="sec-desc" data-i18n="rec_desc">按任务类型选择配方，一条命令自动生成 B2B_ORIGIN.md、plan.json、Profile 与初始账本。</p>
         </div>
+      </div>
 
-        <div class="faq-list">
-          <details class="faq-item">
-            <summary><span class="i18n en">Is it really zero-dependency?</span><span class="i18n zh">真的零第三方依赖吗？</span></summary>
-            <div class="faq-answer">
-              <p class="i18n en">Yes. <code>runtime/</code>, <code>scripts/</code>, <code>integrations/</code>, and <code>tests/</code> use the Python 3.10+ standard library only. The GitHub Pages site is plain HTML/CSS/JS with local assets.</p>
-              <p class="i18n zh">是。<code>runtime/</code>、<code>scripts/</code>、<code>integrations/</code>、<code>tests/</code> 只使用 Python 3.10+ 标准库；GitHub Pages 主页是纯原生 HTML/CSS/JS，全部资源本地化。</p>
-            </div>
-          </details>
+      <div class="recipe-layout">
+        <div id="recipeList" class="recipe-list"></div>
+        <div id="recipeDetail" class="recipe-detail"></div>
+      </div>
+    </section>
 
-          <details class="faq-item">
-            <summary><span class="i18n en">Does it replace LangGraph, CrewAI, or Temporal?</span><span class="i18n zh">它会替代 LangGraph、CrewAI 或 Temporal 吗？</span></summary>
-            <div class="faq-answer">
-              <p class="i18n en">No. It is a portable protocol plus local sidecar kernel for invariants, verification, human gates, checkpoints, and handoffs. It can run beside a heavier orchestrator instead of replacing it.</p>
-              <p class="i18n zh">不会。它是一套可携带的协议加本地旁路内核，负责约束、校验、人工门禁、检查点与交接；可以和更重的编排器并行使用。</p>
-            </div>
-          </details>
-
-          <details class="faq-item">
-            <summary><span class="i18n en">What happens when the ledger is corrupted?</span><span class="i18n zh">账本损坏时会发生什么？</span></summary>
-            <div class="faq-answer">
-              <p class="i18n en">Recovery returns <code>FAIL_CLOSED_MANUAL_RECOVERY</code> and the Hook Guard exits <code>2</code>. It does not silently rebuild over a broken chain. See <a href="https://github.com/Gg22333/brick-by-brick/blob/main/SECURITY.md" target="_blank" rel="noopener noreferrer">SECURITY.md</a> for the full model.</p>
-              <p class="i18n zh">恢复流程返回 <code>FAIL_CLOSED_MANUAL_RECOVERY</code>，Hook 守卫返回退出码 <code>2</code>，不会静默覆盖坏链。完整安全模型见 <a href="https://github.com/Gg22333/brick-by-brick/blob/main/SECURITY.md" target="_blank" rel="noopener noreferrer">SECURITY.md</a>。</p>
-            </div>
-          </details>
-
-          <details class="faq-item">
-            <summary><span class="i18n en">Which platforms and Python versions are tested?</span><span class="i18n zh">测试覆盖哪些平台与 Python 版本？</span></summary>
-            <div class="faq-answer">
-              <p class="i18n en">The CI matrix runs 74 strict unit tests, the 5-script self-test, the Pre-END gate, and the case-study demo on Ubuntu, macOS, and Windows with Python 3.10, 3.11, and 3.12. All 37 MCP stdio tools are covered by the same suite.</p>
-              <p class="i18n zh">CI 矩阵在 Ubuntu、macOS、Windows 上，用 Python 3.10、3.11、3.12 运行 74 个严格单测、5 脚本自测、Pre-END 门禁与案例演示；37 个 MCP stdio 工具也在同一套测试覆盖内。</p>
-            </div>
-          </details>
-
-          <details class="faq-item">
-            <summary><span class="i18n en">Where does runtime state live?</span><span class="i18n zh">运行时状态写在哪里？</span></summary>
-            <div class="faq-answer">
-              <p class="i18n en"><code>.b2b/</code> holds <code>events.jsonl</code>, <code>runtime.db</code>, evidence, checkpoints, and handoffs; <code>release/</code> holds clean deliverables. Both the ledger and lock artifacts are gitignored in consuming projects.</p>
-              <p class="i18n zh"><code>.b2b/</code> 存放 <code>events.jsonl</code>、<code>runtime.db</code>、evidence、checkpoints 与 handoffs；<code>release/</code> 存放干净产物。在接入项目里，账本与锁文件都应被 gitignore。</p>
-            </div>
-          </details>
-
-          <details class="faq-item">
-            <summary><span class="i18n en">What is the difference between lite, standard, and pro?</span><span class="i18n zh">lite、standard、pro 三档有什么区别？</span></summary>
-            <div class="faq-answer">
-              <p class="i18n en">All three run on the same zero-dependency core. The profile in <code>.b2b/config.json</code> selects pluggable backends per module: <code>lite</code> stays on stdlib (BM25 memory, ZIP snapshots, local file leases, regex redaction, static routing), <code>standard</code> adds MCP plus external verifiers and git-worktree/ZIP snapshots, and <code>pro</code> opts into vector/graph memory, distributed leases, external secret scanners, and telemetry routing. If an optional dependency is missing, the module falls back to Lite automatically.</p>
-              <p class="i18n zh">三档共用同一个零依赖内核。<code>.b2b/config.json</code> 里的档位按模块选择可插拔后端：<code>lite</code> 全部走标准库（BM25 记忆、ZIP 快照、本地文件租约、正则脱敏、静态路由）；<code>standard</code> 增加 MCP、外部验证器与 Git worktree/ZIP 快照；<code>pro</code> 可选接入向量/图记忆、分布式租约、外挂密钥扫描器与遥测路由。可选依赖缺失时对应模块自动降级回 Lite。</p>
-            </div>
-          </details>
-
-          <details class="faq-item">
-            <summary><span class="i18n en">How do I move an in-progress run to another agent host?</span><span class="i18n zh">如何把跑到一半的任务迁移到另一个 Agent 宿主？</span></summary>
-            <div class="faq-answer">
-              <p class="i18n en">Run <code>archive-export --root . --output handoff.b2b-archive.zip</code> on the source host, then <code>archive-import --archive handoff.b2b-archive.zip --root .</code> on the target host. The <code>b2b-open-archive-3.0</code> archive carries a SHA-256 manifest, redacts secrets on export, validates paths against Zip-Slip, and verifies the ledger hash chain on import. Use <code>replay --root . --write-report</code> any time to deterministically re-check the ledger against the live SQLite projection offline.</p>
-              <p class="i18n zh">在源宿主执行 <code>archive-export --root . --output handoff.b2b-archive.zip</code>，再到目标宿主执行 <code>archive-import --archive handoff.b2b-archive.zip --root .</code>。<code>b2b-open-archive-3.0</code> 存档携带 SHA-256 清单，导出时自动脱敏，导入时校验 Zip-Slip 边界与账本哈希链。也可以随时运行 <code>replay --root . --write-report</code>，离线确定性地核对账本与 SQLite 投影一致性。</p>
-            </div>
-          </details>
+    <!-- Multi-Host Strip -->
+    <section id="hosts">
+      <div class="sec-head">
+        <div>
+          <h2 data-i18n="hosts_title">一核多端：支持 6 大主流 Agent 宿主</h2>
+          <p class="sec-desc" data-i18n="hosts_desc">运行 <code>emit-hosts --root . --hosts all</code> 或 <code>b2b-mcp --print-config &lt;client&gt;</code> 即可一键接入多端宿主。</p>
         </div>
+      </div>
+      <div class="hosts-grid">
+        <div class="host-card"><strong>Open Standard</strong><code>AGENTS.md</code></div>
+        <div class="host-card"><strong>Claude Code</strong><code>CLAUDE.md + .claude/settings.json</code></div>
+        <div class="host-card"><strong>Cursor</strong><code>.cursor/rules/brick-by-brick.mdc</code></div>
+        <div class="host-card"><strong>Gemini CLI</strong><code>GEMINI.md</code></div>
+        <div class="host-card"><strong>Codex CLI</strong><code>CODEX.md</code></div>
+        <div class="host-card"><strong>GitHub Copilot</strong><code>.github/copilot-instructions.md</code></div>
       </div>
     </section>
   </main>
 
-  <footer class="site-footer">
-    <div class="container">
-      <div class="footer-grid">
-        <div>
-          <a class="footer-brand" href="#top">
-            <svg class="brand-mark" viewBox="0 0 26 26" aria-hidden="true" focusable="false">
-              <rect class="footer-logo-bg" width="26" height="26"></rect>
-              <rect class="footer-logo-ink" x="4" y="5" width="8" height="5"></rect>
-              <rect class="footer-logo-accent" x="14" y="5" width="8" height="5"></rect>
-              <rect class="footer-logo-ink" x="9" y="11" width="8" height="5"></rect>
-              <rect class="footer-logo-accent" x="4" y="17" width="8" height="5"></rect>
-              <rect class="footer-logo-ink" x="14" y="17" width="8" height="5"></rect>
-            </svg>
-            <span>brick-by-brick</span>
-          </a>
-          <p class="footer-blurb i18n en">v3.0.0 — a zero-dependency Lite core with pluggable heavy modules for long-horizon LLM work. Pure Markdown protocol, stdlib Python runtime, 37 MCP tools, 6 host adapters, open archive and offline replay.</p>
-          <p class="footer-blurb i18n zh">v3.0.0——轻核零依赖 + 重能力分块自由插拔的长任务执行内核。纯 Markdown 协议、Python 标准库运行时、37 个 MCP 工具、6 大宿主适配、开放存档与离线重放。</p>
-        </div>
-        <div>
-          <h2 class="footer-heading"><span class="i18n en">Project</span><span class="i18n zh">项目</span></h2>
-          <ul class="footer-links">
-            <li><a href="https://github.com/Gg22333/brick-by-brick" target="_blank" rel="noopener noreferrer">GitHub Repository ↗</a></li>
-            <li><a href="https://github.com/Gg22333/brick-by-brick/releases" target="_blank" rel="noopener noreferrer">Releases ↗</a></li>
-            <li><a href="https://github.com/Gg22333/brick-by-brick/blob/main/CHANGELOG.md" target="_blank" rel="noopener noreferrer">Changelog ↗</a></li>
-            <li><a href="https://github.com/Gg22333/brick-by-brick/blob/main/LICENSE" target="_blank" rel="noopener noreferrer">MIT License ↗</a></li>
-          </ul>
-        </div>
-        <div>
-          <h2 class="footer-heading"><span class="i18n en">Trust</span><span class="i18n zh">信任</span></h2>
-          <ul class="footer-links">
-            <li><a href="https://github.com/Gg22333/brick-by-brick/blob/main/SECURITY.md" target="_blank" rel="noopener noreferrer">Security Policy ↗</a></li>
-            <li><a href="https://github.com/Gg22333/brick-by-brick/security/advisories/new" target="_blank" rel="noopener noreferrer">Private Report ↗</a></li>
-            <li><a href="https://github.com/Gg22333/brick-by-brick/blob/main/CONTRIBUTING.md" target="_blank" rel="noopener noreferrer">Contributing ↗</a></li>
-            <li><a href="https://github.com/Gg22333/brick-by-brick/blob/main/CODE_OF_CONDUCT.md" target="_blank" rel="noopener noreferrer">Code of Conduct ↗</a></li>
-          </ul>
-        </div>
-      </div>
-      <div class="footer-bottom">
-        <span>© 2026 Gg22333 and brick-by-brick contributors · MIT</span>
-        <span><span class="i18n en">Pure HTML/CSS/JS · offline-ready</span><span class="i18n zh">纯 HTML/CSS/JS · 可离线打开</span></span>
-      </div>
+  <footer>
+    <div class="container footer-inner">
+      <span>brick-by-brick v5.0.0 · MIT License · Pure Python 3.10+ Stdlib + Markdown</span>
+      <span>112/112 Strict Tests · 39 MCP Tools · 5/5 Ablation KEEP_IN_CORE</span>
     </div>
   </footer>
 
-  <script src="assets/app.js?v=3.0.0"></script>
+  <script>
+    (function () {
+      const MODULES = [
+        { key: "memory", name: "Mode C 记忆引擎", lite: "stdlib_bm25_amem", heavy: "hybrid_isbc_mrl_plugin", desc: "双时间线事实 + BM25/别名/A-MEM 1-hop vs 1-bit 二值指纹 + MRL 混合检索" },
+        { key: "snapshot", name: "快照与回滚后端", lite: "zip_base_delta_snapshot", heavy: "git_worktree_snapshot", desc: "轻量 ZIP / Base+Delta 增量回滚 vs Git Worktree 隔离沙箱" },
+        { key: "lease", name: "并发租约锁", lite: "local_file_lease", heavy: "redis_distributed_lease", desc: "跨平台本地文件锁 vs Redis 分布式租约（自动回退 Lite）" },
+        { key: "verifier", name: "验证与反作弊", lite: "builtin_ast_doc", heavy: "external_cdp_ci", desc: "内置 AST/正则/非代码门禁 vs 外挂无头浏览器 CDP 与 CI 套件" },
+        { key: "redaction", name: "安全脱敏钩子", lite: "regex_redaction", heavy: "gitleaks_scanner", desc: "内置零依赖密钥正则脱敏 vs 专业密钥扫描器" },
+        { key: "routing", name: "算力路由建议", lite: "static_tier_advisor", heavy: "telemetry_hysteresis_gateway", desc: "静态风险/熔断分级建议 vs 带防抖遥测多模型网关" }
+      ];
+
+      const PRESETS = {
+        lite: { memory: "lite", snapshot: "lite", lease: "lite", verifier: "lite", redaction: "lite", routing: "lite" },
+        standard: { memory: "lite", snapshot: "lite", lease: "lite", verifier: "heavy", redaction: "lite", routing: "lite" },
+        pro: { memory: "heavy", snapshot: "heavy", lease: "heavy", verifier: "heavy", redaction: "heavy", routing: "heavy" }
+      };
+
+      const RECIPES = [
+        {
+          name: "fullstack_webapp_release",
+          title: "全栈网页发版联动无头浏览器验收",
+          profile: "pro",
+          budget: "160k tokens · $3.0 · 6 retries",
+          summary: "集成跨文件语义契约校验、外挂无头浏览器 CDP 视觉验收与一键回滚。",
+          bricks: [
+            "T01 (LOW): Build core UI shell & data contract",
+            "T02 (MEDIUM): Add interactive modules & responsive styling",
+            "T03 (HIGH): Run external browser/CDP verification & seal release bundle"
+          ]
+        },
+        {
+          name: "large_refactor",
+          title: "大型代码重构与安全迁移",
+          profile: "pro",
+          budget: "180k tokens · $3.5 · 6 retries",
+          summary: "锁定只读测试基线与跨文件接口契约哈希，隔离波次重构并随时回退。",
+          bricks: [
+            "T01 (LOW): Capture baseline tests & semantic interface contracts",
+            "T02 (MEDIUM): Refactor core modules in isolated wave with optimistic snapshot",
+            "T03 (HIGH): Merge wave, verify semantic contracts & run full test suite"
+          ]
+        },
+        {
+          name: "batch_io_etl",
+          title: "批量文档 / OCR 清洗与大 I/O 流水线",
+          profile: "standard",
+          budget: "120k tokens · $2.0 · 8 retries",
+          summary: "断点续跑分块切片 + OWASP 不可信数据围栏 + 密钥脱敏 + 哈希验真归约。",
+          bricks: [
+            "T01 (LOW): Slice input corpus into fenced resumable chunks",
+            "T02 (LOW): Transform & validate each chunk with schema checks",
+            "T03 (MEDIUM): Reduce verified chunks into final dataset & audit leaks"
+          ]
+        },
+        {
+          name: "long_research_report",
+          title: "长篇研究报告 / 书籍与非代码交付",
+          profile: "standard",
+          budget: "150k tokens · $2.5 · 5 retries",
+          summary: "Mode C 事实账本防前后矛盾 + 非代码章节/字数/零占位符半确定性门禁。",
+          bricks: [
+            "T01 (LOW): Freeze thesis, outline & verified source registry in Mode C facts",
+            "T02 (LOW): Draft chapters brick-by-brick with citation & word-count checks",
+            "T03 (MEDIUM): Assemble final report & run non-code structural verification"
+          ]
+        },
+        {
+          name: "course_study_pack",
+          title: "考试 / 课程资料生成与知识整理",
+          profile: "lite",
+          budget: "90k tokens · $1.2 · 4 retries",
+          summary: "纯 Lite 零依赖模式，分块生成离线复习卡片、公式表与例题集。",
+          bricks: [
+            "T01 (LOW): Lock syllabus scope, notation conventions & formula sheet",
+            "T02 (LOW): Author topic notes & worked problem sets brick-by-brick",
+            "T03 (LOW): Run non-code completeness & zero-placeholder check"
+          ]
+        }
+      ];
+
+      const I18N_EN = {
+        nav_benchmarks: "Benchmarks",
+        nav_modular: "Lite/Heavy",
+        nav_milestones: "Capabilities",
+        nav_recipes: "Recipes",
+        nav_hosts: "Multi-Host",
+        hero_badge: "Zero Dependencies · Python 3.10+ Stdlib + Markdown · 112/112 Strict Tests",
+        hero_title: 'Keep Long AI Tasks <span class="hero-accent">Rock-Solid</span>:<br />Zero-Dep Core, Pluggable Heavy Power',
+        hero_sub: "brick-by-brick v5.0.0 unifies drift-proof ledgers, Mode C bi-temporal memory, Goal-Horizon self-extension, Swarm/PID homeostasis, Git Merge Driver, adaptive immune antibodies, EVOI hypotheses, causal bisect, and orthogonal core facades—with 100% automatic Lite fallback.",
+        btn_copy_qs: "Copy v5.0 Benchmark Cmd",
+        btn_try_composer: "Customize Lite / Heavy",
+        kpi_tests: "Strict Unit Tests (-W error::ResourceWarning)",
+        kpi_mcp: "Zero-Dep stdio MCP Server Tools",
+        kpi_deps: "Zero pip install / Zero Background Daemons",
+        kpi_bench: "4D Offline Benchmark Score (-73.0% Cost)",
+        bench_title: "v5.0.0 4D Benchmark & 5-Row Ablation Gate",
+        bench_desc: "Pure-stdlib deterministic suite (38.21 ms): every core mechanism must clear the anti-bloat ablation admission gate.",
+        bench_t1: "Four-Dimensional Comparison (Raw vs B2B Lite vs B2B Pro)",
+        bench_t2: "Five-Row Ablation Matrix (Anti-Bloat Admission Gate)",
+        mod_title: "Composable Lite / Heavy Profile Builder",
+        mod_desc: "Toggle any of the 6 subsystems between zero-dependency Lite and pluggable Heavy adapters, or lock deterministic mode via B2B_PROFILE=lite / --no-adaptive.",
+        btn_copy: "Copy JSON",
+        ms_title: "v2.7.0 → v5.0.0 Full Capability Evolution",
+        ms_desc: "Explore every milestone from security guardrails to the v5.0 Cognitive Horizon and Orthogonal Core.",
+        rec_title: "5 Built-In Scenario Recipes",
+        rec_desc: "Scaffold B2B_ORIGIN.md, .b2b/plan.json, profile config, and ledger in one command.",
+        hosts_title: "One Core, 6 Major Agent Hosts",
+        hosts_desc: "Run emit-hosts --root . --hosts all or b2b-mcp --print-config <client> to wire any host cleanly."
+      };
+
+      const I18N_ZH = {};
+      document.querySelectorAll("[data-i18n]").forEach((el) => {
+        I18N_ZH[el.getAttribute("data-i18n")] = el.innerHTML;
+      });
+
+      let currentLang = "zh";
+      let currentProfile = "standard";
+      const state = Object.assign({}, PRESETS.standard);
+      let activeRecipe = RECIPES[0].name;
+
+      function renderModules() {
+        const list = document.getElementById("moduleList");
+        list.innerHTML = "";
+        MODULES.forEach((m) => {
+          const mode = state[m.key];
+          const row = document.createElement("div");
+          row.className = "module-row";
+          row.innerHTML =
+            '<div class="mod-info"><strong>' + m.name + "</strong><span>" + m.desc + "</span></div>" +
+            '<div class="seg-toggle">' +
+              '<button type="button" data-mod="' + m.key + '" data-mode="lite" class="' + (mode === "lite" ? "active-lite" : "") + '">Lite</button>' +
+              '<button type="button" data-mod="' + m.key + '" data-mode="heavy" class="' + (mode === "heavy" ? "active-heavy" : "") + '">Heavy</button>' +
+            "</div>";
+          list.appendChild(row);
+        });
+
+        list.querySelectorAll("button[data-mod]").forEach((btn) => {
+          btn.addEventListener("click", () => {
+            state[btn.getAttribute("data-mod")] = btn.getAttribute("data-mode");
+            currentProfile = "custom";
+            document.querySelectorAll(".preset-btn").forEach((p) => p.classList.remove("active"));
+            renderModules();
+            renderConfig();
+          });
+        });
+      }
+
+      function renderConfig() {
+        const modulesObj = {};
+        let heavyCount = 0;
+        MODULES.forEach((m) => {
+          const isHeavy = state[m.key] === "heavy";
+          if (isHeavy) heavyCount += 1;
+          modulesObj[m.key] = isHeavy ? m.heavy : m.lite;
+        });
+        const cfg = {
+          schema_version: "b2b-profile-5.0",
+          profile: currentProfile,
+          graceful_fallback_to_lite: true,
+          modules: modulesObj
+        };
+        document.getElementById("configPreview").textContent = JSON.stringify(cfg, null, 2);
+        const note = document.getElementById("fallbackNote");
+        if (heavyCount === 0) {
+          note.textContent = "纯 Lite 零依赖模式：无需任何外部插件或 pip install，Python 3.10+ 标准库开箱即跑。";
+        } else {
+          note.textContent = "已启用 " + heavyCount + " 项 Heavy 扩展模块：缺失可选依赖时自动无痛回退到对应 Lite 内置实现。";
+        }
+      }
+
+      document.querySelectorAll(".preset-btn").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const p = btn.getAttribute("data-preset");
+          currentProfile = p;
+          Object.assign(state, PRESETS[p]);
+          document.querySelectorAll(".preset-btn").forEach((b) => b.classList.toggle("active", b === btn));
+          renderModules();
+          renderConfig();
+        });
+      });
+
+      // Tabs
+      document.querySelectorAll(".tab-btn").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const target = btn.getAttribute("data-tab");
+          document.querySelectorAll(".tab-btn").forEach((b) => {
+            const active = b === btn;
+            b.classList.toggle("active", active);
+            b.setAttribute("aria-selected", active ? "true" : "false");
+          });
+          document.querySelectorAll(".tab-panel").forEach((panel) => {
+            panel.hidden = panel.id !== "panel-" + target;
+          });
+        });
+      });
+
+      // Recipes
+      function renderRecipes() {
+        const list = document.getElementById("recipeList");
+        list.innerHTML = "";
+        RECIPES.forEach((r) => {
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.className = "recipe-btn" + (r.name === activeRecipe ? " active" : "");
+          btn.innerHTML = "<span><strong>" + r.name + "</strong><br /><small>" + r.title + "</small></span><small>profile=" + r.profile + "</small>";
+          btn.addEventListener("click", () => {
+            activeRecipe = r.name;
+            renderRecipes();
+          });
+          list.appendChild(btn);
+        });
+
+        const cur = RECIPES.find((r) => r.name === activeRecipe) || RECIPES[0];
+        const cmd = "python3 runtime/b2b_runtime.py recipe-apply --root . --recipe " + cur.name;
+        const detail = document.getElementById("recipeDetail");
+        detail.innerHTML =
+          '<h3 style="margin:0 0 6px;font-size:18px;">' + cur.title + "</h3>" +
+          '<p style="margin:0;color:var(--muted);font-size:14px;">' + cur.summary + "</p>" +
+          '<div class="recipe-meta">' +
+            '<span class="pill">profile=' + cur.profile + "</span>" +
+            '<span class="pill">' + cur.budget + "</span>" +
+          "</div>" +
+          '<ol class="brick-steps">' + cur.bricks.map((b) => "<li>" + b + "</li>").join("") + "</ol>" +
+          '<div class="cmd-box"><code>' + cmd + '</code><button class="copy-btn" type="button" id="copyRecipeCmd">复制命令</button></div>';
+
+        const copyBtn = document.getElementById("copyRecipeCmd");
+        copyBtn.addEventListener("click", () => copyText(cmd, copyBtn));
+      }
+
+      function copyText(text, btn) {
+        const orig = btn.textContent;
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(text).catch(() => {});
+        }
+        btn.textContent = currentLang === "en" ? "Copied!" : "已复制";
+        setTimeout(() => { btn.textContent = orig; }, 1400);
+      }
+
+      document.getElementById("copyQuickstartBtn").addEventListener("click", function () {
+        copyText("python3 benchmarks/run_suite.py", this);
+      });
+      document.getElementById("copyConfigBtn").addEventListener("click", function () {
+        copyText(document.getElementById("configPreview").textContent, this);
+      });
+
+      document.getElementById("langToggle").addEventListener("click", function () {
+        currentLang = currentLang === "zh" ? "en" : "zh";
+        this.textContent = currentLang === "zh" ? "EN" : "中文";
+        const dict = currentLang === "en" ? I18N_EN : I18N_ZH;
+        document.querySelectorAll("[data-i18n]").forEach((el) => {
+          const k = el.getAttribute("data-i18n");
+          if (dict[k]) el.innerHTML = dict[k];
+        });
+      });
+
+      renderModules();
+      renderConfig();
+      renderRecipes();
+    })();
+  </script>
 </body>
 </html>
-
