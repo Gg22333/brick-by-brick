@@ -1,0 +1,57 @@
+name: B2B PR Integrity Gate
+
+on:
+  workflow_call:
+    inputs:
+      project-root:
+        description: "Project root containing optional .b2b/ runtime ledger"
+        required: false
+        type: string
+        default: "."
+      release-dir:
+        description: "Optional release directory to scan with pre_end_check.py"
+        required: false
+        type: string
+        default: "release"
+  pull_request:
+    branches: [main]
+
+jobs:
+  b2b-ledger-audit:
+    name: Verify B2B Ledger Chain & Cleanliness
+    runs-on: ubuntu-latest
+    env:
+      PYTHONDONTWRITEBYTECODE: "1"
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Audit .b2b/ ledger hash chain & ORIGIN_SHA256 (if active)
+        run: |
+          python -B - << 'EOF'
+          import os, sys
+          root = os.path.abspath("${{ inputs.project-root || '.' }}")
+          events = os.path.join(root, ".b2b", "events.jsonl")
+          if not os.path.isfile(events):
+              print("B2B_PR_GATE: SKIP (no .b2b/events.jsonl in repo)")
+              sys.exit(0)
+          sys.path.insert(0, os.path.join(root, "runtime"))
+          from ledger_runtime import LedgerRuntime
+          rt = LedgerRuntime(root, auto_reconcile=False)
+          ok, count, reason = rt.verify_chain()
+          print(f"B2B_PR_GATE: chain_ok={ok} events={count} reason={reason}")
+          sys.exit(0 if ok else 2)
+          EOF
+
+      - name: Check release directory cleanliness (if present)
+        run: |
+          if [ -d "${{ inputs.release-dir || 'release' }}" ] && [ -f "scripts/pre_end_check.py" ]; then
+            python -B scripts/pre_end_check.py "${{ inputs.release-dir || 'release' }}"
+          else
+            echo "B2B_PR_GATE: release/ pre_end_check skipped (not present)"
+          fi

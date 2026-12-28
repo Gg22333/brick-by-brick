@@ -258,7 +258,7 @@ class TestV270Features(unittest.TestCase):
             self.assertEqual(delta["origin_sha256"], "cccc2222dddd")
 
     def test_mcp_v270_23_tools_and_cli_subcommands(self):
-        self.assertTrue(mcp_server.SERVER_VERSION.startswith(("2.", "3.")))
+        self.assertTrue(mcp_server.SERVER_VERSION.startswith(("2.", "3.", "4.", "5.")))
         self.assertGreaterEqual(len(mcp_server.TOOLS), 23)
         names = {t["name"] for t in mcp_server.TOOLS}
         for req in ("b2b_adopt", "b2b_delta_replan", "b2b_emit_agents_md", "b2b_get_profile_config"):

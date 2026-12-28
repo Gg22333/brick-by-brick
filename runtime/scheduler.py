@@ -26,6 +26,13 @@ import time
 from typing import Any
 
 from context_gateway import build_handoff_package
+from goal_horizon import (
+    detect_no_progress,
+    evaluate_fast_slow_and_referee,
+    evaluate_goal_coverage,
+    parse_origin_goal_weights,
+    propose_horizon_extension,
+)
 from ledger_runtime import LedgerRuntime, win_safe_replace
 from recovery_engine import recover_project, save_brick_checkpoint
 from routing_advisor import recommend_brick_model_tier
@@ -468,6 +475,8 @@ def plan_next(
     plan: dict[str, Any] | None = None,
     now_ts: float | None = None,
     prune_cached: bool = True,
+    check_horizon: bool = True,
+    no_adaptive: bool = False,
 ) -> dict[str, Any]:
     """Select the next brick (mode='single') or conflict-free parallel wave (mode='wave')."""
     root = os.path.abspath(project_root)
@@ -515,7 +524,7 @@ def plan_next(
             entry["handoff_path"] = ho["handoff_path"]
         selected.append(entry)
 
-    return {
+    result: dict[str, Any] = {
         "mode": eff_mode,
         "max_parallel": limit,
         "selected": selected,
@@ -526,6 +535,31 @@ def plan_next(
         "circuit_open": sched["circuit_open"],
         "cached_pruned": sched["cached_pruned"],
     }
+    if check_horizon and not no_adaptive:
+        plan_obj = load_plan(root, plan=plan)
+        origin_path = os.path.join(root, ".b2b", "B2B_ORIGIN.md")
+        origin_w = parse_origin_goal_weights(origin_path)
+        cov = evaluate_goal_coverage(
+            plan_obj,
+            sched["effective_states"],
+            threshold=float(plan_obj.get("goal_threshold", 0.80)),
+            origin_weights=origin_w,
+        )
+        events = _read_events(os.path.join(root, ".b2b", "events.jsonl"))
+        np_rep = detect_no_progress(events, window=int(plan_obj.get("no_progress_window", 3)))
+        eff_vals = set(sched["effective_states"].values())
+        all_done = bool(sched["effective_states"]) and eff_vals.issubset(_DONE_STATES | {"SKIPPED_NOT_NEEDED"})
+        premature_blocked = all_done and cov["status"] == "HORIZON_INSUFFICIENT"
+        result["no_progress"] = np_rep
+        result["goal_horizon"] = {
+            "status": "NO_PROGRESS_HALT" if np_rep["stalled"] else cov["status"],
+            "weighted_coverage": cov["weighted_coverage"],
+            "sufficient": cov["sufficient"],
+            "premature_victory_blocked": premature_blocked,
+            "zero_coverage_core_dims": cov["zero_coverage_core_dims"],
+            "top_gap": cov["gaps"][0] if cov["gaps"] else None,
+        }
+    return result
 
 
 def claim_brick(
@@ -1135,3 +1169,218 @@ def build_partial_delivery_report(
         "report_path": report_path,
         "event_seq": ev["seq"],
     }
+
+
+def audit_goal_horizon(
+    project_root: str,
+    *,
+    plan: dict[str, Any] | None = None,
+    threshold: float = 0.80,
+    core_dim_min_weight: float = 0.20,
+    count_planned: bool = False,
+    max_extensions: int = 2,
+    no_progress_window: int = 3,
+    record_event: bool = True,
+) -> dict[str, Any]:
+    """Audit weighted goal coverage, detect premature victory & no-progress stalls, and propose extensions."""
+    root = os.path.abspath(project_root)
+    plan_obj = load_plan(root, plan=plan)
+    sched = evaluate_schedule(root, plan=plan_obj, prune_cached=True)
+    origin_w = parse_origin_goal_weights(os.path.join(root, ".b2b", "B2B_ORIGIN.md"))
+
+    cov = evaluate_goal_coverage(
+        plan_obj,
+        sched["effective_states"],
+        threshold=threshold,
+        core_dim_min_weight=core_dim_min_weight,
+        origin_weights=origin_w,
+        count_planned=count_planned,
+    )
+    proposal = propose_horizon_extension(
+        plan_obj,
+        cov,
+        max_extensions=max_extensions,
+    )
+    events = _read_events(os.path.join(root, ".b2b", "events.jsonl"))
+    np_rep = detect_no_progress(events, window=no_progress_window)
+
+    eff_vals = set(sched["effective_states"].values())
+    all_done = bool(sched["effective_states"]) and eff_vals.issubset(_DONE_STATES | {"SKIPPED_NOT_NEEDED"})
+    premature_blocked = all_done and cov["status"] == "HORIZON_INSUFFICIENT"
+
+    if np_rep["stalled"]:
+        verdict = "NO_PROGRESS_HALT"
+    else:
+        verdict = cov["status"]
+
+    event_seq = None
+    if record_event:
+        rt = LedgerRuntime(root)
+        ev = rt.append_event(
+            "GOAL_COVERAGE_AUDITED",
+            brick_id="GLOBAL",
+            payload={
+                "verdict": verdict,
+                "weighted_coverage": cov["weighted_coverage"],
+                "sufficient": cov["sufficient"],
+                "premature_victory_blocked": premature_blocked,
+                "zero_coverage_core_dims": cov["zero_coverage_core_dims"],
+                "stalled": np_rep["stalled"],
+            },
+        )
+        event_seq = ev["seq"]
+
+    return {
+        "schema_version": "3.1",
+        "verdict": verdict,
+        "all_bricks_done": all_done,
+        "premature_victory_blocked": premature_blocked,
+        "coverage": cov,
+        "extension_proposal": proposal,
+        "no_progress": np_rep,
+        "event_seq": event_seq,
+    }
+
+
+def extend_horizon(
+    project_root: str,
+    *,
+    new_bricks: list[dict[str, Any]] | None = None,
+    approved: bool = False,
+    max_extensions: int = 2,
+    threshold: float = 0.80,
+    core_dim_min_weight: float = 0.20,
+    plan: dict[str, Any] | None = None,
+) -> dict[str, Any]:
+    """Extend plan.json horizon under EXTEND_HORIZON_GATE human approval and anti-scope-creep checks."""
+    root = os.path.abspath(project_root)
+    plan_obj = load_plan(root, plan=plan)
+    audit = audit_goal_horizon(
+        root,
+        plan=plan_obj,
+        threshold=threshold,
+        core_dim_min_weight=core_dim_min_weight,
+        max_extensions=max_extensions,
+        record_event=False,
+    )
+    proposal = audit["extension_proposal"]
+    ext_used = int(plan_obj.get("horizon_extensions_used", 0) or 0)
+
+    if ext_used >= int(max_extensions):
+        return {
+            "schema_version": "3.1",
+            "extended": False,
+            "gate_status": "EXTEND_HORIZON_GATE_EXHAUSTED",
+            "requires_human_approval": True,
+            "extensions_used": ext_used,
+            "max_extensions": int(max_extensions),
+            "added_brick_ids": [],
+            "reason": proposal.get("reason") or "max_extensions limit reached",
+        }
+
+    candidates = list(new_bricks) if new_bricks is not None else list(proposal.get("proposed_bricks") or [])
+    if not candidates:
+        return {
+            "schema_version": "3.1",
+            "extended": False,
+            "gate_status": "NOT_NEEDED",
+            "requires_human_approval": False,
+            "extensions_used": ext_used,
+            "max_extensions": int(max_extensions),
+            "added_brick_ids": [],
+        }
+
+    # Anti-scope-creep validation: every added brick must hit an existing GOAL_WEIGHTS dimension
+    allowed_dims = set((audit["coverage"].get("goal_weights") or {}).keys())
+    if allowed_dims:
+        for b in candidates:
+            raw_d = b.get("goal_dims")
+            dims = list(raw_d.keys()) if isinstance(raw_d, dict) else list(raw_d or [])
+            if not dims:
+                raise ValueError(f"Extension brick '{b.get('id')}' must declare goal_dims targeting GOAL_WEIGHTS")
+            unknown_dims = [d for d in dims if d not in allowed_dims]
+            if unknown_dims:
+                raise ValueError(
+                    f"Anti-scope-creep violation on brick '{b.get('id')}': unknown goal_dims {unknown_dims}"
+                )
+
+    if not approved:
+        return {
+            "schema_version": "3.1",
+            "extended": False,
+            "gate_status": "EXTEND_HORIZON_GATE_REQUIRED",
+            "requires_human_approval": True,
+            "extensions_used": ext_used,
+            "max_extensions": int(max_extensions),
+            "proposed_bricks": candidates,
+            "added_brick_ids": [],
+        }
+
+    updated_bricks = list(plan_obj.get("bricks") or []) + candidates
+    _validate_dag(updated_bricks)
+    new_plan = dict(plan_obj)
+    new_plan["bricks"] = updated_bricks
+    new_plan["horizon_extensions_used"] = ext_used + 1
+    plan_path = save_plan(root, new_plan)
+
+    added_ids = [str(b["id"]) for b in candidates]
+    rt = LedgerRuntime(root)
+    ev = rt.append_event(
+        "HORIZON_EXTENDED",
+        brick_id="GLOBAL",
+        payload={
+            "added_brick_ids": added_ids,
+            "extensions_used": new_plan["horizon_extensions_used"],
+            "max_extensions": int(max_extensions),
+        },
+    )
+    return {
+        "schema_version": "3.1",
+        "extended": True,
+        "gate_status": "EXTENDED",
+        "requires_human_approval": False,
+        "extensions_used": new_plan["horizon_extensions_used"],
+        "max_extensions": int(max_extensions),
+        "added_brick_ids": added_ids,
+        "plan_path": plan_path,
+        "event_seq": ev["seq"],
+    }
+
+
+def verify_with_referee(
+    project_root: str,
+    brick_id: str,
+    *,
+    generator_id: str = "",
+    evaluator_id: str = "",
+    mechanical_receipt: dict[str, Any] | None = None,
+    red_findings: list[dict[str, Any]] | None = None,
+    slow_loop_target: str | None = None,
+    slow_loop_approved: bool = False,
+    record_event: bool = True,
+) -> dict[str, Any]:
+    """Run Blue-Red-Mechanical Referee + Fast/Slow Dual-Loop gate and audit to ledger."""
+    res = evaluate_fast_slow_and_referee(
+        brick_id,
+        generator_id=generator_id,
+        evaluator_id=evaluator_id,
+        mechanical_receipt=mechanical_receipt,
+        red_findings=red_findings,
+        slow_loop_target=slow_loop_target,
+        slow_loop_approved=slow_loop_approved,
+    )
+    if record_event:
+        rt = LedgerRuntime(os.path.abspath(project_root))
+        ev = rt.append_event(
+            "REFEREE_EVALUATED",
+            brick_id=brick_id,
+            payload={
+                "verdict": res["verdict"],
+                "approved": res["approved"],
+                "reasons": res["reasons"],
+                "red_team_score": res["red_team_score"],
+                "slow_loop_target": res["slow_loop_target"],
+            },
+        )
+        res["event_seq"] = ev["seq"]
+    return res

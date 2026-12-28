@@ -1,3 +1,4 @@
+import hashlib
 import json
 import os
 import re
@@ -115,3 +116,103 @@ def build_handoff_package(project_root, next_brick_id, dep_bricks=None, max_char
     os.replace(tmp_path, out_path)
     handoff["handoff_path"] = out_path
     return handoff
+
+
+def _digest_summary(label: str, text: str) -> str:
+    h = hashlib.sha256((text or "").encode("utf-8")).hexdigest()[:10]
+    first_line = next((ln.strip() for ln in (text or "").splitlines() if ln.strip()), "")[:80]
+    return f"[COMPRESSED {label} sha256={h}] {first_line}"
+
+
+def build_elastic_prefix_package(
+    sink_origin_text: str,
+    active_window_items: list[dict[str, str]] | None = None,
+    heavy_hitters: list[dict[str, str]] | None = None,
+    old_brick_summaries: list[dict[str, str]] | None = None,
+    *,
+    max_chars: int = 4000,
+    sliding_window: int = 4,
+    raw_context: bool = False,
+) -> dict:
+    """v3.4.0 Attention Sink + Sliding Window + Matryoshka Prefix-Nested Handoff.
+
+    - `sink_origin_text` is ALWAYS anchored at prefix index 0 and never evicted.
+    - `heavy_hitters` (core errors/contracts) receive priority over low-density logs.
+    - `old_brick_summaries` compress to 1-line hash digests when budget is tight.
+    - `raw_context=True` bypasses compression (Appendix B kill-switch).
+    """
+    active = list(active_window_items or [])
+    hitters = list(heavy_hitters or [])
+    older = list(old_brick_summaries or [])
+
+    if raw_context:
+        sections = [f"### [SINK:ORIGIN]\n{sink_origin_text}"]
+        for it in hitters:
+            sections.append(f"### [HEAVY:{it.get('id', 'H')}]\n{it.get('text', '')}")
+        for it in active:
+            sections.append(f"### [ACTIVE:{it.get('id', 'A')}]\n{it.get('text', '')}")
+        for it in older:
+            sections.append(f"### [OLD:{it.get('id', 'O')}]\n{it.get('text', '')}")
+        raw_payload = "\n\n".join(sections)
+        return {
+            "schema_version": "3.4",
+            "mode": "raw_bypass",
+            "sink_preserved": True,
+            "max_chars": max_chars,
+            "total_chars": len(raw_payload),
+            "compressed_count": 0,
+            "nested_prefix_text": raw_payload,
+        }
+
+    # Attention Sink is immutable at prefix index 0
+    sink_block = f"### [SINK:ORIGIN]\n{sink_origin_text}"
+    parts = [sink_block]
+    remaining = max(0, int(max_chars) - len(sink_block))
+    compressed_count = 0
+
+    # Priority 1: Heavy Hitters (high information density: active errors, semantic contracts)
+    for it in hitters:
+        block = f"### [HEAVY:{it.get('id', 'H')}]\n{it.get('text', '')}"
+        if len(block) + 2 <= remaining:
+            parts.append(block)
+            remaining -= len(block) + 2
+        else:
+            comp = _digest_summary(f"HEAVY:{it.get('id', 'H')}", it.get("text", ""))
+            if len(comp) + 2 <= remaining:
+                parts.append(comp)
+                remaining -= len(comp) + 2
+                compressed_count += 1
+
+    # Priority 2: Recent Sliding Window (last N active turns/bricks)
+    recent = active[-max(1, int(sliding_window)) :] if active else []
+    evicted_active = active[: max(0, len(active) - len(recent))]
+    for it in recent:
+        block = f"### [ACTIVE:{it.get('id', 'A')}]\n{it.get('text', '')}"
+        if len(block) + 2 <= remaining:
+            parts.append(block)
+            remaining -= len(block) + 2
+        else:
+            comp = _digest_summary(f"ACTIVE:{it.get('id', 'A')}", it.get("text", ""))
+            if len(comp) + 2 <= remaining:
+                parts.append(comp)
+                remaining -= len(comp) + 2
+                compressed_count += 1
+
+    # Priority 3: Older / evicted bricks compressed into 1-line hash digests
+    for it in evicted_active + older:
+        comp = _digest_summary(f"ARCHIVE:{it.get('id', 'O')}", it.get("text", ""))
+        if len(comp) + 2 <= remaining:
+            parts.append(comp)
+            remaining -= len(comp) + 2
+            compressed_count += 1
+
+    nested_text = "\n\n".join(parts)
+    return {
+        "schema_version": "3.4",
+        "mode": "elastic_prefix",
+        "sink_preserved": nested_text.startswith(sink_block),
+        "max_chars": int(max_chars),
+        "total_chars": len(nested_text),
+        "compressed_count": compressed_count,
+        "nested_prefix_text": nested_text,
+    }

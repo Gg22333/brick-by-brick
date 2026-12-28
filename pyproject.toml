@@ -1,0 +1,46 @@
+[build-system]
+requires = ["setuptools>=61.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "brick-by-brick"
+version = "5.0.0"
+description = "Zero-dependency Long-Horizon & Large-I/O Execution Scheduler, Mode C Memory Engine, Open Archive 3.0 & 39-Tool MCP Server."
+readme = "README.md"
+license = { file = "LICENSE" }
+requires-python = ">=3.10"
+dependencies = []
+authors = [
+  { name = "Gg22333" }
+]
+keywords = [
+  "agent",
+  "mcp",
+  "scheduler",
+  "long-horizon",
+  "loop-engineering",
+  "anti-drift",
+  "zero-dependency"
+]
+classifiers = [
+  "Development Status :: 5 - Production/Stable",
+  "Intended Audience :: Developers",
+  "Programming Language :: Python :: 3",
+  "Programming Language :: Python :: 3.10",
+  "Programming Language :: Python :: 3.11",
+  "Programming Language :: Python :: 3.12",
+  "Topic :: Software Development :: Build Tools",
+]
+
+[project.urls]
+Homepage = "https://github.com/Gg22333/brick-by-brick"
+Repository = "https://github.com/Gg22333/brick-by-brick"
+Issues = "https://github.com/Gg22333/brick-by-brick/issues"
+
+[project.scripts]
+b2b = "runtime.b2b_runtime:main"
+b2b-mcp = "integrations.mcp_server:cli_main"
+
+[tool.setuptools.packages.find]
+where = ["."]
+include = ["runtime*", "integrations*", "benchmarks*", "plugins*"]

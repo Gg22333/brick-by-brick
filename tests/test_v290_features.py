@@ -156,7 +156,7 @@ class TestV290Features(unittest.TestCase):
             self.assertIn("T01", md)
 
     def test_mcp_v290_32_tools_and_cli_commands(self):
-        self.assertIn(mcp_server.SERVER_VERSION, ("2.9.0", "3.0.0"))
+        self.assertIn(mcp_server.SERVER_VERSION, ("2.9.0", "3.0.0", "3.1.0", "3.2.0", "3.3.0", "3.4.0", "3.5.0", "4.0.0", "5.0.0"))
         self.assertGreaterEqual(len(mcp_server.TOOLS), 32)
         names = {t["name"] for t in mcp_server.TOOLS}
         for req in ("b2b_snapshot", "b2b_semantic_check", "b2b_route_brick", "b2b_partial_delivery"):

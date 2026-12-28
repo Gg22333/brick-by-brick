@@ -251,7 +251,168 @@ class GitWorktreeSnapshotBackend(SnapshotBackend):
         return self._fallback.list_snapshots()
 
 
-def get_snapshot_backend(project_root: str, prefer_heavy: bool = False) -> SnapshotBackend:
+class BaseDeltaSnapshotBackend(SnapshotBackend):
+    """v3.4.0 LoRA-inspired Frozen Base + Compact Delta SnapshotBackend (pure stdlib).
+
+    Stores file blobs content-addressed by SHA-256 once in `.b2b/snapshots_delta/blobs/`
+    and records each subsequent snapshot as a tiny JSON delta against the frozen base,
+    dramatically cutting disk usage across multi-round optimistic executions.
+    """
+
+    def __init__(self, project_root: str):
+        self.root = os.path.abspath(project_root)
+        self.store_dir = os.path.join(self.root, ".b2b", "snapshots_delta")
+        self.blobs_dir = os.path.join(self.store_dir, "blobs")
+        os.makedirs(self.blobs_dir, exist_ok=True)
+        self.index_path = os.path.join(self.store_dir, "index.json")
+        self._collector = ZipSnapshotBackend(self.root)
+
+    def _load_index(self) -> list[dict[str, Any]]:
+        if not os.path.isfile(self.index_path):
+            return []
+        with open(self.index_path, "r", encoding="utf-8") as f:
+            return json.load(f)
+
+    def _save_index(self, items: list[dict[str, Any]]) -> None:
+        tmp = f"{self.index_path}.tmp.{os.getpid()}"
+        with open(tmp, "w", encoding="utf-8", newline="\n") as f:
+            json.dump(items, f, indent=2, ensure_ascii=False)
+        win_safe_replace(tmp, self.index_path)
+
+    def _store_blob(self, data: bytes) -> tuple[str, bool]:
+        h = hashlib.sha256(data).hexdigest()
+        blob_path = os.path.join(self.blobs_dir, h)
+        if os.path.isfile(blob_path):
+            return h, False
+        tmp = f"{blob_path}.tmp.{os.getpid()}"
+        with open(tmp, "wb") as f:
+            f.write(data)
+        win_safe_replace(tmp, blob_path)
+        return h, True
+
+    def create_snapshot(self, label: str, rel_paths: list[str] | None = None) -> dict[str, Any]:
+        safe_label = "".join(c if c.isalnum() or c in ("-", "_") else "_" for c in (label or "snap"))[:32]
+        ts = int(time.time() * 1000)
+        idx = self._load_index()
+        files = self._collector._collect_files(rel_paths)
+
+        current_manifest: dict[str, str] = {}
+        new_blobs = 0
+        new_bytes = 0
+        for rel in files:
+            with open(os.path.join(self.root, rel), "rb") as f:
+                data = f.read()
+            h, created = self._store_blob(data)
+            current_manifest[rel] = h
+            if created:
+                new_blobs += 1
+                new_bytes += len(data)
+
+        is_base = len(idx) == 0
+        base_id = None if is_base else idx[0]["snapshot_id"]
+        base_manifest = {} if is_base else idx[0]["manifest"]
+
+        if is_base:
+            snap_id = f"BASE-{safe_label}-{ts}"
+            delta_added: dict[str, str] = dict(current_manifest)
+            delta_deleted: list[str] = []
+        else:
+            snap_id = f"DELTA-{safe_label}-{ts}"
+            delta_added = {k: v for k, v in current_manifest.items() if base_manifest.get(k) != v}
+            delta_deleted = sorted(k for k in base_manifest if k not in current_manifest)
+
+        meta: dict[str, Any] = {
+            "snapshot_id": snap_id,
+            "backend": "base_delta",
+            "is_base": is_base,
+            "base_id": base_id,
+            "label": safe_label,
+            "file_count": len(files),
+            "delta_changed_count": len(delta_added),
+            "delta_deleted_count": len(delta_deleted),
+            "new_blobs_written": new_blobs,
+            "new_bytes_written": new_bytes,
+            "created_ts": round(time.time(), 3),
+        }
+        if is_base:
+            meta["manifest"] = current_manifest
+        else:
+            meta["delta_added"] = delta_added
+            meta["delta_deleted"] = delta_deleted
+
+        idx.append(meta)
+        self._save_index(idx)
+
+        rt = LedgerRuntime(self.root)
+        rt.append_event(
+            "OPTIMISTIC_SNAPSHOT_CREATED",
+            brick_id=safe_label,
+            payload={
+                "snapshot_id": snap_id,
+                "backend": "base_delta",
+                "is_base": is_base,
+                "delta_changed_count": len(delta_added),
+                "new_bytes_written": new_bytes,
+            },
+        )
+        return meta
+
+    def restore_snapshot(self, snapshot_id: str) -> dict[str, Any]:
+        idx = self._load_index()
+        entry = next((x for x in idx if x.get("snapshot_id") == snapshot_id), None)
+        if entry is None:
+            raise FileNotFoundError(f"Unknown snapshot_id: {snapshot_id}")
+
+        if entry.get("is_base"):
+            target_manifest = dict(entry.get("manifest") or {})
+        else:
+            base_entry = next((x for x in idx if x.get("snapshot_id") == entry.get("base_id")), None)
+            if base_entry is None:
+                raise FileNotFoundError(f"Missing frozen base snapshot: {entry.get('base_id')}")
+            target_manifest = dict(base_entry.get("manifest") or {})
+            for dpath in entry.get("delta_deleted") or []:
+                target_manifest.pop(dpath, None)
+            target_manifest.update(entry.get("delta_added") or {})
+
+        real_root = os.path.realpath(self.root)
+        restored: list[str] = []
+        for rel, h in sorted(target_manifest.items()):
+            target = os.path.realpath(os.path.join(real_root, rel))
+            if os.path.commonpath([real_root, target]) != real_root:
+                raise ValueError(f"Snapshot path escapes root: {rel}")
+            blob_path = os.path.join(self.blobs_dir, h)
+            if not os.path.isfile(blob_path):
+                raise FileNotFoundError(f"Missing blob {h} for {rel}")
+            os.makedirs(os.path.dirname(target), exist_ok=True)
+            with open(blob_path, "rb") as bf:
+                data = bf.read()
+            tmp = f"{target}.delta_tmp.{os.getpid()}"
+            with open(tmp, "wb") as tf:
+                tf.write(data)
+            win_safe_replace(tmp, target)
+            restored.append(rel)
+
+        rt = LedgerRuntime(self.root)
+        rt.append_event(
+            "OPTIMISTIC_SNAPSHOT_RESTORED",
+            brick_id=entry.get("label", "GLOBAL"),
+            payload={"snapshot_id": snapshot_id, "backend": "base_delta", "restored_count": len(restored)},
+        )
+        return {
+            "restored": True,
+            "snapshot_id": snapshot_id,
+            "backend": "base_delta",
+            "restored_count": len(restored),
+            "restored_files": restored,
+        }
+
+    def list_snapshots(self) -> list[dict[str, Any]]:
+        return self._load_index()
+
+
+def get_snapshot_backend(project_root: str, prefer_heavy: bool = False, mode: str = "zip") -> SnapshotBackend:
+    if mode == "base_delta":
+        return BaseDeltaSnapshotBackend(project_root)
     if prefer_heavy:
         return GitWorktreeSnapshotBackend(project_root)
     return ZipSnapshotBackend(project_root)

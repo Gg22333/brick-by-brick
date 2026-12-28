@@ -1,5 +1,56 @@
 # Changelog
 
+## [5.0.0] - 2026-12-28
+- Added `runtime/hypothesis_evoi.py`: append-safe `.b2b/hypotheses.jsonl` ledger with EVOI gating (`ASK_USER_CLARIFY` vs `PROCEED_WITH_DEFAULT` + rollback boundary) and falsification probe tracking.
+- Added `runtime/causal_bisect.py`: O(log N) binary-search Trace Causal Bisect, Counterfactual Replay, and causality-gated antibody promotion into `.b2b/antibodies.json`.
+- Added `runtime/meta_harness.py`: offline cross-project trace distillation generating `.b2b/profile_tuned.json` drafts requiring explicit human approval (`approve_tuned_profile`).
+- Added `runtime/macro_compiler.py`: cross-project procedural memory compiling verified DAG subgraphs into parameterized Playbooks under `recipes/compiled/`.
+- Added `runtime/orthogonal_core.py`: three unified Anti-Bloat Consolidation Facades (`HomeostasisController`, `ContextPipeline`, `DeterministicGate`) verified through the `benchmarks/run_suite.py` v5.0 ablation admission gate (`KEEP_IN_CORE`).
+- Added `references/COGNITIVE_HORIZON_V5.md` and `tests/test_v500_features.py` (112/112 strict tests).
+
+## [4.0.0] - 2026-12-28
+- Added `runtime/git_merge_driver.py`: dedicated 3-way Git Merge Driver for `.b2b/events.jsonl` preserving single-source-of-truth semantics, deduplicating `idempotency_key`, sorting causally, re-numbering `seq`, and re-sealing the SHA-256 hash chain.
+- Added `runtime/antibodies.py`: adaptive immune library (`.b2b/antibodies.json`) compiling `DEAD_ENDS` patterns into O(1) regex & Python AST-call rules with TTL time-decay pruning.
+- Added `runtime/sleep_consolidate.py` & `runtime/sft_exporter.py`: pure-stdlib 64-hash N-gram MinHash deduplication, offline `lessons.md` sleep consolidation, `b2b export-sft` (verified-only + `RedactionEngine` + MinHash JSONL), and `--format toon` ultra-compact output.
+- Added `runtime/watch_otel.py`: OpenTelemetry GenAI/MCP semantic JSONL span exporter (`b2b export-otel`) and local read-only `127.0.0.1` SSE observability server (`b2b watch`).
+- Added `references/TEAM_IMMUNITY_SFT_OTEL.md` and `tests/test_v400_features.py` (106/106 strict tests).
+
+## [3.5.0] - 2026-12-28
+- Added `runtime/swarm_speculator.py`: pure-stdlib rolling-horizon Draft-Verify swarm speculator with isolated staging, adaptive lookahead `k`, Spatial Branch-List rescue, suffix-only rollback, and Appendix B kill-switch (`max_spec_waste_ratio` / consecutive rollbacks -> `k=0`).
+- Added `runtime/pheromone_thermostat.py`: six-channel MAX-MIN PheromoneField (`.b2b/pheromone_field.json`), incentive-compatible `GOAL_WEIGHTS` Deficit Bounty ranking, bounded PID closed-loop thermostat with Anti-windup + Hysteresis + annealing, auditable `SYNTHETIC_STIMULUS_APPLIED` ledger events, and `--no-adaptive` lock.
+- Added `runtime/elites_archive.py`: pure-JSON MAP-Elites 2D Quality-Diversity Archive (`.b2b/elites_grid.json`), `# EVOLVE-BLOCK-START` / `# EVOLVE-BLOCK-END` zero-outside-byte-modification enforcer, and Red-Team reproducible-only scoring.
+- Added `references/SWARM_CONTROL_AND_EVOLUTION.md` and `tests/test_v350_features.py` (100/100 strict tests).
+
+## [3.4.0] - 2026-12-28
+### Added
+- **Four Optional Heavy Reference Plugins (`plugins/`, 100% automatic Lite fallback)**:
+  - `plugins/verifier_cdp.py`: Headless Chromium CDP console/overflow verifier emitting standard `external_verifiers` receipts, auto-degrading to zero-dep static HTML audit when Playwright/Chromium is unavailable.
+  - `plugins/memory_hybrid.py`: `HybridMemoryBackend` with pure-stdlib **1-bit ISBC binary fingerprints** (`int` bitmask + `.bit_count()` Hamming distance, zero NumPy) and **Matryoshka (MRL) 64/128/256-bit prefix truncation** (32x smaller than float32).
+  - `plugins/lease_redis.py`: Multi-host Redis NX+EX `LeaseBackend` with automatic `LocalFileLeaseBackend` fallback.
+  - `plugins/routing_telemetry.py`: `.b2b/events.jsonl` failure-rate telemetry routing with **minimum dwell-time Hysteresis** anti-chatter protection.
+- **Elastic Prefix Context Compression (`runtime/context_gateway.py`)**: Added `build_elastic_prefix_package()` preserving `B2B_ORIGIN.md` as an immutable Attention Sink, prioritizing Heavy Hitters + active sliding window, compressing older bricks to 1-line hash digests, and supporting `raw_context=True` bypass.
+- **LoRA-Style Base+Delta Snapshots (`runtime/snapshot_backend.py`)**: Added `BaseDeltaSnapshotBackend` with content-addressed frozen base blobs + compact JSON delta snapshots (`get_snapshot_backend(..., mode="base_delta")`).
+- **Docs**: Added `references/HEAVY_PLUGINS_AND_COMPRESSION.md`.
+
+## [3.3.0] - 2026-12-28
+### Added
+- **Public Reproducible 4D Benchmark & Ablation Suite (`benchmarks/run_suite.py`)**: Zero-dependency offline deterministic benchmark measuring (1) DAG prerequisite ordering, cross-file semantic regression & premature-victory guard, (2) 50-turn bi-temporal memory updates, anti-poisoning, alias/1-hop recall & abstention, (3) anti-test-tampering, OWASP LLM01 fencing & secret redaction, and (4) Score-vs-Expenditure cost curve + per-component Ablation Matrix.
+- **Automated Report Export & CLI**: Exports raw `benchmark_results.json` and README/site-ready `BENCHMARK_REPORT.md` via `benchmarks/run_suite.py --out-dir` or `b2b benchmark`.
+- **Docs**: Added `references/BENCHMARKS_AND_ABLATION.md`.
+
+## [3.2.0] - 2026-12-28
+### Added
+- **Zero-Dependency Packaging (`pyproject.toml`)**: Standard PEP 517 package with `dependencies = []`, exposing global `b2b` and `b2b-mcp` console scripts for `uvx`, `pipx`, and offline `pip install --no-deps .`.
+- **Official MCP Registry Metadata (`server.json`) & `--print-config`**: Added reverse-DNS `io.github.Gg22333/brick-by-brick` registry manifest and `b2b-mcp --print-config cursor|claude-desktop|claude-code|gemini-cli|antigravity` (`--local` supported, `SERVER_VERSION = "3.2.0"`).
+- **GitHub Action CI Gate Template (`.github/workflows/b2b-ci-gate.yml`)**: Zero-dependency PR quality gate running ledger `replay --compare-live`, `goal-audit`, `pre_end_check.py`, and strict `-W error::ResourceWarning` unit tests.
+- **Docs**: Added `references/DISTRIBUTION_AND_CI.md`.
+
+## [3.1.0] - 2026-12-28
+### Added
+- **Goal-Weighted Horizon Engine (`runtime/goal_horizon.py`)**: Parses and normalizes `GOAL_WEIGHTS` from `plan.json` or `B2B_ORIGIN.md`, runs `evaluate_goal_coverage()` to block premature victory (`HORIZON_INSUFFICIENT`), and proposes deficit-ranked extensions under `EXTEND_HORIZON_GATE` (`max_extensions` anti-scope-creep brake).
+- **Loop Engineering & Referee Gates (`runtime/scheduler.py`)**: Integrated `audit_goal_horizon()`, `extend_horizon()`, `verify_with_referee()` (Evaluator Split, Zero-Trust Fast Loop mechanical receipt, Blue-Red-Mechanical Referee scoring, Slow Loop promotion gate), `detect_no_progress()` (`NO_PROGRESS_HALT`), and global `--no-adaptive` kill-switch on `plan_next()`.
+- **CLI, 39 MCP Tools & Docs**: Added `goal-audit` / `extend-horizon` CLI commands, `b2b_goal_audit` / `b2b_extend_horizon` MCP tools (**39 tools**, `SERVER_VERSION = "3.1.0"`), and `references/GOAL_HORIZON_LOOP.md`.
+
 ## [3.0.0] - 2026-12-28
 ### Added
 - **Cross-Tool Open Archive Protocol (`runtime/open_archive.py`)**: Portable `.b2b-archive.zip` (`b2b-open-archive-3.0`) with file SHA-256 manifest, redaction-on-export, Zip-Slip defense, and Host A -> Host B deterministic resume.

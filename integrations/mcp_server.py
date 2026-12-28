@@ -2,7 +2,7 @@
 """Zero-dependency MCP (Model Context Protocol) stdio server for brick-by-brick Track B.
 
 Implements JSON-RPC 2.0 over newline-delimited stdio using Python 3 stdlib only.
-Exposes 19 tools across the 5-layer Long-Horizon & Large-I/O Execution Scheduler:
+Exposes 39 tools across the 5-layer Long-Horizon & Large-I/O Execution Scheduler:
 project initializer, ledger, DAG scheduler (single/wave, circuit-breaker fallback,
 cache pruning, dynamic brick splitting), TTL leases, wave merge gate, mechanical state
 projection, offline HTML dashboard exporter, risk-tiered GATE_POLICY, anti-tamper &
@@ -12,6 +12,7 @@ multi-format Large-I/O chunking/Map-Reduce, and byte/retry/token/cost budget con
 
 from __future__ import annotations
 
+import argparse
 import json
 import os
 import sys
@@ -44,18 +45,20 @@ from profile_config import load_profile_config
 from project_init import adopt_project, emit_agents_md, init_project  # noqa: E402
 from recovery_engine import recover_project, save_brick_checkpoint  # noqa: E402
 from scheduler import (  # noqa: E402
+    audit_goal_horizon,
     build_partial_delivery_report,
     claim_brick,
+    delta_replan_on_amend,
+    extend_horizon,
     merge_wave,
     plan_next,
     project_state_markdown,
-    delta_replan_on_amend,
     replan_split_brick,
 )
 from verify_gate import verify_brick  # noqa: E402
 
 SERVER_NAME = "brick-by-brick-mcp"
-SERVER_VERSION = "3.0.0"
+SERVER_VERSION = "5.0.0"
 PROTOCOL_VERSION = "2024-11-05"
 
 TOOLS: list[dict[str, Any]] = [
@@ -606,6 +609,39 @@ TOOLS: list[dict[str, Any]] = [
             "required": ["project_root"],
         },
     },
+    {
+        "name": "b2b_goal_audit",
+        "description": "Audit GOAL_WEIGHTS coverage, detect premature victory (HORIZON_INSUFFICIENT) and no-progress stalls, and propose deficit-ranked horizon extensions.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "project_root": {"type": "string"},
+                "threshold": {"type": "number", "default": 0.8},
+                "core_dim_min_weight": {"type": "number", "default": 0.2},
+                "count_planned": {"type": "boolean", "default": False},
+                "max_extensions": {"type": "integer", "default": 2},
+                "no_progress_window": {"type": "integer", "default": 3},
+                "record_event": {"type": "boolean", "default": True},
+            },
+            "required": ["project_root"],
+        },
+    },
+    {
+        "name": "b2b_extend_horizon",
+        "description": "Extend plan.json horizon under EXTEND_HORIZON_GATE human approval and anti-scope-creep GOAL_WEIGHTS validation.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "project_root": {"type": "string"},
+                "new_bricks": {"type": "array", "items": {"type": "object"}},
+                "approved": {"type": "boolean", "default": False},
+                "max_extensions": {"type": "integer", "default": 2},
+                "threshold": {"type": "number", "default": 0.8},
+                "core_dim_min_weight": {"type": "number", "default": 0.2},
+            },
+            "required": ["project_root"],
+        },
+    },
 ]
 
 
@@ -803,6 +839,25 @@ def dispatch_tool(name: str, args: dict[str, Any]) -> dict[str, Any]:
         )
     if name == "b2b_partial_delivery":
         return build_partial_delivery_report(args["project_root"], reason=args.get("reason", "BUDGET_EXHAUSTED"))
+    if name == "b2b_goal_audit":
+        return audit_goal_horizon(
+            args["project_root"],
+            threshold=float(args.get("threshold", 0.80)),
+            core_dim_min_weight=float(args.get("core_dim_min_weight", 0.20)),
+            count_planned=bool(args.get("count_planned", False)),
+            max_extensions=int(args.get("max_extensions", 2)),
+            no_progress_window=int(args.get("no_progress_window", 3)),
+            record_event=bool(args.get("record_event", True)),
+        )
+    if name == "b2b_extend_horizon":
+        return extend_horizon(
+            args["project_root"],
+            new_bricks=args.get("new_bricks"),
+            approved=bool(args.get("approved", False)),
+            max_extensions=int(args.get("max_extensions", 2)),
+            threshold=float(args.get("threshold", 0.80)),
+            core_dim_min_weight=float(args.get("core_dim_min_weight", 0.20)),
+        )
     if name == "b2b_status":
         return _tool_status(args)
     if name == "b2b_event":
@@ -1029,5 +1084,81 @@ def serve_stdio(stdin=None, stdout=None) -> int:
     return 0
 
 
+SUPPORTED_CONFIG_CLIENTS = (
+    "cursor",
+    "claude-desktop",
+    "claude-code",
+    "gemini-cli",
+    "antigravity",
+)
+
+
+def render_mcp_client_config(
+    client: str,
+    *,
+    use_uvx: bool = True,
+    repo_root: str | None = None,
+) -> dict[str, Any]:
+    """Generate ready-to-paste MCP client configuration JSON for major AI hosts."""
+    c = str(client or "").strip().lower()
+    if c not in SUPPORTED_CONFIG_CLIENTS:
+        raise ValueError(f"Unsupported client '{client}'. Choose one of: {', '.join(SUPPORTED_CONFIG_CLIENTS)}")
+
+    if use_uvx:
+        entry: dict[str, Any] = {
+            "command": "uvx",
+            "args": ["--from", "brick-by-brick", "b2b-mcp"],
+        }
+    else:
+        root = os.path.abspath(repo_root or _REPO_ROOT)
+        entry = {
+            "command": "python3",
+            "args": [os.path.join(root, "integrations", "mcp_server.py")],
+        }
+
+    if c in ("cursor", "claude-desktop", "claude-code", "gemini-cli", "antigravity"):
+        return {
+            "client": c,
+            "server_name": "brick-by-brick",
+            "version": SERVER_VERSION,
+            "config": {
+                "mcpServers": {
+                    "brick-by-brick": entry,
+                }
+            },
+        }
+    return {"mcpServers": {"brick-by-brick": entry}}
+
+
+def cli_main(argv: list[str] | None = None) -> int:
+    """Entry point for `b2b-mcp` console script and direct CLI invocation."""
+    parser = argparse.ArgumentParser(prog="b2b-mcp", description="brick-by-brick zero-dependency MCP stdio server")
+    parser.add_argument(
+        "--print-config",
+        choices=list(SUPPORTED_CONFIG_CLIENTS),
+        default=None,
+        help="Print ready-to-paste MCP client config JSON and exit.",
+    )
+    parser.add_argument(
+        "--local",
+        action="store_true",
+        help="With --print-config, emit direct local python3 path instead of uvx.",
+    )
+    parser.add_argument(
+        "--version",
+        action="store_true",
+        help="Print MCP server version and exit.",
+    )
+    args = parser.parse_args(argv)
+    if args.version:
+        print(f"{SERVER_NAME} {SERVER_VERSION}")
+        return 0
+    if args.print_config:
+        cfg = render_mcp_client_config(args.print_config, use_uvx=not args.local)
+        print(json.dumps(cfg["config"], indent=2, ensure_ascii=False))
+        return 0
+    return serve_stdio()
+
+
 if __name__ == "__main__":
-    sys.exit(serve_stdio())
+    sys.exit(cli_main())

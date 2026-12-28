@@ -1,0 +1,29 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.Gg22333/brick-by-brick",
+  "description": "Zero-dependency Long-Horizon & Large-I/O Execution Scheduler, Goal-Weighted Loop Engineering, Mode C Bi-Temporal Memory & Open Archive 3.0 (39 MCP tools).",
+  "repository": {
+    "url": "https://github.com/Gg22333/brick-by-brick",
+    "source": "github"
+  },
+  "version": "5.0.0",
+  "packages": [
+    {
+      "registryType": "pypi",
+      "registryBaseUrl": "https://pypi.org",
+      "identifier": "brick-by-brick",
+      "version": "5.0.0",
+      "runtimeHint": "uvx",
+      "transport": {
+        "type": "stdio"
+      },
+      "packageArguments": [
+        {
+          "type": "positional",
+          "value": "b2b-mcp",
+          "description": "Launch brick-by-brick zero-dependency stdio MCP server."
+        }
+      ]
+    }
+  ]
+}

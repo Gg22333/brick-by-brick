@@ -147,11 +147,7 @@ class LedgerRuntime:
         self.lock_timeout_sec = float(lock_timeout_sec)
         self.stale_lock_sec = float(stale_lock_sec)
         self.db_timeout_sec = float(db_timeout_sec)
-        # Serialize initial schema/journal-mode setup with ledger writes.
-        # Concurrent PRAGMA journal_mode=WAL can fail immediately with
-        # "database is locked" on a fresh database even with busy_timeout.
-        with self._lock():
-            self._init_db()
+        self._init_db()
         if auto_reconcile:
             self.reconcile_projection()
 

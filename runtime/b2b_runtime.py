@@ -9,10 +9,12 @@ from verify_gate import verify_brick
 from recovery_engine import recover_project, save_brick_checkpoint
 from context_gateway import build_handoff_package
 from scheduler import (
+    audit_goal_horizon,
     build_partial_delivery_report,
     claim_brick,
     delta_replan_on_amend,
     evaluate_meta_lineage,
+    extend_horizon,
     merge_wave,
     plan_next,
     project_state_markdown,
@@ -220,6 +222,41 @@ def main():
     p_pn.add_argument("--max-parallel", type=int, default=None)
     p_pn.add_argument("--auto-handoff", action="store_true")
     p_pn.add_argument("--no-prune-cached", action="store_true")
+    p_pn.add_argument("--no-adaptive", action="store_true", help="Disable adaptive horizon/no-progress checks")
+
+    p_ga = sub.add_parser("goal-audit", help="v3.1.0: audit GOAL_WEIGHTS coverage & no-progress status")
+    p_ga.add_argument("--root", required=True)
+    p_ga.add_argument("--threshold", type=float, default=0.80)
+    p_ga.add_argument("--core-min-weight", type=float, default=0.20)
+    p_ga.add_argument("--count-planned", action="store_true")
+    p_ga.add_argument("--max-extensions", type=int, default=2)
+    p_ga.add_argument("--no-progress-window", type=int, default=3)
+    p_ga.add_argument("--no-record-event", action="store_true")
+
+    p_eh = sub.add_parser("extend-horizon", help="v3.1.0: extend plan horizon under EXTEND_HORIZON_GATE")
+    p_eh.add_argument("--root", required=True)
+    p_eh.add_argument("--bricks-json", default=None)
+    p_eh.add_argument("--approved", action="store_true")
+    p_eh.add_argument("--max-extensions", type=int, default=2)
+    p_eh.add_argument("--threshold", type=float, default=0.80)
+
+    p_sft = sub.add_parser("export-sft", help="v4.0.0: export verified, redacted, MinHash-deduplicated SFT JSONL")
+    p_sft.add_argument("--root", default=".")
+    p_sft.add_argument("--out", default="sft_dataset.jsonl", help="Output JSONL path")
+    p_sft.add_argument("--format", choices=["json", "toon"], default="json", help="Output format")
+
+    p_otel = sub.add_parser("export-otel", help="v4.0.0: export OpenTelemetry GenAI/MCP JSONL spans")
+    p_otel.add_argument("--root", default=".")
+    p_otel.add_argument("--out", default="otel_spans.jsonl", help="Output JSONL path")
+
+    p_watch = sub.add_parser("watch", help="v4.0.0: start local read-only SSE observability server")
+    p_watch.add_argument("--root", default=".")
+    p_watch.add_argument("--host", default="127.0.0.1")
+    p_watch.add_argument("--port", type=int, default=8765)
+
+    p_bm = sub.add_parser("benchmark", help="v3.3.0: run 4D reproducible benchmark & ablation suite")
+    p_bm.add_argument("--out-dir", default=None)
+    p_bm.add_argument("--json", action="store_true", dest="as_json")
 
     p_cl = sub.add_parser("claim")
     p_cl.add_argument("root")
@@ -498,8 +535,64 @@ def main():
             max_parallel=args.max_parallel,
             auto_handoff=args.auto_handoff,
             prune_cached=not args.no_prune_cached,
+            no_adaptive=args.no_adaptive,
         )
         print(json.dumps(rec, ensure_ascii=False))
+    elif args.cmd == "goal-audit":
+        rec = audit_goal_horizon(
+            args.root,
+            threshold=args.threshold,
+            core_dim_min_weight=args.core_min_weight,
+            count_planned=args.count_planned,
+            max_extensions=args.max_extensions,
+            no_progress_window=args.no_progress_window,
+            record_event=not args.no_record_event,
+        )
+        print(json.dumps(rec, ensure_ascii=False))
+        if rec["verdict"] in ("HORIZON_INSUFFICIENT", "NO_PROGRESS_HALT"):
+            sys.exit(7)
+    elif args.cmd == "extend-horizon":
+        bricks = json.loads(args.bricks_json) if args.bricks_json else None
+        rec = extend_horizon(
+            args.root,
+            new_bricks=bricks,
+            approved=args.approved,
+            max_extensions=args.max_extensions,
+            threshold=args.threshold,
+        )
+        print(json.dumps(rec, ensure_ascii=False))
+        if not rec["extended"]:
+            sys.exit(3)
+    elif args.cmd == "export-sft":
+        from sft_exporter import export_sft_jsonl, format_toon
+        rec = export_sft_jsonl(args.root, args.out)
+        print(format_toon(rec) if args.format == "toon" else json.dumps(rec, ensure_ascii=False))
+    elif args.cmd == "export-otel":
+        from watch_otel import export_otel_spans_jsonl
+        rec = export_otel_spans_jsonl(args.root, args.out)
+        print(json.dumps(rec, ensure_ascii=False))
+    elif args.cmd == "watch":
+        from watch_otel import create_watch_server
+        srv = create_watch_server(args.root, host=args.host, port=args.port)
+        print(json.dumps({"status": "listening", "url": f"http://{args.host}:{srv.server_address[1]}/events"}, ensure_ascii=False), flush=True)
+        try:
+            srv.serve_forever()
+        except KeyboardInterrupt:
+            pass
+        finally:
+            srv.server_close()
+    elif args.cmd == "benchmark":
+        repo_root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+        if repo_root not in sys.path:
+            sys.path.insert(0, repo_root)
+        from benchmarks.run_suite import render_markdown_report, run_all_benchmarks
+        rec = run_all_benchmarks(out_dir=args.out_dir)
+        if args.as_json:
+            print(json.dumps(rec, indent=2, ensure_ascii=False))
+        else:
+            print(render_markdown_report(rec))
+        if not rec["all_passed"]:
+            sys.exit(1)
     elif args.cmd == "claim":
         rec = claim_brick(
             args.root,

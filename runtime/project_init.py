@@ -91,7 +91,7 @@ def emit_agents_md(
 
     content = (
         f"# AGENTS.md — {name}\n\n"
-        f"This repository is governed by **brick-by-brick (`v3.0.0`, profile: `{profile}`)**.\n\n"
+        f"This repository is governed by **brick-by-brick (`v5.0.0`, profile: `{profile}`)**.\n\n"
         f"## Mandatory Session Start\n"
         f"1. Read `.b2b/B2B_ORIGIN.md` (read-only contract; never edit without `[B2B:ORIGIN:AMEND]`).\n"
         f"2. Read `.b2b/B2B_STATE.md` and `.b2b/plan.json` to locate the next `READY` brick.\n"
@@ -186,7 +186,7 @@ def init_project(
     origin_text = (
         f"# B2B_ORIGIN ({name})\n\n"
         f"## INDEX_SUMMARY\n"
-        f"- Project `{name}` ({detected['project_type']}) managed by brick-by-brick v3.0.0 (profile={profile}).\n\n"
+        f"- Project `{name}` ({detected['project_type']}) managed by brick-by-brick v5.0.0 (profile={profile}).\n\n"
         f"## KEYWORDS\n"
         f"- {name}, {detected['project_type']}, brick-by-brick, {mode}, {profile}\n\n"
         f"## IMMUTABLE_ANCHORS\n"

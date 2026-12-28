@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""One-command self-test for all 5 brick-by-brick v3.0.0 Heavy Armor scripts.
+"""One-command self-test for all 5 brick-by-brick v5.0.0 Heavy Armor scripts.
 
 Runs in an isolated OS temp directory and cleans up automatically.
 Exit 0 if all pass/fail assertions succeed, Exit 1 otherwise.

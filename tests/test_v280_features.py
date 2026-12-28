@@ -126,7 +126,7 @@ class TestV280Features(unittest.TestCase):
         self.assertIn('"all_passed": true', proc.stdout)
 
     def test_mcp_v280_28_tools_and_cli_memory_commands(self):
-        self.assertTrue(mcp_server.SERVER_VERSION.startswith(("2.", "3.")))
+        self.assertTrue(mcp_server.SERVER_VERSION.startswith(("2.", "3.", "4.", "5.")))
         self.assertGreaterEqual(len(mcp_server.TOOLS), 28)
         names = {t["name"] for t in mcp_server.TOOLS}
         for req in (

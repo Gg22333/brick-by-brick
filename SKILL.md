@@ -1,9 +1,9 @@
 ---
 name: brick-by-brick
-description: Universal long-task and large-I/O execution kernel (brake, compass & limit-switch) that prevents context overflow, output truncation, dirty-state corruption, silent post-compaction drift, and progress loss across multi-file builds, codebases, data/OCR pipelines, documentation, archive upgrades, or long chat-only deliverables. Physically separates read-only B2B_ORIGIN.md (protected by ORIGIN_SHA256, amendable only via [B2B:ORIGIN:AMEND]) from rolling B2B_STATE.md, enforces a top-level Mandatory Visible Output Contract, proactive Active Origin Recall (3-tier auto-read chain), hard numeric split budgets, GATE_POLICY human gates, brick-level checkpoint recovery, content-addressed verification caching, and scoped downstream handoffs. Use whenever a task spans multiple files, heavy inputs/outputs, or multi-turn generation at risk of crashing or drifting. Do not use for tiny edits, quick Q&A, or single-pass short outputs.
+description: [v5.0.0] Universal long-task and large-I/O execution kernel (brake, compass & limit-switch) that prevents context overflow, output truncation, dirty-state corruption, silent post-compaction drift, and progress loss across multi-file builds, codebases, data/OCR pipelines, documentation, archive upgrades, or long chat-only deliverables. Physically separates read-only B2B_ORIGIN.md (ORIGIN_SHA256 + [B2B:ORIGIN:AMEND]) from rolling B2B_STATE.md, enforces Mandatory Visible Outputs, 3-tier Active Origin Recall, GATE_POLICY human gates, Mode C bi-temporal memory, Goal-Horizon self-extension, optional Heavy plugins with Lite fallback, Swarm/PID/MAP-Elites, Git Merge Driver/Antibodies/SFT/OTel, and v5.0 EVOI hypotheses, causal bisect, meta-harness, macro compiler, and orthogonal core facades. Use whenever a task spans multiple files, heavy inputs/outputs, or multi-turn generation at risk of crashing or drifting. Do not use for tiny edits, quick Q&A, or single-pass short outputs.
 ---
 
-# brick-by-brick (v3.0.0 — Long-Horizon & Large-I/O Execution Scheduler + Pure-Markdown Skill)
+# brick-by-brick (v5.0.0 — Long-Horizon & Large-I/O Execution Scheduler + Pure-Markdown Skill)
 
 ## MANDATORY VISIBLE OUTPUTS (HARD CONTRACT — NEVER SKIP)
 
@@ -149,11 +149,18 @@ On `.b2b.lock` collision, `ORIGIN_SHA256` mismatch, overflow, `STOP_CONDITIONS` 
   - `python3 runtime/b2b_runtime.py handoff <root> --next-brick T02 [--deps T01 ...] [--max-chars 4000]`
 - **Single Authority Rule**: `.b2b/events.jsonl` + external verifier receipts are authoritative; `B2B_STATE.md` and `runtime.db` are projected from them.
 
-## Progressive Disclosure References (`v3.0.0` · `agentskills.io`)
+## Progressive Disclosure References (`v3.0.0–v5.0.0` · `agentskills.io`)
 Keep this core skill file compact; load bundled reference sheets only when needed:
 - `references/SECURITY_AND_VERIFICATION.md` — Zero-dep secret redaction (`RedactionHook`), OWASP LLM01 untrusted-data fencing, anti-reward-hacking `test_baseline`, and non-code `doc_rules` gates.
-- `references/MODULAR_PROFILES.md` — Modular `lite | standard | pro` profiles (`.b2b/config.json`) with pluggable heavy backends and automatic graceful fallback.
+- `references/MODULAR_PROFILES.md` — Modular `lite | standard | pro` profiles (`.b2b/config.json`) with pluggable heavy backends, `B2B_PROFILE=lite`, and automatic graceful fallback.
 - `references/CONCURRENCY_AND_RECOVERY.md` — Mid-flight `b2b adopt`, selective `delta-replan` after `[B2B:ORIGIN:AMEND]`, and parallel wave leases/merges.
 - `references/MODE_C_MEMORY.md` — Mode C long-horizon same-identity conversational memory (bi-temporal `facts.jsonl`, 3-tier epistemic write gate, zero-embedding BM25 + alias + A-MEM 1-hop retrieval, thread stack, `.b2b/lessons.md`, near-end re-anchoring).
 - `references/OPTIMISTIC_ROUTING_AND_CONTRACTS.md` — Risk-tiered optimistic snapshots (Lite ZIP / Heavy Git-aware), cross-file semantic contract checks, brick model tier routing, and graceful partial delivery.
 - `references/OPEN_ARCHIVE_AND_ECOSYSTEM.md` — Cross-Tool Open Archive (`b2b-open-archive-3.0`), Multi-Host Adapters, Offline Deterministic Replay, 5 Scenario Recipes & 60s Quickstart.
+- `references/GOAL_HORIZON_LOOP.md` (`v3.1.0`) — Goal Sufficiency & Self-Extending Horizon Loop (`goal_horizon.py`), `scheduler.py` integration, 39 MCP tools, and `--no-adaptive` switch.
+- `references/DISTRIBUTION_AND_CI.md` (`v3.2.0`) — Zero-dependency `pyproject.toml` (`uvx`/`pipx` `b2b` & `b2b-mcp`), MCP Registry `server.json`, `--print-config` client config generator, and GitHub Action `b2b-ci-gate`.
+- `references/BENCHMARKS_AND_ABLATION.md` (`v3.3.0`) — Zero-dep 4D reproducible benchmark & ablation suite (`benchmarks/run_suite.py`) with Score-vs-Expenditure curves and Markdown/JSON reports.
+- `references/HEAVY_PLUGINS_AND_COMPRESSION.md` (`v3.4.0`) — Optional Heavy `plugins/` (`verifier_cdp`, `memory_hybrid` 1-bit ISBC + MRL, `lease_redis`, `routing_telemetry` hysteresis with automatic Lite fallback), Sink + sliding-window elastic prefix `context_gateway.py`, and `BaseDeltaSnapshotBackend`.
+- `references/SWARM_CONTROL_AND_EVOLUTION.md` (`v3.5.0`) — Swarm speculative execution (`swarm_speculator.py`), 6-channel pheromone/PID homeostasis (`pheromone_thermostat.py`), and MAP-Elites / `# EVOLVE-BLOCK` local evolution (`elites_archive.py`).
+- `references/TEAM_IMMUNITY_SFT_OTEL.md` (`v4.0.0`) — `.b2b/events.jsonl` Git Merge Driver, adaptive immune antibody bank (`.b2b/antibodies.json`), MinHash deduplication & `export-sft` trajectory exporter, OTel GenAI/MCP spans, and local SSE `b2b watch`.
+- `references/COGNITIVE_HORIZON_V5.md` (`v5.0.0`) — Epistemic hypothesis ledger & EVOI gating (`hypothesis_evoi.py`), O(log N) causal bisect & counterfactual replay (`causal_bisect.py`), offline meta-harness parameter tuning (`meta_harness.py`), macro Playbook compiler (`macro_compiler.py`), and three orthogonal consolidation facades (`HomeostasisController`, `ContextPipeline`, `DeterministicGate`).

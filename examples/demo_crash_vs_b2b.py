@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Runnable side-by-side case study: Unprotected AI edits vs. brick-by-brick v3.0.0.
+"""Runnable side-by-side case study: Unprotected AI edits vs. brick-by-brick v5.0.0.
 
 Executes inside an isolated TemporaryDirectory and leaves zero files behind.
 Demonstrates:
@@ -159,7 +159,7 @@ if __name__ == "__main__":
     print(f"  CDN leak undetected : {summary['without_b2b']['cdn_leaked']}")
     print(f"  Rollback available  : {summary['without_b2b']['rollback_available']}")
     print(f"  Corrupted file left : {summary['without_b2b']['final_snippet']}")
-    print("\n=== CASE STUDY: WITH BRICK-BY-BRICK v3.0.0 ===")
+    print("\n=== CASE STUDY: WITH BRICK-BY-BRICK v5.0.0 ===")
     b = summary["with_b2b"]
     print(f"  ORIGIN_SHA256       : {b['origin_sha256']}")
     print(f"  T01 checkpoint      : {b['t01_checkpoint']}")

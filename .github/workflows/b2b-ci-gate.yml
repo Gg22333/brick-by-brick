@@ -1,0 +1,44 @@
+name: b2b-ci-gate
+
+on:
+  pull_request:
+  push:
+    branches: [main, master]
+
+permissions:
+  contents: read
+
+jobs:
+  b2b-quality-gate:
+    name: brick-by-brick CI Quality Gate
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Ledger Hash-Chain & SQLite Parity Replay
+        run: |
+          if [ -f ".b2b/events.jsonl" ]; then
+            python3 -B runtime/b2b_runtime.py replay --root . --compare-live
+          else
+            echo "No .b2b/events.jsonl present; skipping ledger replay."
+          fi
+
+      - name: Goal-Weighted Horizon & No-Progress Audit
+        run: |
+          if [ -f ".b2b/plan.json" ]; then
+            python3 -B runtime/b2b_runtime.py goal-audit --root . --no-record-event
+          else
+            echo "No .b2b/plan.json present; skipping goal-audit."
+          fi
+
+      - name: Static Zero-Leak Pre-End Check
+        run: python3 -B scripts/pre_end_check.py .
+
+      - name: Strict Zero-ResourceWarning Regression Suite
+        run: python3 -W error::ResourceWarning -m unittest discover -s tests -v
