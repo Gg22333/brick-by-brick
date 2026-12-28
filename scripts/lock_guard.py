@@ -15,6 +15,35 @@ import time
 import uuid
 
 
+def _replace_with_retry(src, dst, timeout_sec=2.0, poll_interval=0.002):
+    """Retry transient sharing violations (notably Windows open readers)."""
+    deadline = time.monotonic() + max(0.0, float(timeout_sec))
+    while True:
+        try:
+            os.replace(src, dst)
+            return
+        except FileNotFoundError:
+            raise
+        except OSError:
+            if time.monotonic() >= deadline:
+                raise
+            time.sleep(poll_interval)
+
+
+def _unlink_with_retry(path, timeout_sec=2.0, poll_interval=0.002):
+    deadline = time.monotonic() + max(0.0, float(timeout_sec))
+    while True:
+        try:
+            os.unlink(path)
+            return
+        except FileNotFoundError:
+            return
+        except OSError:
+            if time.monotonic() >= deadline:
+                raise
+            time.sleep(poll_interval)
+
+
 def _read_meta_and_stat(lock_path):
     try:
         with open(lock_path, "r", encoding="utf-8") as f:
@@ -89,10 +118,10 @@ def acquire_lock(lock_path, owner_id="b2b", stale_sec=3600.0, timeout_sec=0.0, p
                         cur_st = os.stat(abs_lock)
                         if cur_st.st_ino != st.st_ino or cur_st.st_dev != st.st_dev:
                             continue
-                    os.replace(abs_lock, stale_tmp)
+                    _replace_with_retry(abs_lock, stale_tmp, timeout_sec=0.2)
                     try:
-                        os.unlink(stale_tmp)
-                    except FileNotFoundError:
+                        _unlink_with_retry(stale_tmp, timeout_sec=0.2)
+                    except OSError:
                         pass
                     continue
                 except FileNotFoundError:
@@ -125,10 +154,10 @@ def release_lock(lock_path, owner_id=None, token=None, expected_inode=None, expe
             cur_st = os.stat(abs_lock)
             if cur_st.st_ino != st.st_ino or cur_st.st_dev != st.st_dev:
                 return "INODE_MISMATCH", lock_path
-        os.replace(abs_lock, rel_tmp)
+        _replace_with_retry(abs_lock, rel_tmp)
         try:
-            os.unlink(rel_tmp)
-        except FileNotFoundError:
+            _unlink_with_retry(rel_tmp)
+        except OSError:
             pass
         return "RELEASED", ""
     except FileNotFoundError:
@@ -166,6 +195,7 @@ class FileLock:
     def __exit__(self, exc_type, exc, tb):
         if self.token is None:
             return
+        release_exc = None
         try:
             release_lock(
                 self.lock_path,
@@ -174,12 +204,14 @@ class FileLock:
                 expected_inode=self.inode,
                 expected_dev=self.dev,
             )
-        except Exception:
-            pass
+        except Exception as exc:
+            release_exc = exc
         finally:
             self.token = None
             self.inode = None
             self.dev = None
+        if exc_type is None and release_exc is not None:
+            raise release_exc
 
 
 def acquire(lock_path, owner_id, stale_sec=3600):
