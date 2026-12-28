@@ -1,4 +1,4 @@
-# Case Study: Unprotected Multi-Turn AI Edits vs. `brick-by-brick` (v2.4.0)
+# Case Study: Unprotected Multi-Turn AI Edits vs. `brick-by-brick` (v2.2.0)
 
 > **Reproduce locally in 1 second (zero dependencies, zero repo clutter):**
 > ```bash
@@ -19,7 +19,7 @@ By Turn 4 (after chat compaction or a long refactor), the model forgets the offl
 
 ## Side-by-Side Comparison
 
-| Dimension | Without `brick-by-brick` | With `brick-by-brick` (`v2.4.0`) |
+| Dimension | Without `brick-by-brick` | With `brick-by-brick` (`v2.2.0`) |
 |---|---|---|
 | **Original rule enforcement** | Lives only in chat history; lost after compaction | Frozen in `.b2b/B2B_ORIGIN.md` (`ORIGIN_SHA256=212801375df4`) |
 | **Forbidden CDN injection (`T02`)** | Written silently to disk; undetected | Blocked by `verify_gate.py` (`REJECTED (forbid_regex matched)`) |
@@ -39,7 +39,7 @@ By Turn 4 (after chat compaction or a long refactor), the model forgets the offl
   Rollback available  : False
   Corrupted file left : <html><body><script src="https://cdn.example.com/lib.js"></script><h1>Broken
 
-=== CASE STUDY: WITH BRICK-BY-BRICK v2.4.0 ===
+=== CASE STUDY: WITH BRICK-BY-BRICK v2.2.0 ===
   ORIGIN_SHA256       : 212801375df4
   T01 checkpoint      : ckpt_T01.zip
   T02 drift blocked   : True (REJECTED (forbid_regex matched))

@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
-"""Runnable side-by-side case study: Unprotected AI edits vs. brick-by-brick v2.4.0.
+"""Runnable side-by-side case study: Unprotected AI edits vs. brick-by-brick v3.0.0.
 
 Executes inside an isolated TemporaryDirectory and leaves zero files behind.
 Demonstrates:
   A) Without brick-by-brick: silent drift (CDN leak) + broken overwrite + no rollback.
   B) With brick-by-brick: frozen ORIGIN_SHA256, T01 checkpoint, T02 drift caught by
      verify_gate, atomic Time-Travel rollback to T01, fixed T02 cached via input_hash,
-     scoped handoff_T03.json, and GATE_POLICY human approval pause before T03.
+     scoped handoff_T03.json, and risk-tiered GATE_POLICY pause before T03.
 """
 
 from __future__ import annotations
@@ -37,11 +37,11 @@ def run_demo() -> dict:
         raw_dir = os.path.join(tmp, "without_b2b")
         os.makedirs(raw_dir, exist_ok=True)
         raw_html = os.path.join(raw_dir, "index.html")
-        with open(raw_html, "w", encoding="utf-8") as f:
+        with open(raw_html, "w", encoding="utf-8", newline="\n") as f:
             f.write("<html><body><h1>Offline App v1</h1></body></html>\n")
 
         # Turn 4 after compaction: model forgets "offline-only" rule and injects CDN + truncated tag
-        with open(raw_html, "w", encoding="utf-8") as f:
+        with open(raw_html, "w", encoding="utf-8", newline="\n") as f:
             f.write('<html><body><script src="https://cdn.example.com/lib.js"></script><h1>Broken\n')
         with open(raw_html, "r", encoding="utf-8") as f:
             raw_after = f.read()
@@ -61,8 +61,6 @@ def run_demo() -> dict:
         )
         os.makedirs(os.path.join(proj, ".b2b"), exist_ok=True)
         origin_path = os.path.join(proj, ".b2b", "B2B_ORIGIN.md")
-        # Keep origin bytes identical across platforms; Windows text mode
-        # would otherwise translate LF to CRLF and break origin_sha256.
         with open(origin_path, "w", encoding="utf-8", newline="\n") as f:
             f.write(origin_text)
         origin_sha = hashlib.sha256(origin_text.encode("utf-8")).hexdigest()[:12]
@@ -72,7 +70,7 @@ def run_demo() -> dict:
         # Brick T01: clean initial build -> verify -> checkpoint
         rt.transition("T01", "READY", "RUNNING", idempotency_key="T01:start")
         idx_path = os.path.join(rel, "index.html")
-        with open(idx_path, "w", encoding="utf-8") as f:
+        with open(idx_path, "w", encoding="utf-8", newline="\n") as f:
             f.write("<!doctype html><html><body><h1>Offline App v1</h1></body></html>\n")
 
         v_t01 = verify_brick(
@@ -86,7 +84,7 @@ def run_demo() -> dict:
 
         # Brick T02 (drifted attempt): injects forbidden CDN link
         rt.transition("T02", "READY", "RUNNING", idempotency_key="T02:start")
-        with open(idx_path, "w", encoding="utf-8") as f:
+        with open(idx_path, "w", encoding="utf-8", newline="\n") as f:
             f.write('<!doctype html><html><body><script src="https://cdn.example.com/lib.js"></script></body></html>\n')
 
         v_t02_bad = verify_brick(
@@ -106,7 +104,7 @@ def run_demo() -> dict:
             restored_html = f.read().strip()
 
         # Brick T02 (clean retry): offline script + verify + second call hits input_hash cache
-        with open(idx_path, "w", encoding="utf-8") as f:
+        with open(idx_path, "w", encoding="utf-8", newline="\n") as f:
             f.write("<!doctype html><html><body><h1>Offline App v2</h1><script>console.log('local');</script></body></html>\n")
         v_t02_ok = verify_brick(
             proj, "T02", ["release/index.html"], forbid_regex=FORBID_CDN, origin_sha256=origin_sha
@@ -161,7 +159,7 @@ if __name__ == "__main__":
     print(f"  CDN leak undetected : {summary['without_b2b']['cdn_leaked']}")
     print(f"  Rollback available  : {summary['without_b2b']['rollback_available']}")
     print(f"  Corrupted file left : {summary['without_b2b']['final_snippet']}")
-    print("\n=== CASE STUDY: WITH BRICK-BY-BRICK v2.4.0 ===")
+    print("\n=== CASE STUDY: WITH BRICK-BY-BRICK v3.0.0 ===")
     b = summary["with_b2b"]
     print(f"  ORIGIN_SHA256       : {b['origin_sha256']}")
     print(f"  T01 checkpoint      : {b['t01_checkpoint']}")

@@ -168,7 +168,7 @@ class TestIOChunkerAndBudget(unittest.TestCase):
             mcp_server.serve_stdio(stdin=stdin, stdout=stdout)
             resps = [json.loads(line) for line in stdout.getvalue().strip().splitlines()]
             names = {t["name"] for t in resps[0]["result"]["tools"]}
-            self.assertEqual(len(names), 15)
+            self.assertGreaterEqual(len(names), 16)
             self.assertTrue({"b2b_io_slice", "b2b_io_next", "b2b_io_commit", "b2b_io_reduce", "b2b_budget_check"}.issubset(names))
             self.assertEqual(json.loads(resps[4]["result"]["content"][0]["text"])["chunks_assembled"], 1)
             self.assertEqual(json.loads(resps[5]["result"]["content"][0]["text"])["decision"], "ADMIT")

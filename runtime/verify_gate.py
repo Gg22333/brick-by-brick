@@ -1,3 +1,4 @@
+import ast
 import fnmatch
 import hashlib
 import json
@@ -6,7 +7,9 @@ import re
 import subprocess
 import time
 
-VERIFIER_VERSION = "b2b-verify-gate-2.4.0"
+from ledger_runtime import win_safe_replace
+
+VERIFIER_VERSION = "b2b-verify-gate-2.7.0"
 
 
 def _safe_resolve(root, rel):
@@ -41,6 +44,161 @@ def _matches_owned_path(rel_path, owned_paths):
     return False
 
 
+def parse_verifier_receipt(raw_stdout):
+    """Parse standardized external verifier JSON receipt from stdout (last JSON object line or full body)."""
+    text = (raw_stdout or "").strip()
+    if not text:
+        return None
+    candidates = [text]
+    lines = [ln.strip() for ln in text.splitlines() if ln.strip()]
+    if lines:
+        candidates.append(lines[-1])
+    for cand in candidates:
+        try:
+            obj = json.loads(cand)
+            if isinstance(obj, dict) and "verdict" in obj:
+                return {
+                    "verdict": str(obj.get("verdict", "")).upper(),
+                    "evidence_hash": str(obj.get("evidence_hash", "")),
+                    "artifacts": list(obj.get("artifacts") or []),
+                    "summary_tail": str(obj.get("summary_tail", ""))[-500:],
+                }
+        except json.JSONDecodeError:
+            continue
+    return None
+
+
+
+
+DEFAULT_PLACEHOLDER_PATTERNS = [
+    r"\[TBD\]",
+    r"\[TODO[^\]]*\]",
+    r"\[Insert [^\]]+\]",
+    r"(?i)\blorem ipsum\b",
+    r"\[XX\]%",
+]
+
+
+def _inspect_test_file(abs_path):
+    """Count assertions and detect broad exception swallowing in a test file."""
+    with open(abs_path, "r", encoding="utf-8", errors="ignore") as f:
+        text = f.read()
+    ext = os.path.splitext(abs_path)[1].lower()
+    if ext == ".py":
+        try:
+            tree = ast.parse(text)
+        except SyntaxError as e:
+            return {"assertions": 0, "swallowed_exceptions": 0, "parse_error": str(e)}
+        assertions = 0
+        swallowed = 0
+        for node in ast.walk(tree):
+            if isinstance(node, ast.Assert):
+                assertions += 1
+            elif isinstance(node, ast.Call):
+                func = node.func
+                if isinstance(func, ast.Attribute) and (
+                    func.attr.startswith("assert") or func.attr in ("raises", "warns", "fail")
+                ):
+                    assertions += 1
+            elif isinstance(node, ast.ExceptHandler):
+                is_broad = node.type is None or (
+                    isinstance(node.type, ast.Name) and node.type.id in ("Exception", "BaseException")
+                )
+                is_pass_only = len(node.body) == 1 and isinstance(node.body[0], ast.Pass)
+                if is_broad and is_pass_only:
+                    swallowed += 1
+        return {"assertions": assertions, "swallowed_exceptions": swallowed, "parse_error": None}
+
+    # Regex fallback for JS/TS/Go/Rust/other test files
+    assertions = len(re.findall(r"\b(expect|assert|assertEqual|assertTrue|assertFalse)\s*\(", text))
+    swallowed = len(re.findall(r"catch\s*\([^)]*\)\s*\{\s*\}", text))
+    return {"assertions": assertions, "swallowed_exceptions": swallowed, "parse_error": None}
+
+
+def audit_test_integrity(project_root, test_baseline):
+    """Anti-reward-hacking audit: fail if test assertions drop below baseline or swallow exceptions."""
+    root = os.path.abspath(project_root)
+    results = {}
+    all_ok = True
+    for rel_p, min_assertions in sorted((test_baseline or {}).items()):
+        try:
+            abs_p = _safe_resolve(root, rel_p)
+        except ValueError as e:
+            results[rel_p] = {"ok": False, "error": str(e)}
+            all_ok = False
+            continue
+        if not os.path.isfile(abs_p):
+            results[rel_p] = {"ok": False, "exists": False}
+            all_ok = False
+            continue
+        info = _inspect_test_file(abs_p)
+        min_req = int(min_assertions)
+        ok = (
+            info["parse_error"] is None
+            and info["assertions"] >= min_req
+            and info["swallowed_exceptions"] == 0
+        )
+        results[rel_p] = {
+            "ok": ok,
+            "assertions": info["assertions"],
+            "min_assertions": min_req,
+            "swallowed_exceptions": info["swallowed_exceptions"],
+            "parse_error": info["parse_error"],
+        }
+        if not ok:
+            all_ok = False
+    return {"ok": all_ok, "files": results}
+
+
+def verify_non_code_doc(project_root, rel_path, doc_rules):
+    """Semi-deterministic verifier for non-code deliverables (reports, guides, essays, specs)."""
+    root = os.path.abspath(project_root)
+    abs_p = _safe_resolve(root, rel_path)
+    if not os.path.isfile(abs_p):
+        return {"ok": False, "exists": False, "path": rel_path}
+    with open(abs_p, "r", encoding="utf-8", errors="ignore") as f:
+        text = f.read()
+
+    rules = doc_rules or {}
+    issues = []
+
+    req_headings = rules.get("required_headings") or []
+    missing_headings = [h for h in req_headings if str(h) not in text]
+    if missing_headings:
+        issues.append({"rule": "required_headings", "missing": missing_headings})
+
+    # Count both Latin words and CJK characters
+    word_count = len(re.findall(r"[A-Za-z0-9_]+|[\u4e00-\u9fff]", text))
+    min_words = rules.get("min_words")
+    max_words = rules.get("max_words")
+    if min_words is not None and word_count < int(min_words):
+        issues.append({"rule": "min_words", "expected": int(min_words), "actual": word_count})
+    if max_words is not None and word_count > int(max_words):
+        issues.append({"rule": "max_words", "expected": int(max_words), "actual": word_count})
+
+    if rules.get("forbid_placeholders", True):
+        found_ph = []
+        for pat in DEFAULT_PLACEHOLDER_PATTERNS:
+            m = re.search(pat, text)
+            if m:
+                found_ph.append(m.group(0))
+        if found_ph:
+            issues.append({"rule": "forbid_placeholders", "found": found_ph})
+
+    min_links = rules.get("require_links_min")
+    link_count = len(re.findall(r"https?://[^\s)\]>]+", text))
+    if min_links is not None and link_count < int(min_links):
+        issues.append({"rule": "require_links_min", "expected": int(min_links), "actual": link_count})
+
+    return {
+        "ok": len(issues) == 0,
+        "path": rel_path,
+        "word_count": word_count,
+        "link_count": link_count,
+        "issues": issues,
+    }
+
+
 def _compute_input_hash(
     origin_sha256,
     file_hashes,
@@ -49,7 +207,19 @@ def _compute_input_hash(
     allow_shell,
     protected_hashes=None,
     owned_paths=None,
+    external_verifiers=None,
+    test_baseline=None,
+    doc_rules=None,
 ):
+    norm_ext = []
+    for ev in external_verifiers or []:
+        if isinstance(ev, dict):
+            cmd = ev.get("cmd")
+            norm_ext.append({
+                "name": str(ev.get("name", "external")),
+                "cmd": list(cmd) if isinstance(cmd, (list, tuple)) else str(cmd or ""),
+                "allow_shell": bool(ev.get("allow_shell", False)),
+            })
     payload = {
         "verifier_version": VERIFIER_VERSION,
         "origin_sha256": origin_sha256 or "",
@@ -59,6 +229,9 @@ def _compute_input_hash(
         "allow_shell": bool(allow_shell),
         "protected_hashes": dict(sorted((protected_hashes or {}).items())),
         "owned_paths": sorted(owned_paths or []),
+        "external_verifiers": norm_ext,
+        "test_baseline": dict(sorted((test_baseline or {}).items())),
+        "doc_rules": doc_rules or {},
     }
     return hashlib.sha256(json.dumps(payload, sort_keys=True, ensure_ascii=False).encode("utf-8")).hexdigest()
 
@@ -75,6 +248,9 @@ def verify_brick(
     force=False,
     protected_hashes=None,
     owned_paths=None,
+    external_verifiers=None,
+    test_baseline=None,
+    doc_rules=None,
 ):
     t0 = time.time()
     checks = {}
@@ -152,6 +328,20 @@ def verify_brick(
                 checks[f"forbid_regex:{rel}"] = {"error": str(e), "ok": False}
                 all_ok = False
 
+    if test_baseline:
+        ti = audit_test_integrity(root, test_baseline)
+        checks["test_integrity_audit"] = ti
+        if not ti["ok"]:
+            all_ok = False
+
+    if doc_rules:
+        for rel_doc in target_files:
+            if rel_doc in file_hashes:
+                dr = verify_non_code_doc(root, rel_doc, doc_rules)
+                checks[f"doc_rules:{rel_doc}"] = dr
+                if not dr["ok"]:
+                    all_ok = False
+
     input_hash = _compute_input_hash(
         origin_sha256,
         file_hashes,
@@ -160,6 +350,9 @@ def verify_brick(
         allow_shell,
         protected_hashes=protected_hashes,
         owned_paths=owned_paths,
+        external_verifiers=external_verifiers,
+        test_baseline=test_baseline,
+        doc_rules=doc_rules,
     )
     ev_dir = os.path.join(root, ".b2b", "evidence")
     os.makedirs(ev_dir, exist_ok=True)
@@ -208,6 +401,43 @@ def verify_brick(
             if proc.returncode != 0:
                 all_ok = False
 
+    # Standardized external verifier receipts (e.g. web-release-verify, pytest, tsc)
+    external_results = {}
+    for ev_spec in external_verifiers or []:
+        v_name = str(ev_spec.get("name", "external"))
+        v_cmd = ev_spec.get("cmd")
+        v_shell = bool(ev_spec.get("allow_shell", False))
+        if isinstance(v_cmd, (list, tuple)):
+            v_argv = list(v_cmd)
+            use_sh = False
+        elif isinstance(v_cmd, str) and v_shell:
+            v_argv = v_cmd
+            use_sh = True
+        else:
+            res_entry = {"ok": False, "returncode": -1, "error": "external verifier shell execution requires allow_shell=True"}
+            external_results[v_name] = res_entry
+            checks[f"external_verifier:{v_name}"] = res_entry
+            all_ok = False
+            continue
+
+        proc = subprocess.run(v_argv, shell=use_sh, cwd=root, capture_output=True, text=True, timeout=120)
+        receipt = parse_verifier_receipt(proc.stdout)
+        if receipt is not None:
+            v_ok = (proc.returncode == 0) and (receipt["verdict"] == "PASS")
+            res_entry = {"ok": v_ok, "returncode": proc.returncode, "receipt": receipt}
+        else:
+            v_ok = proc.returncode == 0
+            res_entry = {
+                "ok": v_ok,
+                "returncode": proc.returncode,
+                "receipt": None,
+                "output": (proc.stdout + proc.stderr).strip()[-500:],
+            }
+        external_results[v_name] = res_entry
+        checks[f"external_verifier:{v_name}"] = res_entry
+        if not v_ok:
+            all_ok = False
+
     ev_id = "EV-" + hashlib.sha256(f"{brick_id}:{time.time()}:{json.dumps(file_hashes, sort_keys=True)}".encode()).hexdigest()[:12]
     record = {
         "evidence_id": ev_id,
@@ -223,6 +453,7 @@ def verify_brick(
         "checks": checks,
         "check_cmd": check_cmd or "",
         "cmd_result": cmd_info,
+        "external_verifiers": external_results,
     }
     ev_path = os.path.join(ev_dir, f"{ev_id}.json")
     with open(ev_path, "w", encoding="utf-8", newline="\n") as f:
@@ -232,6 +463,6 @@ def verify_brick(
         tmp_cache = f"{cache_path}.tmp.{os.getpid()}"
         with open(tmp_cache, "w", encoding="utf-8", newline="\n") as f:
             json.dump(record, f, indent=2, ensure_ascii=False)
-        os.replace(tmp_cache, cache_path)
+        win_safe_replace(tmp_cache, cache_path)
 
     return record

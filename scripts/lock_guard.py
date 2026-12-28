@@ -3,45 +3,55 @@
 
 Guarantees:
   - Atomic creation via O_CREAT | O_EXCL | O_WRONLY (0o600)
-  - PID liveness check + mtime expiry stale-lock atomic takeover
-  - Owner, token, and inode/dev verified release with atomic rename-then-unlink
+  - Cross-platform PID liveness check (POSIX os.kill + Windows Kernel32 OpenProcess)
+  - mtime expiry stale-lock atomic takeover
+  - Owner, token, and inode/dev verified release with Windows-safe retry rename-then-unlink
 """
 
 import argparse
+import ctypes
 import json
 import os
 import sys
 import time
 import uuid
 
+_WIN_RETRY_ERRNOS = {5, 32, 33}  # ACCESS_DENIED, SHARING_VIOLATION, LOCK_VIOLATION
 
-def _replace_with_retry(src, dst, timeout_sec=2.0, poll_interval=0.002):
-    """Retry transient sharing violations (notably Windows open readers)."""
-    deadline = time.monotonic() + max(0.0, float(timeout_sec))
-    while True:
+
+def _is_transient_win_error(exc):
+    if isinstance(exc, PermissionError):
+        return True
+    winerr = getattr(exc, "winerror", None)
+    return winerr in _WIN_RETRY_ERRNOS
+
+
+def win_safe_replace(src, dst, retries=8, base_delay=0.015):
+    """Cross-platform os.replace with transient Windows sharing/permission retry."""
+    for attempt in range(retries):
         try:
             os.replace(src, dst)
             return
-        except FileNotFoundError:
+        except OSError as exc:
+            if attempt < retries - 1 and _is_transient_win_error(exc):
+                time.sleep(base_delay * (1.5 ** attempt))
+                continue
             raise
-        except OSError:
-            if time.monotonic() >= deadline:
-                raise
-            time.sleep(poll_interval)
 
 
-def _unlink_with_retry(path, timeout_sec=2.0, poll_interval=0.002):
-    deadline = time.monotonic() + max(0.0, float(timeout_sec))
-    while True:
+def win_safe_unlink(path, retries=8, base_delay=0.015):
+    """Cross-platform os.unlink with transient Windows sharing/permission retry."""
+    for attempt in range(retries):
         try:
             os.unlink(path)
             return
         except FileNotFoundError:
             return
-        except OSError:
-            if time.monotonic() >= deadline:
-                raise
-            time.sleep(poll_interval)
+        except OSError as exc:
+            if attempt < retries - 1 and _is_transient_win_error(exc):
+                time.sleep(base_delay * (1.5 ** attempt))
+                continue
+            raise
 
 
 def _read_meta_and_stat(lock_path):
@@ -59,38 +69,32 @@ def _read_meta_and_stat(lock_path):
         return {}, None
 
 
+def _pid_alive_windows(pid):
+    PROCESS_QUERY_LIMITED_INFORMATION = 0x1000
+    STILL_ACTIVE = 259
+    ERROR_ACCESS_DENIED = 5
+    kernel32 = ctypes.windll.kernel32
+    handle = kernel32.OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, False, int(pid))
+    if not handle:
+        err = kernel32.GetLastError()
+        return err == ERROR_ACCESS_DENIED
+    try:
+        exit_code = ctypes.c_ulong()
+        if kernel32.GetExitCodeProcess(handle, ctypes.byref(exit_code)):
+            return exit_code.value == STILL_ACTIVE
+        return False
+    finally:
+        kernel32.CloseHandle(handle)
+
+
 def _pid_alive(pid):
     if not isinstance(pid, int) or pid <= 0:
         return False
-    if pid == os.getpid():
-        return True
     if os.name == "nt":
-        # Never use os.kill(pid, 0) on Windows: signal 0 is CTRL_C_EVENT,
-        # which can broadcast Ctrl+C to the console process group.
-        import ctypes
-        from ctypes import wintypes
-
-        process_query_limited_information = 0x1000
-        still_active = 259
-        kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
-        kernel32.OpenProcess.argtypes = [wintypes.DWORD, wintypes.BOOL, wintypes.DWORD]
-        kernel32.OpenProcess.restype = wintypes.HANDLE
-        kernel32.GetExitCodeProcess.argtypes = [wintypes.HANDLE, ctypes.POINTER(wintypes.DWORD)]
-        kernel32.GetExitCodeProcess.restype = wintypes.BOOL
-        kernel32.CloseHandle.argtypes = [wintypes.HANDLE]
-        kernel32.CloseHandle.restype = wintypes.BOOL
-        handle = kernel32.OpenProcess(process_query_limited_information, False, int(pid))
-        if not handle:
-            # Access denied still means the process exists; unknown errors
-            # are treated as not-alive so stale locks can be reclaimed.
-            return ctypes.get_last_error() == 5
         try:
-            exit_code = wintypes.DWORD()
-            if not kernel32.GetExitCodeProcess(handle, ctypes.byref(exit_code)):
-                return True
-            return exit_code.value == still_active
-        finally:
-            kernel32.CloseHandle(handle)
+            return _pid_alive_windows(pid)
+        except Exception:
+            return False
     try:
         os.kill(pid, 0)
         return True
@@ -147,9 +151,9 @@ def acquire_lock(lock_path, owner_id="b2b", stale_sec=3600.0, timeout_sec=0.0, p
                         cur_st = os.stat(abs_lock)
                         if cur_st.st_ino != st.st_ino or cur_st.st_dev != st.st_dev:
                             continue
-                    _replace_with_retry(abs_lock, stale_tmp, timeout_sec=0.2)
+                    win_safe_replace(abs_lock, stale_tmp)
                     try:
-                        _unlink_with_retry(stale_tmp, timeout_sec=0.2)
+                        win_safe_unlink(stale_tmp)
                     except OSError:
                         pass
                     continue
@@ -157,6 +161,10 @@ def acquire_lock(lock_path, owner_id="b2b", stale_sec=3600.0, timeout_sec=0.0, p
                     continue
                 except OSError:
                     pass
+            if timeout_sec <= 0 or time.monotonic() >= deadline:
+                return False, None
+            time.sleep(poll_interval)
+        except PermissionError:
             if timeout_sec <= 0 or time.monotonic() >= deadline:
                 return False, None
             time.sleep(poll_interval)
@@ -183,9 +191,9 @@ def release_lock(lock_path, owner_id=None, token=None, expected_inode=None, expe
             cur_st = os.stat(abs_lock)
             if cur_st.st_ino != st.st_ino or cur_st.st_dev != st.st_dev:
                 return "INODE_MISMATCH", lock_path
-        _replace_with_retry(abs_lock, rel_tmp)
+        win_safe_replace(abs_lock, rel_tmp)
         try:
-            _unlink_with_retry(rel_tmp)
+            win_safe_unlink(rel_tmp)
         except OSError:
             pass
         return "RELEASED", ""
@@ -224,7 +232,6 @@ class FileLock:
     def __exit__(self, exc_type, exc, tb):
         if self.token is None:
             return
-        release_exc = None
         try:
             release_lock(
                 self.lock_path,
@@ -233,14 +240,12 @@ class FileLock:
                 expected_inode=self.inode,
                 expected_dev=self.dev,
             )
-        except Exception as exc:
-            release_exc = exc
+        except Exception:
+            pass
         finally:
             self.token = None
             self.inode = None
             self.dev = None
-        if exc_type is None and release_exc is not None:
-            raise release_exc
 
 
 def acquire(lock_path, owner_id, stale_sec=3600):

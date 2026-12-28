@@ -1,195 +1,145 @@
-# brick-by-brick (v2.4.0)
+# brick-by-brick (v3.0.0)
 
-**A zero-dependency durable execution kernel and 5-layer scheduler for long-horizon LLM work and large-I/O pipelines: Track A is a pure-Markdown protocol in `SKILL.md`; Track B is a Python 3 stdlib runtime with a DAG scheduler, hash-chained ledger, TTL leases, Fail-Closed verification, Time-Travel, resumable I/O slicing, Map-Reduce, and budget admission.**
+**A zero-dependency durable execution kernel (brake, compass & limit-switch) for long LLM tasks and large-I/O workflows — combining a pure-Markdown Track A protocol (`SKILL.md`) with a stdlib Python 3 Track B runtime featuring idempotent hash-chained ledgers, `GATE_POLICY` human gates, per-brick Time-Travel checkpoints, content-addressed verification caching, and scoped downstream handoffs.**  
+**面向大模型长任务与大输入输出场景的零依赖持久化刹车与罗盘内核——结合纯 Markdown 的 Track A 协议（`SKILL.md`）与纯 Python 3 标准库 Track B 运行时，提供幂等哈希链账本、`GATE_POLICY` 显式人工门禁、按 Brick 定点回退（Time-Travel）、内容寻址校验缓存与最小依赖交接包。**
 
-[简体中文](README.zh-CN.md) · [Project Site](https://gg22333.github.io/brick-by-brick/) · [Architecture Roadmap](ARCHITECTURE_ROADMAP.md) · [Download v2.4.0](https://github.com/Gg22333/brick-by-brick/releases/download/v2.4.0/brick-by-brick-v2.4.0-runtime.zip) · [Security](SECURITY.md) · [Contributing](CONTRIBUTING.md) · [Changelog](CHANGELOG.md)
+[English](#english) · [简体中文](#简体中文)
 
-[![CI](https://github.com/Gg22333/brick-by-brick/actions/workflows/ci.yml/badge.svg)](https://github.com/Gg22333/brick-by-brick/actions/workflows/ci.yml)
-[![Python 3.10+](https://img.shields.io/badge/Python-3.10%2B-3776AB?logo=python&logoColor=white)](#requirements)
-[![Zero Dependencies](https://img.shields.io/badge/dependencies-0-2E7D32)](#requirements)
-[![MCP Ready](https://img.shields.io/badge/MCP-15%20stdio%20tools-2155CD)](integrations/README.md)
-[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
-[![Version v2.4.0](https://img.shields.io/badge/version-v2.4.0-D94F2B)](CHANGELOG.md)
+---
 
-> **Positioning**: it does not run the model for you, and it does not replace a heavy orchestration platform. It adds a deterministic, recoverable, auditable 5-layer scheduler and execution sidecar beside the model.
-
-## Requirements
-
-- **Track A**: any chat or agent host that can load a Markdown skill; only [`SKILL.md`](SKILL.md) is required.
-- **Track B**: Python **3.10+** using the standard library only. No `pip install`, daemon, or database service is required.
-- **Static site**: `docs/` is plain HTML/CSS/JS with light/dark themes, no npm build chain, external fonts, or runtime framework. It works offline and deploys directly to GitHub Pages.
-- **Current baseline**: **38 unit tests** and **15 MCP stdio tools** (7 Core, 3 Scheduler, 5 Large-I/O).
-
-## 1-Second Case Study: Unprotected Drift vs. brick-by-brick
-
-Scenario: on turn 4, an AI agent forgets the offline-only invariant, writes a forbidden CDN script, and truncates the HTML. These results come from [`examples/CASE_STUDY_DRIFT_RECOVERY.md`](examples/CASE_STUDY_DRIFT_RECOVERY.md) and local execution:
-
-| Dimension | Without `brick-by-brick` | With `brick-by-brick` v2.4.0 |
-| --- | --- | --- |
-| Original invariant | Lives only in chat history; lost after compaction | Frozen in `.b2b/B2B_ORIGIN.md` (`ORIGIN_SHA256=212801375df4`) |
-| Forbidden CDN injection (`T02`) | Written silently to disk; undetected | Rejected by `verify_gate.py`: `REJECTED (forbid_regex matched)` |
-| Recovery from dirty write | No snapshot; broken file overwrites the working version | Atomic Time-Travel rollback restores `ckpt_T01.zip` |
-| Re-running verification on unchanged input | Full checks execute every time | `input_hash` cache hit: `cache_hit=True` |
-| Downstream context (`T03`) | Whole chat and repository dumped into the prompt | Budget-capped `handoff_T03.json` |
-| Risky next brick (`T03`) | Executes immediately | `GATE_POLICY` pauses automatically: `paused=True` |
-| Auditability | None | Hash-chain check passes: `chain_ok=True` (9 events) |
-
-Reproduce locally:
-
-```bash
-python3 examples/demo_crash_vs_b2b.py
-```
-
-```text
-=== CASE STUDY: WITHOUT BRICK-BY-BRICK ===
-  CDN leak undetected : True
-  Rollback available  : False
-  Corrupted file left : <html><body><script src="https://cdn.example.com/lib.js"></script><h1>Broken
-
-=== CASE STUDY: WITH BRICK-BY-BRICK v2.4.0 ===
-  ORIGIN_SHA256       : 212801375df4
-  T01 checkpoint      : ckpt_T01.zip
-  T02 drift blocked   : True (REJECTED (forbid_regex matched))
-  Time-Travel rollback: TIME_TRAVEL_RECOVERY -> <!doctype html><html><body><h1>Offline App v1</h1></body></html>
-  T02 rerun cache hit : True
-  Scoped handoff      : handoff_T03.json
-  T03 GATE_POLICY     : paused=True
-  Ledger integrity    : chain_ok=True (events=9)
-```
-
-## Three Ways to Adopt It
-
-### A. Track A: Web-only pure `SKILL.md`
-
-Use this in hosted chat environments that disallow executable `.py` files:
-
-1. Import or attach only [`SKILL.md`](SKILL.md).
-2. Declare `mode=B` and `guard_tier=light` in Phase 0.
-3. Follow `MANDATORY VISIBLE OUTPUTS`: issue `B2B_ORIGIN.md` and `ORIGIN_SHA256`, emit the Brick `END` Evidence Triple, and print `[B2B:RECALL:AUDIT]`.
-
-When local execution is available, unpack the release archive and run Track B (`runtime/` + `scripts/`) beside the same protocol.
-
-### B. Track B: Local CLI
-
-`runtime/b2b_runtime.py` ships exactly **15 subcommands**, matching the MCP tool surface:
-
-| Group | Subcommands |
-| --- | --- |
-| Core (7) | `event`, `transition`, `rebuild`, `verify`, `checkpoint`, `recover`, `handoff` |
-| Scheduler (3) | `plan-next`, `claim`, `project-state` |
-| Large-I/O (5) | `io-slice`, `io-next`, `io-commit`, `io-reduce`, `budget-check` |
-
-The scheduler commands read `.b2b/plan.json` (see [`ARCHITECTURE_ROADMAP.md`](ARCHITECTURE_ROADMAP.md)). Run inside a project root with a `release/` artifact:
-
-```bash
-# Core
-python3 runtime/b2b_runtime.py event . --type LEDGER_NOTE --brick GLOBAL --idempotency-key GLOBAL:note
-python3 runtime/b2b_runtime.py transition . --brick T01 --from-state READY --to-state RUNNING --idempotency-key T01:start
-python3 runtime/b2b_runtime.py verify . --brick T01 --files release/index.html --forbid-regex 'fetch\(|https://cdn\.'
-python3 runtime/b2b_runtime.py checkpoint . --brick T01
-python3 runtime/b2b_runtime.py handoff . --next-brick T02 --deps T01 --max-chars 2000
-python3 runtime/b2b_runtime.py recover . --target-brick T01 --apply-rollback
-python3 runtime/b2b_runtime.py rebuild .
-
-# Scheduler
-python3 runtime/b2b_runtime.py plan-next . --mode single
-python3 runtime/b2b_runtime.py claim . --brick T01 --worker agent-1 --ttl-sec 1800
-python3 runtime/b2b_runtime.py project-state .
-
-# Large-I/O
-python3 runtime/b2b_runtime.py io-slice . --source big-input.txt --manifest M01 --max-chars 8000 --overlap 200
-python3 runtime/b2b_runtime.py io-next . --manifest M01
-python3 runtime/b2b_runtime.py io-commit . --manifest M01 --chunk C0001 --output-file chunk1.txt
-python3 runtime/b2b_runtime.py io-reduce . --manifest M01 --target final.txt
-python3 runtime/b2b_runtime.py budget-check . --planned-bytes 50000 --planned-retries 1
-```
-
-For `verify`, pass `--protected-hashes-json '<json>'` to lock verifier/test hashes and `--owned-paths src/auth/**` to enforce path ownership.
-
-### C. Zero-Dep Integrations: MCP + Hook Guard
-
-- **MCP stdio server**: [`integrations/mcp_server.py`](integrations/mcp_server.py) speaks JSON-RPC 2.0 over stdio and exposes **15 tools**:
-  - **Core (7)**: `b2b_status`, `b2b_event`, `b2b_transition`, `b2b_verify`, `b2b_checkpoint`, `b2b_recover`, `b2b_handoff`
-  - **Scheduler (3)**: `b2b_plan_next`, `b2b_claim`, `b2b_project_state`
-  - **Large-I/O (5)**: `b2b_io_slice`, `b2b_io_next`, `b2b_io_commit`, `b2b_io_reduce`, `b2b_budget_check`
-- **Fail-Closed Hook Guard**: [`integrations/hooks/b2b_hook_guard.py`](integrations/hooks/b2b_hook_guard.py).
-  - Exit `0`: allow. A project without `.b2b/` is allowed immediately at zero overhead.
-  - Exit `2`: block. `pre-tool` blocks a corrupted hash chain, unreadable lock, or active live foreign lock; `stop` checks the hash chain.
-- Full client configs and templates: [`integrations/README.md`](integrations/README.md).
-
-```json
-{
-  "mcpServers": {
-    "brick-by-brick": {
-      "command": "python3",
-      "args": ["/absolute/path/to/brick-by-brick/integrations/mcp_server.py"]
-    }
-  }
-}
-```
-
-## 5-Layer Architecture (v2.3.0 + v2.4.0)
-
-The complete blueprint lives in [`ARCHITECTURE_ROADMAP.md`](ARCHITECTURE_ROADMAP.md):
-
-1. **L1 · Contract & Asset Manifest** — `B2B_ORIGIN.md`, `ORIGIN_SHA256`, `protected_hashes`, `io_manifest.json` pointers, and resumable cursors instead of raw context dumps.
-2. **L2 · DAG Scheduler & Admission** — `runtime/scheduler.py`: Critical Path + Unblock scoring (`plan-next`), non-blocking `CASCADE_BLOCKED`, `fallback_of` rerouting, optional `mode=wave` for conflict-free sub-agent swarms, plus `budget-check` admission.
-3. **L3 · Deterministic Ledger & Leases** — hash-chained `events.jsonl`, SQLite WAL projection, `idempotency_key`, TTL file leases (`claim` / `BRICK_CLAIMED`), and mechanical `project-state` (`B2B_STATE.projected.md`).
-4. **L4 · Independent Verification & Recovery** — `runtime/verify_gate.py` with `protected_hashes` (anti-test-tamper), `owned_paths` (path ownership), `input_hash` cache, Fail-Closed `recovery_engine.py` Time-Travel, and Heavy Armor scripts.
-5. **L5 · Host & Protocol Adapters** — pure-Markdown `SKILL.md`, `runtime/b2b_runtime.py` CLI, `integrations/mcp_server.py` (15 tools), and `integrations/hooks/b2b_hook_guard.py`.
-
-### New in v2.3.0 + v2.4.0
-
-- **DAG scheduler (`runtime/scheduler.py`)**: deterministic cycle detection, Critical Path + Unblock Fan-Out + Priority scoring, `plan-next` in `single` or optional `wave` mode, `CASCADE_BLOCKED` that keeps unrelated bricks moving, `fallback_of` rerouting, TTL `claim`, and mechanical `project-state` projection.
-- **Anti-tamper verification (`runtime/verify_gate.py`)**: `protected_hashes` locks test/verifier files against weakening; `owned_paths` rejects out-of-scope edits; both are included in the hermetic `input_hash` cache key.
-- **Large-I/O engine (`runtime/io_chunker.py`)**: logical paragraph/line `io-slice`, `io_manifest.json` pointer layer, resumable `io-next`, idempotent `io-commit`, Fail-Closed `io-reduce` with SHA-256 completeness checks, and `budget-check` admission (`ADMIT` / `BACKPRESSURE_WARN` at 80% / `REJECT_OVER_BUDGET` at 100%).
-- **Retained v2.1/v2.2 primitives**: idempotent hash-chained ledger, `GATE_POLICY`, per-brick Time-Travel, `input_hash` cache, and scoped handoff.
-
-## How It Differs from Heavier Orchestration Frameworks
-
-| Dimension | brick-by-brick v2.4.0 | Typical heavy orchestration framework |
-| --- | --- | --- |
-| Install footprint | One repository, Python standard library, no `pip` dependencies | Usually requires an SDK, runtime, or service dependencies |
-| Protocol layer | Pure Markdown `SKILL.md` usable alone in web chat | Usually tied to an SDK or platform API |
-| Scheduling | Local DAG critical-path scheduler; optional conflict-free waves; single-agent default | Distributed graph runtime or managed service |
-| Local durable state | JSONL hash chain plus SQLite WAL projection; directly auditable | Often depends on a database, queue, or external service |
-| Human gates | Declarative `GATE_POLICY` with durable pause events | Supported, but usually tied to a graph/node runtime |
-| Recovery | Per-brick snapshots, atomic rollback, Fail-Closed checks | Depends on checkpoint adapters and runtime support |
-| Large-I/O control | Resumable chunk manifests, Map-Reduce, byte/retry admission | Often delegated to external queues or storage |
-
-They compose well: a heavy framework can schedule the work while `brick-by-brick` constrains state, verification, and recoverability inside a long task.
-
-## Repository Layout
+## Repository Structure / 仓库结构
 
 ```text
 brick-by-brick/
-├── ARCHITECTURE_ROADMAP.md   # 5-layer Long-Horizon & Large-I/O Scheduler blueprint
-├── SKILL.md                  # Track A pure-Markdown protocol
-├── runtime/                  # Track B runtime (CLI, scheduler, io_chunker, ledger, verify, recovery)
-├── scripts/                  # Heavy Armor gates, lock, fingerprint, snapshots, release packer
-├── integrations/             # MCP stdio server (15 tools) + PreToolUse/Stop hook guard
-├── tests/                    # 38 unit tests
-├── examples/                 # Case-study script and state examples
-├── docs/                     # GitHub Pages plain site (light/dark themes)
-└── .github/workflows/        # CI, Pages, and Release workflows
+├── .github/
+│   ├── ISSUE_TEMPLATE/
+│   │   ├── bug_report.md          # Bug report template / Bug 反馈模板
+│   │   └── feature_request.md     # Feature request template / 功能建议模板
+│   └── workflows/
+│       └── ci.yml                 # Cross-OS GitHub Actions CI (Linux/macOS/Windows)
+├── .gitignore                     # Ignores .b2b/, .b2b.lock, __pycache__, *_ckpt_latest.zip
+├── CHANGELOG.md                   # Release history / 版本变更记录
+├── CONTRIBUTING.md                # Contribution guidelines / 贡献指南
+├── LICENSE                        # MIT License
+├── README.md                      # Bilingual documentation (EN / ZH-CN)
+├── SKILL.md                       # Track A pure-Markdown Agent Skill kernel (v3.0.0)
+├── integrations/                  # Zero-dep stdlib MCP stdio server + Agent Hook guard
+│   ├── mcp_server.py              # JSON-RPC 2.0 MCP server exposing 15 Track B tools
+│   ├── hooks/b2b_hook_guard.py    # Fail-Closed PreToolUse/Stop guard (Claude Code / Cursor)
+│   └── README.md                  # Copy-paste MCP & hook config snippets
+├── runtime/                       # Track B zero-dependency runtime sidecar (stdlib Python 3)
+│   ├── b2b_runtime.py             # CLI entry (event/transition/rebuild/verify/checkpoint/recover/handoff)
+│   ├── ledger_runtime.py          # Idempotent hash-chained events.jsonl + SQLite WAL + GATE_POLICY
+│   ├── verify_gate.py             # Content-addressed (input_hash) file/regex/cmd/origin verifier
+│   ├── recovery_engine.py         # Fail-Closed replay + per-brick Time-Travel atomic rollback
+│   ├── context_gateway.py         # 4-bucket clipper + scoped dependency handoff generator
+│   └── model_adapter.py           # ModelAdapter / MockAdapter interface
+├── scripts/                       # Track A/B Heavy Armor hooks (stdlib Python 3)
+│   ├── README.md                  # Hook usage & quick self-test guide
+│   ├── lock_guard.py              # Unified atomic file lock (CLI check/acquire/release + FileLock)
+│   ├── pre_end_check.py           # Pre-END leak, 0-byte, UTF-8, JSON/PY/HTML/JS & MD link gate
+│   ├── fingerprint_sign.py        # Deterministic SHA-256 signer (dir & --file ORIGIN_SHA256)
+│   ├── drift_diff.py              # Active Origin Recall, tamper check & FORBID_REGEX code audit
+│   ├── snapshot_ckpt.py           # Atomic snapshots/committed/ swap (commit/rollback) & zip (pack)
+│   └── self_test.py               # One-command cross-platform self-test for all 5 scripts
+├── tests/                         # Unit, concurrency, recovery, cache & handoff test suite
+│   ├── test_concurrency.py        # Multi-process ledger writes, lock & reconciliation tests
+│   ├── test_context.py            # Context clipping & scoped handoff tests
+│   ├── test_portability.py        # ModelAdapter tests
+│   ├── test_recovery.py           # Fail-Closed chain/origin & Time-Travel rollback tests
+│   ├── test_runtime.py            # Idempotency, GATE_POLICY & projection consistency tests
+│   └── test_verification.py       # Verify gate, input_hash cache & CLI tests
+└── examples/
+    ├── B2B_ORIGIN.example.md      # Read-only Origin Index Pack example
+    ├── B2B_STATE.example.md       # Mode A mid-flight state & blocker example
+    ├── B2B_STATE.completed.md     # Mode A completed run state example
+    ├── MODE_B_CHAT.example.md     # Mode B chat-only & [B2B:RECALL:ORIGIN] example
+    └── DRIFT_AUDIT.example.md     # Active Origin Recall 3-line drift audit example
 ```
 
-## Local Verification
+---
 
-Three hard gates plus the runnable case study (on Windows use `python` instead of `python3` and set `PYTHONDONTWRITEBYTECODE=1`):
+<a id="english"></a>
 
-```bash
-PYTHONDONTWRITEBYTECODE=1 python3 -W error::ResourceWarning -m unittest discover -s tests -v
-PYTHONDONTWRITEBYTECODE=1 python3 scripts/self_test.py
-PYTHONDONTWRITEBYTECODE=1 python3 scripts/pre_end_check.py .
-PYTHONDONTWRITEBYTECODE=1 python3 examples/demo_crash_vs_b2b.py
-```
+## English
 
-## Contributing, Security, and License
+### Why `brick-by-brick`?
 
-- Contribution guide: [`CONTRIBUTING.md`](CONTRIBUTING.md) · Issues: [GitHub Issues](https://github.com/Gg22333/brick-by-brick/issues)
-- Vulnerability reporting: [`SECURITY.md`](SECURITY.md) — use GitHub private vulnerability reporting; do not post exploit details publicly.
-- Code of Conduct: [`CODE_OF_CONDUCT.md`](CODE_OF_CONDUCT.md)
-- Release history: [`CHANGELOG.md`](CHANGELOG.md)
-- License: [MIT License](LICENSE) © 2026 Gg22333 and brick-by-brick contributors
+Long LLM sessions fail when immutable rules get rewritten every turn, retries duplicate side effects, chat compaction silently erodes constraints, or verbose error tracebacks overflow the context window. `brick-by-brick` v3.0.0 locks down five core pillars:
 
+1. **Top-Level Hard Output Contract (`MANDATORY VISIBLE OUTPUTS`)**:
+   - Pinned to the top 20 lines of [`SKILL.md`](SKILL.md): Phase 0 Permission Report, Phase 1 `B2B_ORIGIN.md` + `ORIGIN_SHA256` (blocks `T01`), Brick `END` Evidence Triple, and visible `[B2B:RECALL:AUDIT]` receipt.
+2. **Durable Idempotent Ledger & `GATE_POLICY` Human Gates**:
+   - Append-only `.b2b/events.jsonl` hash chain + SQLite WAL projection with `idempotency_key` deduplication (same key + same payload returns cached event; same key + different payload raises conflict) and declarative `interrupt_before` gates pausing for explicit `--approved` confirmation.
+3. **Per-Brick Time-Travel Checkpoints & Fail-Closed Recovery**:
+   - `b2b_runtime.py checkpoint` saves per-brick `.b2b/checkpoints/ckpt_<ID>.zip` snapshots; `recover --target-brick <ID> --apply-rollback` rolls back safely via staged CRC + Zip-Slip verification while enforcing Fail-Closed halts on chain corruption or `ORIGIN_SHA256` mismatch.
+4. **Content-Addressed Verification Cache & Scoped Downstream Handoffs**:
+   - `verify_gate.py` hashes inputs into `input_hash` to skip redundant `VERIFIED` checks (override with `--no-cache`); `context_gateway.py` builds minimal, budget-clipped `handoff` packages containing only `ORIGIN_ANCHORS`, declared `deps` facts, and `DEAD_ENDS`.
+5. **Zero-Dependency Verification Suite**:
+   - Verify all unit tests, Heavy Armor scripts, and release hygiene on Linux, macOS, or Windows:
+     ```bash
+     python3 -W error::ResourceWarning -m unittest discover -s tests -v
+     python3 scripts/self_test.py
+     python3 scripts/pre_end_check.py .
+     ```
+
+### Installation & Platform Setup
+
+- **Hosted Web Chat (Track A, Pure-Protocol)**: Where executable `.py` scripts are disallowed, install or attach ONLY `SKILL.md` (`mode=B; guard_tier=light`), and run Track B (`runtime/` + `scripts/`) locally from the release archive.
+- **Claude Code / Cursor / Windsurf / Local IDE**: Clone or unpack this release into your agent's skills directory keeping `SKILL.md`, `scripts/`, and `runtime/` side-by-side.
+
+### Shorthand Aliases
+
+- `/b2b-init <task>`: Phase 0 check + `B2B_ORIGIN.md` + pause before `T01`.
+- `/b2b-next`: Resume next brick with scoped handoff.
+- `/b2b-audit`: Emit `[B2B:RECALL:AUDIT]`.
+
+### Contributing & License
+
+Contributions are welcome! See [`CONTRIBUTING.md`](CONTRIBUTING.md). Licensed under the [MIT License](LICENSE).
+
+---
+
+<a id="简体中文"></a>
+
+## 简体中文
+
+### 核心价值：零依赖、双轨隔离、持久化防崩防漂移
+
+`brick-by-brick` v3.0.0 在纯 Python 3 标准库 + 纯 Markdown 双轨架构下，吸收主流工作流工程原语，形成五道硬防线：
+
+1. **顶部硬性可见输出契约（`MANDATORY VISIBLE OUTPUTS`）**：锁定在 [`SKILL.md`](SKILL.md) 顶部，强制输出 Phase 0 权限报告、Phase 1 `B2B_ORIGIN.md` + `ORIGIN_SHA256`、每砖 `END` 证据三元组与 `[B2B:RECALL:AUDIT]` 对账回执。
+2. **幂等哈希链账本与 `GATE_POLICY` 显式人工门禁**：`.b2b/events.jsonl` + SQLite WAL 投影支持 `idempotency_key` 防重跑（同键同载荷幂等复用、同键异载荷报冲突），支持 `interrupt_before` 声明式人工门禁，未显式 `--approved` 前自动停机落盘。
+3. **按 Brick 定点回退（Time-Travel）与 Fail-Closed 安全底线**：`b2b_runtime.py checkpoint` 留存单砖历史快照，`recover --target-brick <ID> --apply-rollback` 支持暂存区 CRC + Zip-Slip 安全定点回退；账本链损坏或 `ORIGIN_SHA256` 失配时强制 `FAIL_CLOSED_MANUAL_RECOVERY`。
+4. **内容寻址校验缓存与最小依赖交接包**：`verify_gate.py` 基于 `input_hash` 跳过输入未变的重复校验（支持 `--no-cache` 强制重跑）；`context_gateway.py` 的 `handoff` 子命令仅向下游投喂不可变锚点、声明的 `deps` 事实与 `DEAD_ENDS`，严格按字符预算截断。
+5. **三道硬门禁一键验收（零第三方依赖）**：
+   ```bash
+   python3 -W error::ResourceWarning -m unittest discover -s tests -v
+   python3 scripts/self_test.py
+   python3 scripts/pre_end_check.py .
+   ```
+
+### 安装与接入方式
+
+- **网页端托管平台（Track A 纯协议模式）**：在禁止上传 `.py` 脚本的网页端环境中，仅安装或导入 `SKILL.md`（零脚本依赖）；本地环境使用完整发行包运行 Track B（`runtime/` + `scripts/`）。
+- **Claude Code / Cursor / Windsurf / 本地 IDE**：解压本发行包至技能目录，保持 `SKILL.md`、`scripts/` 与 `runtime/` 同级存放。
+
+### 参与贡献与开源协议
+
+欢迎提交 Issue 或 PR，提交前请阅读 [`CONTRIBUTING.md`](CONTRIBUTING.md) 并确保三道门禁全部通过。本项目基于 [MIT 协议](LICENSE) 开源。
+
+## Integrations & Runnable Case Study (v2.2.0)
+
+- **Zero-Dependency MCP Server & Hooks**: Connect Track B directly into Claude Code, Claude Desktop, Cursor, or Codex without manual CLI calls — see [integrations/README.md](integrations/README.md).
+- **1-Second Before/After Case Study**: Read [examples/CASE_STUDY_DRIFT_RECOVERY.md](examples/CASE_STUDY_DRIFT_RECOVERY.md) or run `python3 examples/demo_crash_vs_b2b.py` locally to reproduce unprotected drift vs. `brick-by-brick` rollback, caching, and `GATE_POLICY` pause.
+
+## v2.3.0 DAG Scheduler, Anti-Tamper Lock & Architecture Roadmap
+
+- **5-Layer Scheduler Blueprint**: See [ARCHITECTURE_ROADMAP.md](ARCHITECTURE_ROADMAP.md) for the complete Long-Horizon & Large-I/O Execution Scheduler architecture (`v2.3.0` shipped + `v2.4` Large-I/O chunker roadmap).
+- **DAG Scheduling & Mechanical Projection (`runtime/scheduler.py`)**: Run `plan-next` (Critical Path + Unblock scoring, non-blocking `CASCADE_BLOCKED`, `fallback_of` rerouting, optional `mode=wave` for conflict-free parallel subagents), `claim` (advisory TTL file leases), and `project-state` (mechanical `B2B_STATE.projected.md` eliminating LLM summary drift).
+- **Anti-Tamper Verifier Lock**: Pass `--protected-hashes-json` and `--owned-paths` to `verify` (or `b2b_verify` via MCP) to block reward-hacking/test weakening and out-of-scope edits.
+
+## v3.0.0 Large-I/O Resumable Chunker, Map-Reduce & Budget Admission
+
+- **Large-I/O Pointer Engine (`runtime/io_chunker.py`)**: Slice large files along logical paragraph/line boundaries into `.b2b/io/<manifest>/io_manifest.json` (`io-slice`), consume one slice at a time via resumable cursor (`io-next`), commit verified chunk outputs (`io-commit`), and run Fail-Closed Map-Reduce assembly (`io-reduce`).
+- **In-Flight Budget-as-Control (`budget-check`)**: Evaluates used + planned bytes and retries against hard limits (`ADMIT` / `BACKPRESSURE_WARN` at 80% / `REJECT_OVER_BUDGET` at 100%).

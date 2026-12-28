@@ -19,6 +19,27 @@ def _load_lock_guard():
 
 _LOCK_GUARD = _load_lock_guard()
 FileLock = _LOCK_GUARD.FileLock
+win_safe_replace = _LOCK_GUARD.win_safe_replace
+win_safe_unlink = _LOCK_GUARD.win_safe_unlink
+
+def _load_redaction():
+    try:
+        import redaction as _red
+        return _red
+    except ImportError:
+        runtime_dir = os.path.dirname(os.path.abspath(__file__))
+        red_path = os.path.join(runtime_dir, "redaction.py")
+        spec = importlib.util.spec_from_file_location("redaction", red_path)
+        if spec is None or spec.loader is None:
+            raise RuntimeError(f"Unable to load redaction from {red_path}")
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+        return mod
+
+
+_REDACTION = _load_redaction()
+redact_obj = _REDACTION.redact_obj
+
 
 VALID_STATES = {
     "PROJECT_CREATED", "PLANNING", "ORIGIN_FROZEN", "READY",
@@ -43,6 +64,57 @@ ALLOWED_TRANSITIONS = {
 }
 
 GENESIS_HASH = "0" * 64
+
+
+def _norm_rel(path):
+    p = str(path or "").replace("\\", "/").strip()
+    while p.startswith("./"):
+        p = p[2:]
+    return p.rstrip("/")
+
+
+def _evaluate_risk_gates(gate_policy, change_stats):
+    """Evaluate risk-tiered automatic GATE_POLICY rules against change_stats."""
+    reasons = []
+    details = {}
+    if not isinstance(gate_policy, dict) or not isinstance(change_stats, dict):
+        return reasons, details
+
+    max_lines = gate_policy.get("max_lines_changed")
+    if max_lines is not None:
+        lines_changed = int(change_stats.get("lines_changed", 0) or 0)
+        if lines_changed > int(max_lines):
+            reasons.append("RISK_LINES_EXCEEDED")
+            details["lines_changed"] = lines_changed
+            details["max_lines_changed"] = int(max_lines)
+
+    if gate_policy.get("block_deletions"):
+        deleted = change_stats.get("files_deleted")
+        has_del = False
+        if isinstance(deleted, int) and deleted > 0:
+            has_del = True
+        elif isinstance(deleted, (list, tuple, set)) and len(deleted) > 0:
+            has_del = True
+        if has_del:
+            reasons.append("RISK_FILE_DELETION")
+            details["files_deleted"] = list(deleted) if isinstance(deleted, (list, tuple, set)) else deleted
+
+    protected_prefixes = gate_policy.get("protected_prefixes") or []
+    touched_paths = change_stats.get("touched_paths") or []
+    if protected_prefixes and touched_paths:
+        norm_prefixes = [_norm_rel(p) for p in protected_prefixes if _norm_rel(p)]
+        hits = []
+        for tp in touched_paths:
+            ntp = _norm_rel(tp)
+            for pref in norm_prefixes:
+                if ntp == pref or ntp.startswith(pref + "/"):
+                    hits.append(ntp)
+                    break
+        if hits:
+            reasons.append("RISK_PROTECTED_PATH")
+            details["protected_hits"] = hits
+
+    return reasons, details
 
 
 def _canonical_event_dict(rec):
@@ -166,8 +238,19 @@ class LedgerRuntime:
                     return rec
         return None
 
-    def append_event(self, event_type, brick_id="GLOBAL", state_from="", state_to="", payload=None, idempotency_key=None):
+    def append_event(
+        self,
+        event_type,
+        brick_id="GLOBAL",
+        state_from="",
+        state_to="",
+        payload=None,
+        idempotency_key=None,
+        redact=True,
+    ):
         payload = payload or {}
+        if redact and payload:
+            payload, _red_count = redact_obj(payload)
         idem = (idempotency_key or "").strip() if idempotency_key is not None else ""
         with self._lock():
             if idem:
@@ -265,7 +348,17 @@ class LedgerRuntime:
                 expected_seq += 1
         return True, expected_seq - 1, "OK"
 
-    def transition(self, brick_id, current_state, next_state, payload=None, idempotency_key=None, gate_policy=None, approved=False):
+    def transition(
+        self,
+        brick_id,
+        current_state,
+        next_state,
+        payload=None,
+        idempotency_key=None,
+        gate_policy=None,
+        approved=False,
+        change_stats=None,
+    ):
         if current_state not in VALID_STATES or next_state not in VALID_STATES:
             raise ValueError(f"Invalid state: {current_state} -> {next_state}")
         if next_state not in ALLOWED_TRANSITIONS.get(current_state, set()):
@@ -277,10 +370,22 @@ class LedgerRuntime:
         elif isinstance(gate_policy, (list, tuple, set)):
             interrupt_set = set(gate_policy)
 
-        if (not approved) and (next_state in interrupt_set or brick_id in interrupt_set):
+        eff_stats = change_stats if change_stats is not None else (payload or {}).get("change_stats")
+        gate_reasons = []
+        risk_details = {}
+        if not approved:
+            if next_state in interrupt_set or brick_id in interrupt_set:
+                gate_reasons.append("HUMAN_APPROVAL_REQUIRED")
+            risk_reasons, risk_details = _evaluate_risk_gates(gate_policy, eff_stats)
+            gate_reasons.extend(risk_reasons)
+
+        if (not approved) and gate_reasons:
             pause_payload = dict(payload or {})
             pause_payload["blocked_target_state"] = next_state
-            pause_payload["reason"] = "HUMAN_APPROVAL_REQUIRED"
+            pause_payload["reason"] = gate_reasons[0]
+            pause_payload["gate_reasons"] = gate_reasons
+            if risk_details:
+                pause_payload["risk_details"] = risk_details
             pause_idem = f"{idempotency_key}:gate_pause" if idempotency_key else None
             ev = self.append_event(
                 "HUMAN_GATE_PAUSED",
@@ -294,6 +399,10 @@ class LedgerRuntime:
             res["gate_paused"] = True
             res["approval_required"] = True
             res["target_state"] = next_state
+            res["gate_reason"] = gate_reasons[0]
+            res["gate_reasons"] = gate_reasons
+            if risk_details:
+                res["risk_details"] = risk_details
             return res
 
         return self.append_event(
@@ -342,7 +451,7 @@ class LedgerRuntime:
             for suffix in ("", "-wal", "-shm"):
                 p = tmp_db + suffix
                 if os.path.exists(p):
-                    os.remove(p)
+                    win_safe_unlink(p)
             self._init_db(db_path=tmp_db, journal_mode="DELETE")
             count = 0
             if os.path.exists(self.events_path):
@@ -359,10 +468,10 @@ class LedgerRuntime:
                 sidecar = self.db_path + suffix
                 if os.path.exists(sidecar):
                     try:
-                        os.remove(sidecar)
+                        win_safe_unlink(sidecar)
                     except OSError:
                         pass
-            os.replace(tmp_db, self.db_path)
+            win_safe_replace(tmp_db, self.db_path)
 
             state_md = os.path.join(self.b2b, "B2B_STATE.md")
             con = self._connect_db()
@@ -382,5 +491,5 @@ class LedgerRuntime:
             tmp_state = f"{state_md}.tmp.{os.getpid()}"
             with open(tmp_state, "w", encoding="utf-8", newline="\n") as f:
                 f.write("\n".join(lines) + "\n")
-            os.replace(tmp_state, state_md)
+            win_safe_replace(tmp_state, state_md)
             return count

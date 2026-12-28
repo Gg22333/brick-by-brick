@@ -24,10 +24,10 @@ jobs:
         with:
           python-version: "3.12"
 
-      - name: Run 38 unit tests with strict ResourceWarning
+      - name: Run 74 strict unit tests with -W error::ResourceWarning
         run: python -W error::ResourceWarning -m unittest discover -s tests -v
 
-      - name: Run 5-script Heavy Armor self-test
+      - name: Run 5-script Heavy Armor self-test (5/5)
         run: python scripts/self_test.py
 
       - name: Run Pre-END release integrity gate

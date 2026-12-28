@@ -6,7 +6,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python3 /absolute/path/to/brick-by-brick/integrations/hooks/b2b_hook_guard.py --mode pre-tool"
+            "command": "python3 /path/to/brick-by-brick/integrations/hooks/b2b_hook_guard.py --mode pre-tool"
           }
         ]
       }
@@ -16,7 +16,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python3 /absolute/path/to/brick-by-brick/integrations/hooks/b2b_hook_guard.py --mode stop"
+            "command": "python3 /path/to/brick-by-brick/integrations/hooks/b2b_hook_guard.py --mode stop"
           }
         ]
       }

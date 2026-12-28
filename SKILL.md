@@ -3,7 +3,7 @@ name: brick-by-brick
 description: Universal long-task and large-I/O execution kernel (brake, compass & limit-switch) that prevents context overflow, output truncation, dirty-state corruption, silent post-compaction drift, and progress loss across multi-file builds, codebases, data/OCR pipelines, documentation, archive upgrades, or long chat-only deliverables. Physically separates read-only B2B_ORIGIN.md (protected by ORIGIN_SHA256, amendable only via [B2B:ORIGIN:AMEND]) from rolling B2B_STATE.md, enforces a top-level Mandatory Visible Output Contract, proactive Active Origin Recall (3-tier auto-read chain), hard numeric split budgets, GATE_POLICY human gates, brick-level checkpoint recovery, content-addressed verification caching, and scoped downstream handoffs. Use whenever a task spans multiple files, heavy inputs/outputs, or multi-turn generation at risk of crashing or drifting. Do not use for tiny edits, quick Q&A, or single-pass short outputs.
 ---
 
-# brick-by-brick (v2.4.0 — Long-Horizon & Large-I/O Execution Scheduler + Pure-Markdown Skill)
+# brick-by-brick (v3.0.0 — Long-Horizon & Large-I/O Execution Scheduler + Pure-Markdown Skill)
 
 ## MANDATORY VISIBLE OUTPUTS (HARD CONTRACT — NEVER SKIP)
 
@@ -53,7 +53,7 @@ Issued once at Phase 1; NEVER silently mutated. Contains:
 - `IMMUTABLE_ANCHORS` (max 5 lines): Non-negotiable invariants. Prefix machine-scannable code bans with `FORBID_REGEX:` (e.g., `- FORBID_REGEX: fetch\(|https://cdn\.`) so `drift_diff.py --scan-release` can audit actual code.
 - `SENTINEL_REGISTRY`: Brick IDs, `[B2B:<ID>:START]`..`END`, `[B2B:RECALL:ORIGIN]`, `[B2B:ORIGIN:AMEND]`, `[B2B:GATE:PAUSED]`.
 - `STOP_CONDITIONS` (max 4 lines): Hard-stop triggers.
-- `GATE_POLICY` (optional): Explicit human-in-the-loop checkpoints via `interrupt_before: [COMMITTED, <brick_id>, ...]` where execution MUST persist state, emit `[B2B:GATE:PAUSED]`, and wait for explicit user approval before advancing.
+- `GATE_POLICY` (optional): Explicit human-in-the-loop checkpoints via `interrupt_before: [COMMITTED, <brick_id>, ...]` or risk-tiered rules (`max_lines_changed`, `block_deletions`, `protected_prefixes`) where execution MUST persist state, emit `[B2B:GATE:PAUSED]`, and wait for explicit user approval before advancing.
 - **Tamper Lock**: Compute `ORIGIN_SHA256` (`fingerprint_sign.py --file`) and record in `B2B_STATE.md`. Mark read-only where supported (`chmod 444` on POSIX / `attrib +R` on Windows).
 - **Legitimate User Changes (`[B2B:ORIGIN:AMEND]`)**: If the *user* explicitly changes requirements mid-task, emit `[B2B:ORIGIN:AMEND]`, state `Old Anchor -> New Anchor`, re-issue `B2B_ORIGIN.md`, recompute `ORIGIN_SHA256`, and update `B2B_STATE.md` before continuing.
 
@@ -148,3 +148,12 @@ On `.b2b.lock` collision, `ORIGIN_SHA256` mismatch, overflow, `STOP_CONDITIONS` 
   - `python3 runtime/b2b_runtime.py recover <root> [--origin-sha256 SHA12] [--target-brick T01] [--apply-rollback]`
   - `python3 runtime/b2b_runtime.py handoff <root> --next-brick T02 [--deps T01 ...] [--max-chars 4000]`
 - **Single Authority Rule**: `.b2b/events.jsonl` + external verifier receipts are authoritative; `B2B_STATE.md` and `runtime.db` are projected from them.
+
+## Progressive Disclosure References (`v3.0.0` · `agentskills.io`)
+Keep this core skill file compact; load bundled reference sheets only when needed:
+- `references/SECURITY_AND_VERIFICATION.md` — Zero-dep secret redaction (`RedactionHook`), OWASP LLM01 untrusted-data fencing, anti-reward-hacking `test_baseline`, and non-code `doc_rules` gates.
+- `references/MODULAR_PROFILES.md` — Modular `lite | standard | pro` profiles (`.b2b/config.json`) with pluggable heavy backends and automatic graceful fallback.
+- `references/CONCURRENCY_AND_RECOVERY.md` — Mid-flight `b2b adopt`, selective `delta-replan` after `[B2B:ORIGIN:AMEND]`, and parallel wave leases/merges.
+- `references/MODE_C_MEMORY.md` — Mode C long-horizon same-identity conversational memory (bi-temporal `facts.jsonl`, 3-tier epistemic write gate, zero-embedding BM25 + alias + A-MEM 1-hop retrieval, thread stack, `.b2b/lessons.md`, near-end re-anchoring).
+- `references/OPTIMISTIC_ROUTING_AND_CONTRACTS.md` — Risk-tiered optimistic snapshots (Lite ZIP / Heavy Git-aware), cross-file semantic contract checks, brick model tier routing, and graceful partial delivery.
+- `references/OPEN_ARCHIVE_AND_ECOSYSTEM.md` — Cross-Tool Open Archive (`b2b-open-archive-3.0`), Multi-Host Adapters, Offline Deterministic Replay, 5 Scenario Recipes & 60s Quickstart.

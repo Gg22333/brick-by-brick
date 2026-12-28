@@ -2,10 +2,12 @@
 """Zero-dependency MCP (Model Context Protocol) stdio server for brick-by-brick Track B.
 
 Implements JSON-RPC 2.0 over newline-delimited stdio using Python 3 stdlib only.
-Exposes 15 tools across the 5-layer Long-Horizon & Large-I/O Execution Scheduler:
-ledger, DAG scheduler (single & optional swarm-wave), TTL leases, mechanical state
-projection, GATE_POLICY, anti-tamper verification with caching, Time-Travel recovery,
-scoped handoffs, resumable Large-I/O chunking/Map-Reduce, and budget admission control.
+Exposes 19 tools across the 5-layer Long-Horizon & Large-I/O Execution Scheduler:
+project initializer, ledger, DAG scheduler (single/wave, circuit-breaker fallback,
+cache pruning, dynamic brick splitting), TTL leases, wave merge gate, mechanical state
+projection, offline HTML dashboard exporter, risk-tiered GATE_POLICY, anti-tamper &
+external-verifier receipt verification, Time-Travel recovery, scoped handoffs,
+multi-format Large-I/O chunking/Map-Reduce, and byte/retry/token/cost budget control.
 """
 
 from __future__ import annotations
@@ -21,6 +23,7 @@ if _RUNTIME_DIR not in sys.path:
     sys.path.insert(0, _RUNTIME_DIR)
 
 from context_gateway import build_handoff_package  # noqa: E402
+from dashboard_export import export_dashboard  # noqa: E402
 from io_chunker import (  # noqa: E402
     check_budget_admission,
     commit_chunk_output,
@@ -29,15 +32,48 @@ from io_chunker import (  # noqa: E402
     slice_input,
 )
 from ledger_runtime import LedgerRuntime  # noqa: E402
+from memory_engine import StdlibMemoryBackend
+from routing_advisor import recommend_brick_model_tier
+from semantic_contract import capture_contract_baseline, detect_semantic_conflicts
+from snapshot_backend import evaluate_optimistic_policy, get_snapshot_backend
+from open_archive import export_open_archive, import_open_archive, inspect_open_archive
+from host_adapters import generate_host_adapters, list_supported_hosts
+from replay_engine import compare_replay_with_state, export_replay_report, replay_ledger
+from recipes import apply_recipe, get_recipe, list_recipes
+from profile_config import load_profile_config
+from project_init import adopt_project, emit_agents_md, init_project  # noqa: E402
 from recovery_engine import recover_project, save_brick_checkpoint  # noqa: E402
-from scheduler import claim_brick, plan_next, project_state_markdown  # noqa: E402
+from scheduler import (  # noqa: E402
+    build_partial_delivery_report,
+    claim_brick,
+    merge_wave,
+    plan_next,
+    project_state_markdown,
+    delta_replan_on_amend,
+    replan_split_brick,
+)
 from verify_gate import verify_brick  # noqa: E402
 
 SERVER_NAME = "brick-by-brick-mcp"
-SERVER_VERSION = "2.4.0"
+SERVER_VERSION = "3.0.0"
 PROTOCOL_VERSION = "2024-11-05"
 
 TOOLS: list[dict[str, Any]] = [
+    {
+        "name": "b2b_init",
+        "description": "Auto-detect project stack and initialize .b2b/B2B_ORIGIN.md, .b2b/plan.json, ledger, and optional IDE hook templates.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "project_root": {"type": "string"},
+                "project_name": {"type": "string"},
+                "execution_mode": {"type": "string", "enum": ["single", "wave"], "default": "single"},
+                "install_hooks": {"type": "boolean", "default": False},
+                "force": {"type": "boolean", "default": False},
+            },
+            "required": ["project_root"],
+        },
+    },
     {
         "name": "b2b_status",
         "description": "Inspect read-only brick-by-brick ledger integrity, projection consistency, event count, and latest brick state.",
@@ -68,7 +104,7 @@ TOOLS: list[dict[str, Any]] = [
     },
     {
         "name": "b2b_transition",
-        "description": "Transition a brick state with guard validation, optional idempotency_key, and GATE_POLICY human approval gate.",
+        "description": "Transition a brick state with guard validation, optional idempotency_key, and risk-tiered GATE_POLICY human approval gate.",
         "inputSchema": {
             "type": "object",
             "properties": {
@@ -78,6 +114,8 @@ TOOLS: list[dict[str, Any]] = [
                 "to_state": {"type": "string"},
                 "idempotency_key": {"type": "string"},
                 "interrupt_before": {"type": "array", "items": {"type": "string"}},
+                "gate_policy": {"type": "object"},
+                "change_stats": {"type": "object"},
                 "approved": {"type": "boolean", "default": False},
             },
             "required": ["project_root", "brick_id", "from_state", "to_state"],
@@ -85,7 +123,7 @@ TOOLS: list[dict[str, Any]] = [
     },
     {
         "name": "b2b_verify",
-        "description": "Verify brick files with path-boundary enforcement, anti-tamper protected_hashes lock, owned_paths check, and input_hash caching.",
+        "description": "Verify brick files with path-boundary enforcement, anti-tamper protected_hashes lock, external verifier JSON receipts, owned_paths check, and input_hash caching.",
         "inputSchema": {
             "type": "object",
             "properties": {
@@ -99,6 +137,7 @@ TOOLS: list[dict[str, Any]] = [
                 "no_cache": {"type": "boolean", "default": False},
                 "owned_paths": {"type": "array", "items": {"type": "string"}},
                 "protected_hashes": {"type": "object"},
+                "external_verifiers": {"type": "array", "items": {"type": "object"}},
             },
             "required": ["project_root", "brick_id", "files"],
         },
@@ -142,7 +181,7 @@ TOOLS: list[dict[str, Any]] = [
     },
     {
         "name": "b2b_plan_next",
-        "description": "Compute next brick (mode='single') or conflict-free parallel wave (mode='wave') using DAG critical-path + unblock scoring.",
+        "description": "Compute next brick (mode='single') or conflict-free parallel wave (mode='wave') with circuit-breaker fallback & incremental cache pruning.",
         "inputSchema": {
             "type": "object",
             "properties": {
@@ -150,8 +189,22 @@ TOOLS: list[dict[str, Any]] = [
                 "mode": {"type": "string", "enum": ["single", "wave"]},
                 "max_parallel": {"type": "integer"},
                 "auto_handoff": {"type": "boolean", "default": False},
+                "prune_cached": {"type": "boolean", "default": True},
             },
             "required": ["project_root"],
+        },
+    },
+    {
+        "name": "b2b_replan_split",
+        "description": "Dynamically split an oversized/over-budget brick in .b2b/plan.json into sub-bricks while preserving deps and owned_paths.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "project_root": {"type": "string"},
+                "brick_id": {"type": "string"},
+                "sub_bricks": {"type": "array", "items": {"type": "object"}},
+            },
+            "required": ["project_root", "brick_id", "sub_bricks"],
         },
     },
     {
@@ -169,6 +222,24 @@ TOOLS: list[dict[str, Any]] = [
         },
     },
     {
+        "name": "b2b_merge_wave",
+        "description": "Run Wave-Level Integration Merge Gate: verify wave bricks + integration checks -> save ckpt_<wave_id>.zip or Fail-Closed Time-Travel rollback.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "project_root": {"type": "string"},
+                "wave_id": {"type": "string"},
+                "brick_ids": {"type": "array", "items": {"type": "string"}},
+                "integration_cmd": {"type": ["string", "array"]},
+                "allow_shell": {"type": "boolean", "default": False},
+                "origin_sha256": {"type": "string"},
+                "rollback_to_brick": {"type": "string"},
+                "run_pre_end_check": {"type": "boolean", "default": False},
+            },
+            "required": ["project_root", "wave_id", "brick_ids"],
+        },
+    },
+    {
         "name": "b2b_project_state",
         "description": "Mechanically project .b2b/B2B_STATE.projected.md from ledger and DAG plan without LLM summarization drift.",
         "inputSchema": {
@@ -178,8 +249,21 @@ TOOLS: list[dict[str, Any]] = [
         },
     },
     {
+        "name": "b2b_export_dashboard",
+        "description": "Export a zero-dependency offline single-file HTML status dashboard (.b2b/dashboard.html) with dark/light theme toggle.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "project_root": {"type": "string"},
+                "output_path": {"type": "string"},
+                "title": {"type": "string"},
+            },
+            "required": ["project_root"],
+        },
+    },
+    {
         "name": "b2b_io_slice",
-        "description": "Slice a large input file along logical boundaries into resumable chunks backed by io_manifest.json.",
+        "description": "Slice a large input file (auto/text/jsonl/csv/log) along logical/record boundaries into resumable chunks backed by io_manifest.json.",
         "inputSchema": {
             "type": "object",
             "properties": {
@@ -188,6 +272,7 @@ TOOLS: list[dict[str, Any]] = [
                 "manifest_id": {"type": "string"},
                 "max_chars": {"type": "integer", "default": 8000},
                 "overlap_chars": {"type": "integer", "default": 200},
+                "mode": {"type": "string", "enum": ["auto", "text", "jsonl", "csv", "log"], "default": "auto"},
             },
             "required": ["project_root", "source_path", "manifest_id"],
         },
@@ -233,7 +318,7 @@ TOOLS: list[dict[str, Any]] = [
     },
     {
         "name": "b2b_budget_check",
-        "description": "In-flight Budget-as-Control admission & backpressure check (ADMIT / BACKPRESSURE_WARN / REJECT_OVER_BUDGET).",
+        "description": "In-flight Budget-as-Control admission & backpressure check across bytes, retries, tokens, and cost_usd.",
         "inputSchema": {
             "type": "object",
             "properties": {
@@ -242,6 +327,281 @@ TOOLS: list[dict[str, Any]] = [
                 "planned_retries": {"type": "integer", "default": 0},
                 "max_bytes": {"type": "integer", "default": 200000},
                 "max_retries": {"type": "integer", "default": 5},
+                "planned_tokens": {"type": "integer", "default": 0},
+                "max_tokens": {"type": "integer"},
+                "planned_cost_usd": {"type": "number", "default": 0.0},
+                "max_cost_usd": {"type": "number"},
+            },
+            "required": ["project_root"],
+        },
+    },
+    {
+        "name": "b2b_adopt",
+        "description": "Mid-flight takeover: adopt an existing in-progress workspace into brick-by-brick without losing progress.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "project_root": {"type": "string"},
+                "project_name": {"type": "string"},
+                "goal_summary": {"type": "string"},
+                "execution_mode": {"type": "string", "enum": ["single", "wave"]},
+                "profile": {"type": "string", "enum": ["lite", "standard", "pro"]},
+                "module_overrides": {"type": "object"},
+                "emit_agents_md": {"type": "boolean"},
+                "force": {"type": "boolean"},
+            },
+            "required": ["project_root"],
+        },
+    },
+    {
+        "name": "b2b_delta_replan",
+        "description": "Selective DAG invalidation after [B2B:ORIGIN:AMEND]: invalidates only changed bricks and downstream dependents while preserving unaffected commits.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "project_root": {"type": "string"},
+                "changed_brick_ids": {"type": "array", "items": {"type": "string"}},
+                "reason": {"type": "string"},
+                "new_origin_sha256": {"type": "string"},
+            },
+            "required": ["project_root", "changed_brick_ids"],
+        },
+    },
+    {
+        "name": "b2b_emit_agents_md",
+        "description": "Generate a cross-host AGENTS.md file (Claude Code, Cursor, Codex CLI, Gemini CLI).",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "project_root": {"type": "string"},
+                "project_name": {"type": "string"},
+                "profile": {"type": "string", "enum": ["lite", "standard", "pro"]},
+                "force": {"type": "boolean"},
+            },
+            "required": ["project_root"],
+        },
+    },
+    {
+        "name": "b2b_get_profile_config",
+        "description": "Read active Lite/Standard/Pro modular profile configuration and resolved fallbacks from .b2b/config.json.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {"project_root": {"type": "string"}},
+            "required": ["project_root"],
+        },
+    },
+    {
+        "name": "b2b_mem_write_fact",
+        "description": "Mode C: write a bi-temporal fact with 3-tier epistemic gate (CONFIRMED/INFERRED/HYPOTHETICAL) and automatic anti-contradiction & cascade invalidation.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "project_root": {"type": "string"},
+                "subject": {"type": "string"},
+                "predicate": {"type": "string"},
+                "value": {"type": "string"},
+                "tier": {"type": "string", "enum": ["CONFIRMED", "INFERRED", "HYPOTHETICAL"]},
+                "source_turn": {"type": "integer"},
+                "keywords": {"type": "array", "items": {"type": "string"}},
+                "tags": {"type": "array", "items": {"type": "string"}},
+                "links": {"type": "array", "items": {"type": "string"}},
+                "inclusion_group": {"type": "string"},
+                "priority": {"type": "integer"},
+                "derived_from": {"type": "array", "items": {"type": "string"}},
+            },
+            "required": ["project_root", "subject", "predicate", "value"],
+        },
+    },
+    {
+        "name": "b2b_mem_retrieve",
+        "description": "Mode C: zero-embedding BM25 + entity alias + ACT-R recency + A-MEM 1-hop associative retrieval with scan_depth, inclusion_group mutual exclusion, and char budget.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "project_root": {"type": "string"},
+                "recent_messages": {"type": "array", "items": {"type": "string"}},
+                "scan_depth": {"type": "integer"},
+                "max_items": {"type": "integer"},
+                "max_chars": {"type": "integer"},
+                "expand_1hop": {"type": "boolean"},
+                "current_turn": {"type": "integer"},
+            },
+            "required": ["project_root", "recent_messages"],
+        },
+    },
+    {
+        "name": "b2b_mem_thread",
+        "description": "Mode C: manage dynamic session blackboard and push/pop topic thread stack.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "project_root": {"type": "string"},
+                "action": {"type": "string", "enum": ["push", "pop", "show"]},
+                "topic": {"type": "string"},
+                "anchor_summary": {"type": "string"},
+                "turn_num": {"type": "integer"},
+            },
+            "required": ["project_root", "action"],
+        },
+    },
+    {
+        "name": "b2b_mem_record_lesson",
+        "description": "Mode C: record a verified cross-task lesson to .b2b/lessons.md (auto-redacted and deduplicated).",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "project_root": {"type": "string"},
+                "rule": {"type": "string"},
+                "context": {"type": "string"},
+                "tags": {"type": "array", "items": {"type": "string"}},
+            },
+            "required": ["project_root", "rule"],
+        },
+    },
+    {
+        "name": "b2b_mem_reanchor",
+        "description": "Mode C: evaluate deterministic re-anchor triggers (interval/correction/post-compaction) and render bounded Author's Note anchor block.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "project_root": {"type": "string"},
+                "recent_messages": {"type": "array", "items": {"type": "string"}},
+                "turn_num": {"type": "integer"},
+                "reanchor_interval": {"type": "integer"},
+                "correction_detected": {"type": "boolean"},
+                "post_compaction": {"type": "boolean"},
+                "max_chars": {"type": "integer"},
+            },
+            "required": ["project_root", "recent_messages", "turn_num"],
+        },
+    },
+    {
+        "name": "b2b_snapshot",
+        "description": "Evaluate optimistic execution policy and create/restore/list rollback snapshot capsules (Lite ZIP or Heavy Git-aware).",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "project_root": {"type": "string"},
+                "action": {"type": "string", "enum": ["policy", "create", "restore", "list"]},
+                "label": {"type": "string"},
+                "snapshot_id": {"type": "string"},
+                "prefer_heavy": {"type": "boolean"},
+                "action_kind": {"type": "string"},
+                "changed_lines": {"type": "integer"},
+                "irreversible": {"type": "boolean"},
+            },
+            "required": ["project_root", "action"],
+        },
+    },
+    {
+        "name": "b2b_semantic_check",
+        "description": "Capture exported symbol contract baseline or detect breaking cross-file semantic conflicts.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "project_root": {"type": "string"},
+                "action": {"type": "string", "enum": ["baseline", "detect"]},
+                "files": {"type": "array", "items": {"type": "string"}},
+                "baseline": {"type": "object"},
+            },
+            "required": ["project_root", "action"],
+        },
+    },
+    {
+        "name": "b2b_route_brick",
+        "description": "Recommend model tier (fast/standard/reasoning) for a brick based on complexity, retries, merge wave, and budget ratio.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "brick": {"type": "object"},
+                "retry_count": {"type": "integer"},
+                "is_merge_wave": {"type": "boolean"},
+                "budget_ratio": {"type": "number"},
+            },
+            "required": ["brick"],
+        },
+    },
+    {
+        "name": "b2b_archive_export",
+        "description": "Export a portable, verifiable v3.0 Open Archive (.b2b-archive.zip) for cross-host handoff.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "project_root": {"type": "string"},
+                "output_zip_path": {"type": "string"},
+                "source_host": {"type": "string"},
+                "redact": {"type": "boolean"},
+                "include_release": {"type": "boolean"},
+            },
+            "required": ["project_root"],
+        },
+    },
+    {
+        "name": "b2b_archive_import",
+        "description": "Import or inspect a v3.0 Open Archive (.b2b-archive.zip) with SHA-256 and ledger verification.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "archive_zip_path": {"type": "string"},
+                "target_root": {"type": "string"},
+                "target_host": {"type": "string"},
+                "inspect_only": {"type": "boolean"},
+            },
+            "required": ["archive_zip_path"],
+        },
+    },
+    {
+        "name": "b2b_emit_hosts",
+        "description": "Generate idempotent multi-host adapter configs (AGENTS.md, Claude Code, Cursor, Gemini CLI, Codex CLI, Copilot).",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "project_root": {"type": "string"},
+                "hosts": {"type": "array", "items": {"type": "string"}},
+                "project_name": {"type": "string"},
+                "profile": {"type": "string"},
+                "dry_run": {"type": "boolean"},
+            },
+            "required": ["project_root"],
+        },
+    },
+    {
+        "name": "b2b_replay",
+        "description": "Deterministically replay .b2b/events.jsonl offline, check live-projection parity, or export REPLAY_REPORT.md.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "project_root": {"type": "string"},
+                "up_to_seq": {"type": "integer"},
+                "compare_live": {"type": "boolean"},
+                "write_report": {"type": "boolean"},
+            },
+            "required": ["project_root"],
+        },
+    },
+    {
+        "name": "b2b_recipe",
+        "description": "List, inspect, or apply built-in v3.0 scenario recipes (large_refactor, batch_io_etl, long_research_report, fullstack_webapp_release, course_study_pack).",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "action": {"type": "string", "enum": ["list", "get", "apply"]},
+                "recipe_name": {"type": "string"},
+                "project_root": {"type": "string"},
+                "project_name": {"type": "string"},
+                "overwrite": {"type": "boolean"},
+            },
+            "required": ["action"],
+        },
+    },
+    {
+        "name": "b2b_partial_delivery",
+        "description": "Graceful degradation: seal .b2b/PARTIAL_DELIVERY.md separating verified deliverable bricks from isolated incomplete bricks.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "project_root": {"type": "string"},
+                "reason": {"type": "string"},
             },
             "required": ["project_root"],
         },
@@ -290,6 +650,159 @@ def _tool_status(args: dict[str, Any]) -> dict[str, Any]:
 
 
 def dispatch_tool(name: str, args: dict[str, Any]) -> dict[str, Any]:
+    if name == "b2b_init":
+        return init_project(
+            args["project_root"],
+            project_name=args.get("project_name"),
+            execution_mode=args.get("execution_mode", "single"),
+            install_hooks=bool(args.get("install_hooks", False)),
+            force=bool(args.get("force", False)),
+            profile=args.get("profile", "lite"),
+            module_overrides=args.get("module_overrides"),
+            emit_agents_md_flag=bool(args.get("emit_agents_md", False)),
+        )
+    if name == "b2b_adopt":
+        return adopt_project(
+            args["project_root"],
+            project_name=args.get("project_name"),
+            goal_summary=args.get("goal_summary", ""),
+            execution_mode=args.get("execution_mode", "single"),
+            profile=args.get("profile", "lite"),
+            module_overrides=args.get("module_overrides"),
+            emit_agents_md_flag=bool(args.get("emit_agents_md", False)),
+            force=bool(args.get("force", False)),
+        )
+    if name == "b2b_delta_replan":
+        return delta_replan_on_amend(
+            args["project_root"],
+            args["changed_brick_ids"],
+            reason=args.get("reason", ""),
+            new_origin_sha256=args.get("new_origin_sha256"),
+        )
+    if name == "b2b_emit_agents_md":
+        return emit_agents_md(
+            args["project_root"],
+            project_name=args.get("project_name"),
+            profile=args.get("profile", "lite"),
+            force=bool(args.get("force", False)),
+        )
+    if name == "b2b_get_profile_config":
+        return load_profile_config(args["project_root"])
+    if name == "b2b_mem_write_fact":
+        mem = StdlibMemoryBackend(args["project_root"])
+        return mem.write_fact(
+            args["subject"],
+            args["predicate"],
+            args["value"],
+            tier=args.get("tier", "CONFIRMED"),
+            source_turn=int(args.get("source_turn", 0)),
+            keywords=args.get("keywords"),
+            tags=args.get("tags"),
+            links=args.get("links"),
+            inclusion_group=args.get("inclusion_group"),
+            priority=int(args.get("priority", 1)),
+            derived_from=args.get("derived_from"),
+        )
+    if name == "b2b_mem_retrieve":
+        mem = StdlibMemoryBackend(args["project_root"])
+        return mem.retrieve(
+            args["recent_messages"],
+            scan_depth=int(args.get("scan_depth", 3)),
+            max_items=int(args.get("max_items", 5)),
+            max_chars=int(args.get("max_chars", 1500)),
+            expand_1hop=bool(args.get("expand_1hop", True)),
+            current_turn=args.get("current_turn"),
+        )
+    if name == "b2b_mem_thread":
+        mem = StdlibMemoryBackend(args["project_root"])
+        act = args.get("action", "show")
+        if act == "push":
+            return mem.push_thread(args.get("topic", ""), anchor_summary=args.get("anchor_summary", ""), turn_num=int(args.get("turn_num", 0)))
+        if act == "pop":
+            return mem.pop_thread()
+        return mem.load_session_state()
+    if name == "b2b_mem_record_lesson":
+        mem = StdlibMemoryBackend(args["project_root"])
+        return mem.record_lesson(args["rule"], context=args.get("context", ""), tags=args.get("tags"))
+    if name == "b2b_mem_reanchor":
+        mem = StdlibMemoryBackend(args["project_root"])
+        return mem.render_near_end_anchor(
+            args["recent_messages"],
+            turn_num=int(args.get("turn_num", 0)),
+            reanchor_interval=int(args.get("reanchor_interval", 8)),
+            correction_detected=bool(args.get("correction_detected", False)),
+            post_compaction=bool(args.get("post_compaction", False)),
+            max_chars=int(args.get("max_chars", 1800)),
+        )
+    if name == "b2b_snapshot":
+        act = args["action"]
+        if act == "policy":
+            return evaluate_optimistic_policy(
+                args.get("action_kind", "local_edit"),
+                changed_lines=int(args.get("changed_lines", 0)),
+                irreversible=bool(args.get("irreversible", False)),
+            )
+        sb = get_snapshot_backend(args["project_root"], prefer_heavy=bool(args.get("prefer_heavy", False)))
+        if act == "create":
+            return sb.create_snapshot(args.get("label", "mcp"))
+        if act == "restore":
+            return sb.restore_snapshot(args["snapshot_id"])
+        return {"snapshots": sb.list_snapshots()}
+    if name == "b2b_semantic_check":
+        if args["action"] == "baseline":
+            return {"baseline": capture_contract_baseline(args["project_root"], args.get("files") or [])}
+        return detect_semantic_conflicts(args["project_root"], args.get("baseline") or {}, rel_files=args.get("files"))
+    if name == "b2b_route_brick":
+        return recommend_brick_model_tier(
+            args["brick"],
+            retry_count=int(args.get("retry_count", 0)),
+            is_merge_wave=bool(args.get("is_merge_wave", False)),
+            budget_ratio=float(args.get("budget_ratio", 0.0)),
+        )
+    if name == "b2b_archive_export":
+        return export_open_archive(
+            args["project_root"],
+            args.get("output_zip_path"),
+            source_host=args.get("source_host", "generic"),
+            redact=bool(args.get("redact", True)),
+            include_release=bool(args.get("include_release", False)),
+        )
+    if name == "b2b_archive_import":
+        if bool(args.get("inspect_only", False)):
+            return inspect_open_archive(args["archive_zip_path"])
+        return import_open_archive(
+            args["archive_zip_path"],
+            args["target_root"],
+            target_host=args.get("target_host", "generic"),
+        )
+    if name == "b2b_emit_hosts":
+        return generate_host_adapters(
+            args["project_root"],
+            hosts=args.get("hosts") or ("all",),
+            project_name=args.get("project_name"),
+            profile=args.get("profile", "standard"),
+            dry_run=bool(args.get("dry_run", False)),
+        )
+    if name == "b2b_replay":
+        if bool(args.get("write_report", False)):
+            return export_replay_report(args["project_root"], up_to_seq=args.get("up_to_seq"))
+        if bool(args.get("compare_live", False)):
+            return compare_replay_with_state(args["project_root"])
+        return replay_ledger(args["project_root"], up_to_seq=args.get("up_to_seq"))
+    if name == "b2b_recipe":
+        act = args["action"]
+        if act == "list":
+            return {"recipes": list_recipes()}
+        if act == "get":
+            return get_recipe(args["recipe_name"])
+        return apply_recipe(
+            args["project_root"],
+            args["recipe_name"],
+            project_name=args.get("project_name"),
+            overwrite=bool(args.get("overwrite", False)),
+        )
+    if name == "b2b_partial_delivery":
+        return build_partial_delivery_report(args["project_root"], reason=args.get("reason", "BUDGET_EXHAUSTED"))
     if name == "b2b_status":
         return _tool_status(args)
     if name == "b2b_event":
@@ -304,15 +817,17 @@ def dispatch_tool(name: str, args: dict[str, Any]) -> dict[str, Any]:
         )
     if name == "b2b_transition":
         rt = LedgerRuntime(args["project_root"])
-        interrupt_before = args.get("interrupt_before")
-        gate_policy = {"interrupt_before": interrupt_before} if interrupt_before else None
+        gate_policy = dict(args.get("gate_policy") or {})
+        if args.get("interrupt_before"):
+            gate_policy["interrupt_before"] = args["interrupt_before"]
         return rt.transition(
             args["brick_id"],
             args["from_state"],
             args["to_state"],
             idempotency_key=args.get("idempotency_key"),
-            gate_policy=gate_policy,
+            gate_policy=gate_policy or None,
             approved=bool(args.get("approved", False)),
+            change_stats=args.get("change_stats"),
         )
     if name == "b2b_verify":
         no_cache = bool(args.get("no_cache", False))
@@ -328,6 +843,9 @@ def dispatch_tool(name: str, args: dict[str, Any]) -> dict[str, Any]:
             force=no_cache,
             protected_hashes=args.get("protected_hashes"),
             owned_paths=args.get("owned_paths"),
+            external_verifiers=args.get("external_verifiers"),
+            test_baseline=args.get("test_baseline"),
+            doc_rules=args.get("doc_rules"),
         )
     if name == "b2b_checkpoint":
         return save_brick_checkpoint(args["project_root"], args["brick_id"])
@@ -351,6 +869,13 @@ def dispatch_tool(name: str, args: dict[str, Any]) -> dict[str, Any]:
             mode=args.get("mode"),
             max_parallel=args.get("max_parallel"),
             auto_handoff=bool(args.get("auto_handoff", False)),
+            prune_cached=bool(args.get("prune_cached", True)),
+        )
+    if name == "b2b_replan_split":
+        return replan_split_brick(
+            args["project_root"],
+            args["brick_id"],
+            args["sub_bricks"],
         )
     if name == "b2b_claim":
         return claim_brick(
@@ -359,8 +884,25 @@ def dispatch_tool(name: str, args: dict[str, Any]) -> dict[str, Any]:
             args["worker_id"],
             ttl_sec=int(args.get("ttl_sec", 1800)),
         )
+    if name == "b2b_merge_wave":
+        return merge_wave(
+            args["project_root"],
+            args["wave_id"],
+            args["brick_ids"],
+            integration_cmd=args.get("integration_cmd"),
+            allow_shell=bool(args.get("allow_shell", False)),
+            origin_sha256=args.get("origin_sha256"),
+            rollback_to_brick=args.get("rollback_to_brick"),
+            run_pre_end_check=bool(args.get("run_pre_end_check", False)),
+        )
     if name == "b2b_project_state":
         return project_state_markdown(args["project_root"])
+    if name == "b2b_export_dashboard":
+        return export_dashboard(
+            args["project_root"],
+            output_path=args.get("output_path"),
+            title=args.get("title"),
+        )
     if name == "b2b_io_slice":
         return slice_input(
             args["project_root"],
@@ -368,6 +910,7 @@ def dispatch_tool(name: str, args: dict[str, Any]) -> dict[str, Any]:
             args["manifest_id"],
             max_chars=int(args.get("max_chars", 8000)),
             overlap_chars=int(args.get("overlap_chars", 200)),
+            mode=args.get("mode", "auto"),
         )
     if name == "b2b_io_next":
         return next_chunk(args["project_root"], args["manifest_id"])
@@ -394,6 +937,10 @@ def dispatch_tool(name: str, args: dict[str, Any]) -> dict[str, Any]:
             planned_retries=int(args.get("planned_retries", 0)),
             max_bytes=int(args.get("max_bytes", 200000)),
             max_retries=int(args.get("max_retries", 5)),
+            planned_tokens=int(args.get("planned_tokens", 0)),
+            max_tokens=args.get("max_tokens"),
+            planned_cost_usd=float(args.get("planned_cost_usd", 0.0)),
+            max_cost_usd=args.get("max_cost_usd"),
         )
     raise KeyError(f"Unknown tool: {name}")
 

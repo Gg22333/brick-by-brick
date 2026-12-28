@@ -1,34 +1,42 @@
 #!/usr/bin/env python3
-"""Zero-dependency DAG Scheduler, TTL Lease Claimer & Mechanical State Projector.
+"""Zero-dependency DAG Scheduler, TTL Lease Claimer, Wave Merge Gate & State Projector.
 
 Provides deterministic scheduling for both single-agent (mode="single") and
 optional parallel/swarm execution (mode="wave") using Python 3 stdlib only:
   - Cycle detection (raises ValueError on cyclic deps)
   - Critical Path Length + Unblock Fan-Out + Priority scoring
   - Non-blocking CASCADE_BLOCKED propagation (one blocked brick never stalls unrelated READY bricks)
-  - Fallback brick rerouting (fallback_of)
+  - Retry Circuit Breaker -> Auto-Fallback (CIRCUIT_OPEN_BLOCKED when retries >= max_retries)
+  - Incremental DAG Cache Pruning (SKIPPED_CACHED when verify_gate input_hash cache hits)
   - Path ownership overlap detection for conflict-free parallel waves
   - Advisory TTL file leases (BRICK_CLAIMED events in .b2b/events.jsonl)
+  - Wave-Level Integration Merge Gate (merge_wave -> ckpt_<wave_id>.zip or Fail-Closed rollback)
   - Mechanical B2B_STATE.projected.md generation (eliminates LLM summary drift)
 """
 
 from __future__ import annotations
 
 import fnmatch
+import hashlib
 import json
 import os
-import posixpath
+import subprocess
+import sys
 import time
 from typing import Any
 
 from context_gateway import build_handoff_package
-from ledger_runtime import LedgerRuntime
+from ledger_runtime import LedgerRuntime, win_safe_replace
+from recovery_engine import recover_project, save_brick_checkpoint
+from routing_advisor import recommend_brick_model_tier
+from semantic_contract import detect_semantic_conflicts
+from verify_gate import _compute_input_hash, _matches_owned_path, _safe_resolve
 
 PLAN_FILENAME = "plan.json"
 PROJECTED_STATE_FILENAME = "B2B_STATE.projected.md"
 
 _DONE_STATES = {"COMMITTED", "COMPLETED", "SKIPPED_CACHED"}
-_BLOCKED_STATES = {"BLOCKED", "PARKED", "FAILED"}
+_BLOCKED_STATES = {"BLOCKED", "PARKED", "FAILED", "CIRCUIT_OPEN_BLOCKED"}
 
 
 def _norm_pattern(pat: str) -> str:
@@ -114,7 +122,7 @@ def save_plan(project_root: str, plan: dict[str, Any]) -> str:
     tmp_path = f"{plan_path}.tmp.{os.getpid()}"
     with open(tmp_path, "w", encoding="utf-8", newline="\n") as f:
         json.dump(plan, f, indent=2, ensure_ascii=False)
-    os.replace(tmp_path, plan_path)
+    win_safe_replace(tmp_path, plan_path)
     return plan_path
 
 
@@ -230,12 +238,70 @@ def _extract_ledger_brick_states(
     return states, retries, active_leases
 
 
+def _has_valid_verify_cache(root: str, brick: dict[str, Any], plan_obj: dict[str, Any]) -> bool:
+    """Check if brick's target_files already have a VERIFIED cache_<hash16>.json hit."""
+    target_files = brick.get("target_files") or []
+    if not target_files:
+        return False
+
+    owned_paths = brick.get("owned_paths")
+    file_hashes: dict[str, str] = {}
+    for rel in target_files:
+        try:
+            resolved = _safe_resolve(root, rel)
+        except ValueError:
+            return False
+        if owned_paths and not _matches_owned_path(rel, owned_paths):
+            return False
+        if not os.path.isfile(resolved) or os.path.getsize(resolved) <= 0:
+            return False
+        with open(resolved, "rb") as f:
+            file_hashes[rel] = hashlib.sha256(f.read()).hexdigest()
+
+    origin_sha256 = brick.get("origin_sha256") or plan_obj.get("origin_sha256")
+    forbid_regex = brick.get("forbid_regex")
+    check_cmd = brick.get("check_cmd")
+    allow_shell = bool(brick.get("allow_shell", False))
+    protected_hashes = brick.get("protected_hashes")
+
+    ev_dir = os.path.join(root, ".b2b", "evidence")
+    candidates = [owned_paths] if owned_paths else []
+    candidates.append(None)
+
+    for cand_owned in candidates:
+        input_hash = _compute_input_hash(
+            origin_sha256,
+            file_hashes,
+            forbid_regex,
+            check_cmd,
+            allow_shell,
+            protected_hashes=protected_hashes,
+            owned_paths=cand_owned,
+        )
+        cache_path = os.path.join(ev_dir, f"cache_{input_hash[:16]}.json")
+        if not os.path.isfile(cache_path):
+            continue
+        try:
+            with open(cache_path, "r", encoding="utf-8") as f:
+                cached = json.load(f)
+            if (
+                cached.get("input_hash") == input_hash
+                and cached.get("verdict") == "VERIFIED"
+                and cached.get("commit_allowed") is True
+            ):
+                return True
+        except Exception:
+            continue
+    return False
+
+
 def evaluate_schedule(
     project_root: str,
     plan: dict[str, Any] | None = None,
     now_ts: float | None = None,
+    prune_cached: bool = True,
 ) -> dict[str, Any]:
-    """Compute effective states, cascade blocks, fallback activations, and ranked READY bricks."""
+    """Compute effective states, circuit-breaker fallbacks, cache pruning, and ranked READY bricks."""
     root = os.path.abspath(project_root)
     plan_obj = load_plan(root, plan=plan)
     bricks = plan_obj.get("bricks") or []
@@ -246,6 +312,22 @@ def evaluate_schedule(
     events = _read_events(events_path)
     ledger_states, retries, active_leases = _extract_ledger_brick_states(events, now_ts=now_ts)
 
+    default_max_retries = int(plan_obj.get("default_max_retries", 2))
+    circuit_open_bricks: set[str] = set()
+    cached_pruned_bricks: set[str] = set()
+
+    for b in bricks:
+        bid = b["id"]
+        raw_st = ledger_states.get(bid, "")
+        if raw_st in _DONE_STATES:
+            continue
+        if prune_cached and raw_st not in ("RUNNING",) and _has_valid_verify_cache(root, b, plan_obj):
+            cached_pruned_bricks.add(bid)
+            continue
+        max_r = int(b.get("max_retries", default_max_retries))
+        if max_r > 0 and retries.get(bid, 0) >= max_r:
+            circuit_open_bricks.add(bid)
+
     # Map primary brick -> list of fallback brick IDs
     fallbacks_for: dict[str, list[str]] = {}
     for b in bricks:
@@ -253,20 +335,23 @@ def evaluate_schedule(
         if fb_of:
             fallbacks_for.setdefault(fb_of, []).append(b["id"])
 
-    # Determine which primary bricks are satisfied (either themselves done or a fallback is done)
+    def is_done_brick(bid: str) -> bool:
+        return (ledger_states.get(bid) in _DONE_STATES) or (bid in cached_pruned_bricks)
+
+    # Determine which primary bricks are satisfied (either themselves done/cached or a fallback is done/cached)
     def is_satisfied(bid: str) -> bool:
-        if ledger_states.get(bid) in _DONE_STATES:
+        if is_done_brick(bid):
             return True
         for fb_id in fallbacks_for.get(bid, []):
-            if ledger_states.get(fb_id) in _DONE_STATES:
+            if is_done_brick(fb_id):
                 return True
         return False
 
-    # Determine which primary bricks are effectively blocked (blocked/failed and no committed fallback)
+    # Determine which primary bricks are effectively blocked (blocked/failed/circuit-open and no committed fallback)
     def is_blocked_primary(bid: str) -> bool:
         if is_satisfied(bid):
             return False
-        return ledger_states.get(bid) in _BLOCKED_STATES
+        return (ledger_states.get(bid) in _BLOCKED_STATES) or (bid in circuit_open_bricks)
 
     effective_states: dict[str, str] = {}
     ready_candidates: list[dict[str, Any]] = []
@@ -279,6 +364,12 @@ def evaluate_schedule(
         if raw_st in _DONE_STATES:
             effective_states[bid] = raw_st
             continue
+        if bid in cached_pruned_bricks:
+            effective_states[bid] = "SKIPPED_CACHED"
+            continue
+        if bid in circuit_open_bricks:
+            effective_states[bid] = "CIRCUIT_OPEN_BLOCKED"
+            continue
         if raw_st == "RUNNING":
             effective_states[bid] = "RUNNING"
             continue
@@ -286,7 +377,7 @@ def evaluate_schedule(
             effective_states[bid] = raw_st
             continue
 
-        # Fallback brick stays STANDBY until its primary brick is BLOCKED/FAILED
+        # Fallback brick stays STANDBY until its primary brick is BLOCKED/FAILED/CIRCUIT_OPEN_BLOCKED
         if fb_of:
             if is_satisfied(fb_of):
                 effective_states[bid] = "SKIPPED_NOT_NEEDED"
@@ -302,11 +393,9 @@ def evaluate_schedule(
         for d in deps:
             if is_satisfied(d):
                 continue
-            # Check if d is directly blocked (and has no ready/running fallback) or transitively blocked
             if is_blocked_primary(d):
-                # If d has an active/ready fallback that hasn't failed, d is pending fallback rather than dead-blocked
                 has_viable_fb = any(
-                    ledger_states.get(fid) not in _BLOCKED_STATES
+                    (ledger_states.get(fid) not in _BLOCKED_STATES) and (fid not in circuit_open_bricks)
                     for fid in fallbacks_for.get(d, [])
                 )
                 if has_viable_fb:
@@ -365,6 +454,8 @@ def evaluate_schedule(
         "ready_ranked": ready_candidates,
         "active_leases": active_leases,
         "retries": retries,
+        "circuit_open": sorted(circuit_open_bricks),
+        "cached_pruned": sorted(cached_pruned_bricks),
         "event_count": len(events),
     }
 
@@ -376,10 +467,11 @@ def plan_next(
     auto_handoff: bool = False,
     plan: dict[str, Any] | None = None,
     now_ts: float | None = None,
+    prune_cached: bool = True,
 ) -> dict[str, Any]:
     """Select the next brick (mode='single') or conflict-free parallel wave (mode='wave')."""
     root = os.path.abspath(project_root)
-    sched = evaluate_schedule(root, plan=plan, now_ts=now_ts)
+    sched = evaluate_schedule(root, plan=plan, now_ts=now_ts, prune_cached=prune_cached)
     eff_mode = (mode or sched["execution_mode"] or "single").lower()
     if eff_mode not in ("single", "wave"):
         raise ValueError(f"Unsupported scheduling mode: {eff_mode}")
@@ -413,6 +505,11 @@ def plan_next(
             continue
 
         entry = dict(cand)
+        entry["routing_hint"] = recommend_brick_model_tier(
+            cand,
+            retry_count=int(cand.get("retries", 0) or 0),
+            is_merge_wave=(eff_mode == "wave" and limit > 1),
+        )
         if auto_handoff:
             ho = build_handoff_package(root, cand["id"], dep_bricks=cand.get("deps") or None)
             entry["handoff_path"] = ho["handoff_path"]
@@ -426,6 +523,8 @@ def plan_next(
         "ready_count": len(sched["ready_ranked"]),
         "effective_states": sched["effective_states"],
         "active_leases": active_leases,
+        "circuit_open": sched["circuit_open"],
+        "cached_pruned": sched["cached_pruned"],
     }
 
 
@@ -489,16 +588,214 @@ def claim_brick(
     }
 
 
+def merge_wave(
+    project_root: str,
+    wave_id: str,
+    brick_ids: list[str],
+    integration_cmd: list[str] | str | None = None,
+    allow_shell: bool = False,
+    origin_sha256: str | None = None,
+    rollback_to_brick: str | None = None,
+    run_pre_end_check: bool = False,
+    contract_baseline: dict[str, dict[str, Any]] | None = None,
+    contract_files: list[str] | None = None,
+) -> dict[str, Any]:
+    """Wave-Level Integration Merge Gate: verify wave bricks + integration tests -> ckpt_<wave_id>.zip or rollback."""
+    root = os.path.abspath(project_root)
+    wid = str(wave_id or "").strip()
+    if not wid:
+        raise ValueError("wave_id must be non-empty")
+    if not brick_ids:
+        raise ValueError("brick_ids must be non-empty")
+
+    rt = LedgerRuntime(root, auto_reconcile=False)
+    chain_ok, chain_count, chain_reason = rt.verify_chain()
+    checks: dict[str, Any] = {
+        "ledger_chain": {"ok": chain_ok, "events": chain_count, "reason": chain_reason}
+    }
+    if not chain_ok:
+        return {
+            "merged": False,
+            "verdict": "WAVE_MERGE_FAILED",
+            "wave_id": wid,
+            "brick_ids": list(brick_ids),
+            "incomplete_bricks": list(brick_ids),
+            "checks": checks,
+            "checkpoint_path": None,
+            "rolled_back": False,
+            "rollback_result": None,
+        }
+
+    all_ok = True
+
+    # Cross-file semantic contract conflict gate (catches breaking API changes across disjoint owned_paths)
+    if contract_baseline is not None:
+        sem_res = detect_semantic_conflicts(root, contract_baseline, rel_files=contract_files)
+        checks["semantic_contracts"] = sem_res
+        if not sem_res["ok"]:
+            all_ok = False
+
+    # Optional ORIGIN_SHA256 verification
+    if origin_sha256:
+        origin_path = os.path.join(root, ".b2b", "B2B_ORIGIN.md")
+        if not os.path.isfile(origin_path):
+            checks["origin_sha256"] = {"ok": False, "exists": False}
+            all_ok = False
+        else:
+            with open(origin_path, "rb") as f:
+                actual_origin = hashlib.sha256(f.read()).hexdigest()[:12]
+            ok_orig = actual_origin == origin_sha256
+            checks["origin_sha256"] = {"ok": ok_orig, "expected": origin_sha256, "actual": actual_origin}
+            if not ok_orig:
+                all_ok = False
+
+    # Verify all bricks in the wave are completed (either in ledger or via valid plan fallback/cache)
+    events = _read_events(rt.events_path)
+    ledger_states, _retries, _leases = _extract_ledger_brick_states(events)
+    effective_states: dict[str, str] = {}
+    plan_path = os.path.join(root, ".b2b", PLAN_FILENAME)
+    if os.path.isfile(plan_path):
+        try:
+            sched = evaluate_schedule(root, prune_cached=True)
+            effective_states = sched["effective_states"]
+        except Exception:
+            effective_states = {}
+
+    incomplete_bricks: list[str] = []
+    for bid in brick_ids:
+        st = effective_states.get(bid) or ledger_states.get(bid, "MISSING")
+        if st not in _DONE_STATES:
+            incomplete_bricks.append(bid)
+    checks["wave_bricks"] = {
+        "ok": len(incomplete_bricks) == 0,
+        "required": list(brick_ids),
+        "incomplete": incomplete_bricks,
+    }
+    if incomplete_bricks:
+        all_ok = False
+
+    # Optional cross-brick integration command (safe allow_shell=False default)
+    if integration_cmd:
+        if isinstance(integration_cmd, (list, tuple)):
+            argv: Any = list(integration_cmd)
+            use_shell = False
+        else:
+            if not allow_shell:
+                checks["integration_cmd"] = {
+                    "ok": False,
+                    "returncode": -1,
+                    "output": "shell execution requires allow_shell=True",
+                }
+                all_ok = False
+                argv = None
+                use_shell = False
+            else:
+                argv = integration_cmd
+                use_shell = True
+        if argv is not None:
+            proc = subprocess.run(argv, shell=use_shell, cwd=root, capture_output=True, text=True, timeout=120)
+            out = (proc.stdout + proc.stderr).strip()[-1000:]
+            ok_cmd = proc.returncode == 0
+            checks["integration_cmd"] = {"ok": ok_cmd, "returncode": proc.returncode, "output": out}
+            if not ok_cmd:
+                all_ok = False
+
+    # Optional pre_end_check cleanliness gate
+    if run_pre_end_check:
+        pre_end_script = os.path.join(
+            os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "scripts", "pre_end_check.py"
+        )
+        if os.path.isfile(pre_end_script):
+            rel_dir = os.path.join(root, "release")
+            scan_target = rel_dir if os.path.isdir(rel_dir) else root
+            proc = subprocess.run(
+                [sys.executable, "-B", pre_end_script, scan_target],
+                cwd=root,
+                capture_output=True,
+                text=True,
+                timeout=60,
+            )
+            ok_pre = proc.returncode == 0
+            checks["pre_end_check"] = {
+                "ok": ok_pre,
+                "returncode": proc.returncode,
+                "output": (proc.stdout + proc.stderr).strip()[-1000:],
+            }
+            if not ok_pre:
+                all_ok = False
+
+    if all_ok:
+        cp = save_brick_checkpoint(root, wid)
+        ev = rt.append_event(
+            "WAVE_MERGED",
+            brick_id=wid,
+            payload={
+                "wave_id": wid,
+                "brick_ids": list(brick_ids),
+                "checkpoint_path": cp["checkpoint_path"],
+                "checks": checks,
+            },
+        )
+        return {
+            "merged": True,
+            "verdict": "WAVE_MERGED",
+            "wave_id": wid,
+            "brick_ids": list(brick_ids),
+            "incomplete_bricks": [],
+            "checks": checks,
+            "checkpoint_path": cp["checkpoint_path"],
+            "event_seq": ev["seq"],
+            "rolled_back": False,
+            "rollback_result": None,
+        }
+
+    ev = rt.append_event(
+        "WAVE_MERGE_FAILED",
+        brick_id=wid,
+        payload={
+            "wave_id": wid,
+            "brick_ids": list(brick_ids),
+            "incomplete_bricks": incomplete_bricks,
+            "checks": checks,
+            "rollback_to_brick": rollback_to_brick or "",
+        },
+    )
+    rollback_res = None
+    rolled_back = False
+    if rollback_to_brick:
+        rollback_res = recover_project(
+            root,
+            expected_origin_sha256=origin_sha256,
+            apply_rollback=True,
+            target_brick=rollback_to_brick,
+        )
+        rolled_back = bool(rollback_res.get("rolled_back"))
+
+    return {
+        "merged": False,
+        "verdict": "WAVE_MERGE_FAILED",
+        "wave_id": wid,
+        "brick_ids": list(brick_ids),
+        "incomplete_bricks": incomplete_bricks,
+        "checks": checks,
+        "checkpoint_path": None,
+        "event_seq": ev["seq"],
+        "rolled_back": rolled_back,
+        "rollback_result": rollback_res,
+    }
+
+
 def project_state_markdown(
     project_root: str,
     plan: dict[str, Any] | None = None,
     now_ts: float | None = None,
+    prune_cached: bool = True,
 ) -> dict[str, Any]:
     """Mechanically project B2B_STATE.projected.md from ledger + plan (zero LLM rewriting)."""
     root = os.path.abspath(project_root)
     rt = LedgerRuntime(root, auto_reconcile=False)
     chain_ok, chain_count, chain_reason = rt.verify_chain()
-    sched = evaluate_schedule(root, plan=plan, now_ts=now_ts)
+    sched = evaluate_schedule(root, plan=plan, now_ts=now_ts, prune_cached=prune_cached)
     eff = sched["effective_states"]
 
     committed = sorted(k for k, v in eff.items() if v in _DONE_STATES)
@@ -520,6 +817,8 @@ def project_state_markdown(
         f"- READY_RANKED: {', '.join(ready) if ready else 'NONE'}",
         f"- BLOCKED: {', '.join(blocked) if blocked else 'NONE'}",
         f"- CASCADE_BLOCKED: {', '.join(cascade) if cascade else 'NONE'}",
+        f"- CIRCUIT_OPEN: {', '.join(sched['circuit_open']) if sched['circuit_open'] else 'NONE'}",
+        f"- CACHED_PRUNED: {', '.join(sched['cached_pruned']) if sched['cached_pruned'] else 'NONE'}",
         "",
         "## ACTIVE_LEASES",
     ]
@@ -537,7 +836,7 @@ def project_state_markdown(
     tmp_path = f"{out_path}.tmp.{os.getpid()}"
     with open(tmp_path, "w", encoding="utf-8", newline="\n") as f:
         f.write(content)
-    os.replace(tmp_path, out_path)
+    win_safe_replace(tmp_path, out_path)
 
     return {
         "projected_path": out_path,
@@ -546,5 +845,293 @@ def project_state_markdown(
         "ready_ranked": ready,
         "blocked": blocked,
         "cascade_blocked": cascade,
+        "circuit_open": sched["circuit_open"],
+        "cached_pruned": sched["cached_pruned"],
         "markdown": content,
+    }
+
+
+def replan_split_brick(
+    project_root: str,
+    brick_id: str,
+    sub_bricks: list[dict[str, Any]],
+    plan: dict[str, Any] | None = None,
+) -> dict[str, Any]:
+    """Dynamic Replan: split an oversized/over-budget brick into sub-bricks preserving deps & owned_paths."""
+    if not sub_bricks or len(sub_bricks) < 2:
+        raise ValueError("sub_bricks must contain at least 2 sub-brick definitions")
+    root = os.path.abspath(project_root)
+    plan_obj = load_plan(root, plan=plan)
+    bricks = list(plan_obj.get("bricks") or [])
+    by_id = _validate_dag(bricks)
+    if brick_id not in by_id:
+        raise ValueError(f"Unknown brick_id to split: {brick_id}")
+
+    orig = by_id[brick_id]
+    orig_deps = list(orig.get("deps") or [])
+    orig_paths = list(orig.get("owned_paths") or [])
+    orig_priority = int(orig.get("priority", 1))
+    orig_access = orig.get("access", "rw")
+
+    new_subs: list[dict[str, Any]] = []
+    sub_ids: list[str] = []
+    for idx, raw_sub in enumerate(sub_bricks):
+        sub = dict(raw_sub)
+        sid = str(sub.get("id", "")).strip()
+        if not sid:
+            raise ValueError("Each sub-brick must define a non-empty 'id'")
+        sub_ids.append(sid)
+        if "owned_paths" not in sub or not sub["owned_paths"]:
+            sub["owned_paths"] = list(orig_paths)
+        if "priority" not in sub:
+            sub["priority"] = orig_priority
+        if "access" not in sub:
+            sub["access"] = orig_access
+        if "deps" not in sub:
+            sub["deps"] = list(orig_deps) if idx == 0 else [sub_ids[idx - 1]]
+        new_subs.append(sub)
+
+    tail_id = sub_ids[-1]
+    updated_bricks: list[dict[str, Any]] = []
+    for b in bricks:
+        if b["id"] == brick_id:
+            updated_bricks.extend(new_subs)
+            continue
+        nb = dict(b)
+        if brick_id in (nb.get("deps") or []):
+            nb["deps"] = [tail_id if d == brick_id else d for d in nb["deps"]]
+        if nb.get("fallback_of") == brick_id:
+            nb["fallback_of"] = tail_id
+        updated_bricks.append(nb)
+
+    # Validate DAG integrity before persisting
+    _validate_dag(updated_bricks)
+    new_plan = dict(plan_obj)
+    new_plan["bricks"] = updated_bricks
+    plan_path = save_plan(root, new_plan)
+
+    rt = LedgerRuntime(root)
+    ev = rt.append_event(
+        "BRICK_REPLANNED",
+        brick_id=brick_id,
+        payload={
+            "replaced_brick": brick_id,
+            "sub_brick_ids": sub_ids,
+            "tail_brick_id": tail_id,
+        },
+    )
+    return {
+        "replanned": True,
+        "replaced_brick": brick_id,
+        "sub_brick_ids": sub_ids,
+        "tail_brick_id": tail_id,
+        "plan_path": plan_path,
+        "event_seq": ev["seq"],
+    }
+
+
+def evaluate_meta_lineage(
+    project_root: str,
+    upstream_hashes: dict[str, str],
+    plan: dict[str, Any] | None = None,
+) -> dict[str, Any]:
+    """Cross-Repo Asset Lineage: detect bricks invalidated by upstream contract/artifact hash changes."""
+    root = os.path.abspath(project_root)
+    plan_obj = load_plan(root, plan=plan)
+    bricks = plan_obj.get("bricks") or []
+    by_id = _validate_dag(bricks)
+
+    children: dict[str, list[str]] = {bid: [] for bid in by_id}
+    for bid, b in by_id.items():
+        for dep in b.get("deps") or []:
+            children[dep].append(bid)
+
+    directly_stale: list[dict[str, Any]] = []
+    stale_set: set[str] = set()
+    for b in bricks:
+        bid = b["id"]
+        up_deps = b.get("upstream_deps") or {}
+        if not isinstance(up_deps, dict):
+            continue
+        mismatches = []
+        for up_name, expected_sha in sorted(up_deps.items()):
+            actual_sha = str(upstream_hashes.get(up_name, "")).strip()
+            exp_clean = str(expected_sha).strip()
+            if not actual_sha or not actual_sha.startswith(exp_clean):
+                mismatches.append({"upstream": up_name, "expected": exp_clean, "actual": actual_sha})
+        if mismatches:
+            stale_set.add(bid)
+            directly_stale.append({"brick_id": bid, "mismatches": mismatches})
+
+    # Propagate invalidation transitively downstream
+    invalidated: set[str] = set(stale_set)
+    queue = list(stale_set)
+    while queue:
+        cur = queue.pop(0)
+        for ch in children.get(cur, []):
+            if ch not in invalidated:
+                invalidated.add(ch)
+                queue.append(ch)
+
+    return {
+        "in_sync": len(stale_set) == 0,
+        "directly_stale": directly_stale,
+        "invalidated_bricks": sorted(invalidated),
+    }
+
+
+def delta_replan_on_amend(
+    project_root: str,
+    changed_brick_ids: list[str],
+    reason: str = "",
+    new_origin_sha256: str | None = None,
+) -> dict[str, Any]:
+    """Incremental impact analysis after [B2B:ORIGIN:AMEND].
+
+    Computes the transitive downstream closure of `changed_brick_ids` in the DAG,
+    invalidates only affected bricks back to READY, and preserves all unaffected
+    COMMITTED/COMPLETED bricks untouched.
+    """
+    root = os.path.abspath(project_root)
+    plan = load_plan(root)
+    bricks = plan.get("bricks") or []
+    brick_map = {str(b["id"]): b for b in bricks if b.get("id")}
+
+    seeds = [str(bid) for bid in changed_brick_ids if str(bid) in brick_map]
+    unknown = [str(bid) for bid in changed_brick_ids if str(bid) not in brick_map]
+    if unknown:
+        raise ValueError(f"Unknown brick_id(s) for delta_replan: {unknown}")
+
+    # Build parent -> children adjacency list
+    children: dict[str, list[str]] = {bid: [] for bid in brick_map}
+    for bid, b in brick_map.items():
+        for dep in b.get("deps") or []:
+            dep_s = str(dep)
+            if dep_s in children:
+                children[dep_s].append(bid)
+
+    affected: set[str] = set()
+    queue = list(seeds)
+    while queue:
+        cur = queue.pop(0)
+        if cur in affected:
+            continue
+        affected.add(cur)
+        for nxt in children.get(cur, []):
+            if nxt not in affected:
+                queue.append(nxt)
+
+    rt = LedgerRuntime(root)
+    cur_states: dict[str, str] = {}
+    if os.path.isfile(rt.events_path):
+        with open(rt.events_path, "r", encoding="utf-8") as _ef:
+            for _ln in _ef:
+                _ln = _ln.strip()
+                if not _ln:
+                    continue
+                _rec = json.loads(_ln)
+                if _rec.get("state_to") and _rec.get("brick_id"):
+                    cur_states[str(_rec["brick_id"])] = str(_rec["state_to"])
+
+    invalidated: list[str] = []
+    preserved: list[str] = []
+    for bid in brick_map:
+        st = cur_states.get(bid, "READY")
+        if bid in affected:
+            if st != "READY":
+                rt.append_event(
+                    "STATE_TRANSITION",
+                    brick_id=bid,
+                    state_from=st,
+                    state_to="READY",
+                    payload={"delta_replan_invalidated": True, "reason": reason or "ORIGIN_AMEND"},
+                )
+            invalidated.append(bid)
+        elif st in ("COMMITTED", "COMPLETED"):
+            preserved.append(bid)
+
+    if new_origin_sha256:
+        plan["origin_sha256"] = str(new_origin_sha256).strip()[:12]
+        save_plan(root, plan)
+
+    ev = rt.append_event(
+        "ORIGIN_AMENDED_DELTA_REPLAN",
+        brick_id="GLOBAL",
+        payload={
+            "changed_bricks": sorted(seeds),
+            "invalidated_bricks": sorted(invalidated),
+            "preserved_bricks": sorted(preserved),
+            "reason": reason,
+            "new_origin_sha256": plan.get("origin_sha256", ""),
+        },
+    )
+    return {
+        "changed_bricks": sorted(seeds),
+        "invalidated_bricks": sorted(invalidated),
+        "preserved_bricks": sorted(preserved),
+        "origin_sha256": plan.get("origin_sha256", ""),
+        "event_seq": ev["seq"],
+    }
+
+
+def build_partial_delivery_report(
+    project_root: str,
+    reason: str = "BUDGET_EXHAUSTED",
+    plan: dict[str, Any] | None = None,
+) -> dict[str, Any]:
+    """Graceful degradation: seal a clean partial delivery separating verified bricks from blocked ones."""
+    root = os.path.abspath(project_root)
+    rt = LedgerRuntime(root, auto_reconcile=False)
+    chain_ok, chain_count, chain_reason = rt.verify_chain()
+    plan_obj = plan or load_plan(root)
+    sched = evaluate_schedule(root, plan=plan_obj, prune_cached=True)
+    eff = sched["effective_states"]
+
+    verified_deliverable: list[str] = []
+    isolated_incomplete: list[str] = []
+    for b in plan_obj.get("bricks") or []:
+        bid = str(b.get("id", ""))
+        st = eff.get(bid, "READY")
+        if st in ("COMMITTED", "COMPLETED", "SKIPPED_CACHED"):
+            verified_deliverable.append(bid)
+        else:
+            isolated_incomplete.append(bid)
+
+    report_path = os.path.join(root, ".b2b", "PARTIAL_DELIVERY.md")
+    lines = [
+        f"# B2B Partial Delivery Report ({plan_obj.get('project_name', os.path.basename(root))})",
+        "",
+        f"- **Reason**: `{reason}`",
+        f"- **Ledger Integrity**: `chain_ok={chain_ok}` ({chain_count} events)",
+        f"- **Verified & Shippable Bricks ({len(verified_deliverable)})**: {', '.join(verified_deliverable) or 'NONE'}",
+        f"- **Isolated Incomplete / Blocked Bricks ({len(isolated_incomplete)})**: {', '.join(isolated_incomplete) or 'NONE'}",
+        "",
+        "## Resume Command",
+        "```bash",
+        "python3 runtime/b2b_runtime.py plan-next --root .",
+        "```",
+    ]
+    tmp = f"{report_path}.tmp.{os.getpid()}"
+    with open(tmp, "w", encoding="utf-8", newline="\n") as f:
+        f.write("\n".join(lines) + "\n")
+    win_safe_replace(tmp, report_path)
+
+    ev = rt.append_event(
+        "PARTIAL_DELIVERY_SEALED",
+        brick_id="GLOBAL",
+        payload={
+            "reason": reason,
+            "verified_deliverable_bricks": verified_deliverable,
+            "isolated_incomplete_bricks": isolated_incomplete,
+            "chain_ok": chain_ok,
+        },
+    )
+    return {
+        "reason": reason,
+        "chain_ok": chain_ok,
+        "chain_reason": chain_reason,
+        "verified_deliverable_bricks": verified_deliverable,
+        "isolated_incomplete_bricks": isolated_incomplete,
+        "report_path": report_path,
+        "event_seq": ev["seq"],
     }

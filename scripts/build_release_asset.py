@@ -97,7 +97,7 @@ def build_archive(root: str, tag: str, output_dir: str) -> tuple[str, str]:
 
 def main() -> int:
     parser = argparse.ArgumentParser(description="Build brick-by-brick release assets")
-    parser.add_argument("--tag", required=True, help="Release tag, for example v2.4.0")
+    parser.add_argument("--tag", required=True, help="Release tag, for example v3.0.0")
     parser.add_argument("--output-dir", default="dist", help="Directory for zip and SHA256SUMS.txt")
     parser.add_argument(
         "--root",

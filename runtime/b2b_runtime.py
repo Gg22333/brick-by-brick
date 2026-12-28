@@ -8,7 +8,16 @@ from ledger_runtime import LedgerRuntime
 from verify_gate import verify_brick
 from recovery_engine import recover_project, save_brick_checkpoint
 from context_gateway import build_handoff_package
-from scheduler import claim_brick, plan_next, project_state_markdown
+from scheduler import (
+    build_partial_delivery_report,
+    claim_brick,
+    delta_replan_on_amend,
+    evaluate_meta_lineage,
+    merge_wave,
+    plan_next,
+    project_state_markdown,
+    replan_split_brick,
+)
 from io_chunker import (
     check_budget_admission,
     commit_chunk_output,
@@ -16,11 +25,141 @@ from io_chunker import (
     reduce_outputs,
     slice_input,
 )
+from memory_engine import StdlibMemoryBackend
+from snapshot_backend import get_snapshot_backend
+from open_archive import export_open_archive, import_open_archive, inspect_open_archive
+from host_adapters import generate_host_adapters, list_supported_hosts
+from replay_engine import compare_replay_with_state, export_replay_report, replay_ledger
+from recipes import apply_recipe, list_recipes
+from profile_config import load_profile_config
+from project_init import adopt_project, emit_agents_md, init_project
+from dashboard_export import export_dashboard
 
 
 def main():
     p = argparse.ArgumentParser(prog="b2b_runtime")
     sub = p.add_subparsers(dest="cmd", required=True)
+
+    p_init = sub.add_parser("init")
+    p_init.add_argument("root")
+    p_init.add_argument("--name", default=None)
+    p_init.add_argument("--mode", choices=["single", "wave"], default="single")
+    p_init.add_argument("--install-hooks", action="store_true")
+    p_init.add_argument("--force", action="store_true")
+    p_init.add_argument("--profile", choices=["lite", "standard", "pro"], default="lite")
+    p_init.add_argument("--emit-agents-md", action="store_true")
+
+    p_adopt = sub.add_parser("adopt", help="Mid-flight takeover for an existing workspace")
+    p_adopt.add_argument("--root", required=True)
+    p_adopt.add_argument("--name", default=None)
+    p_adopt.add_argument("--goal", default="")
+    p_adopt.add_argument("--mode", choices=["single", "wave"], default="single")
+    p_adopt.add_argument("--profile", choices=["lite", "standard", "pro"], default="lite")
+    p_adopt.add_argument("--emit-agents-md", action="store_true")
+    p_adopt.add_argument("--force", action="store_true")
+
+    p_delta = sub.add_parser("delta-replan", help="Selective DAG invalidation after ORIGIN amend")
+    p_delta.add_argument("--root", required=True)
+    p_delta.add_argument("--changed", nargs="+", required=True)
+    p_delta.add_argument("--reason", default="")
+    p_delta.add_argument("--origin-sha256", default=None)
+
+    p_agents = sub.add_parser("emit-agents-md", help="Generate cross-host AGENTS.md")
+    p_agents.add_argument("--root", required=True)
+    p_agents.add_argument("--name", default=None)
+    p_agents.add_argument("--profile", choices=["lite", "standard", "pro"], default="lite")
+    p_agents.add_argument("--force", action="store_true")
+
+    p_prof = sub.add_parser("profile-config", help="Show active Lite/Standard/Pro profile config")
+    p_prof.add_argument("--root", required=True)
+
+    p_mw = sub.add_parser("mem-write", help="Mode C: write bi-temporal fact with 3-tier epistemic gate")
+    p_mw.add_argument("--root", required=True)
+    p_mw.add_argument("--subject", required=True)
+    p_mw.add_argument("--predicate", required=True)
+    p_mw.add_argument("--value", required=True)
+    p_mw.add_argument("--tier", choices=["CONFIRMED", "INFERRED", "HYPOTHETICAL"], default="CONFIRMED")
+    p_mw.add_argument("--turn", type=int, default=0)
+    p_mw.add_argument("--keywords", nargs="*", default=[])
+    p_mw.add_argument("--inclusion-group", default=None)
+
+    p_mc = sub.add_parser("mem-confirm", help="Mode C: promote INFERRED fact to CONFIRMED")
+    p_mc.add_argument("--root", required=True)
+    p_mc.add_argument("--fact-id", required=True)
+    p_mc.add_argument("--turn", type=int, default=0)
+
+    p_mr = sub.add_parser("mem-retrieve", help="Mode C: zero-embedding BM25+alias+1-hop memory retrieval")
+    p_mr.add_argument("--root", required=True)
+    p_mr.add_argument("--messages", nargs="+", required=True)
+    p_mr.add_argument("--scan-depth", type=int, default=3)
+    p_mr.add_argument("--max-items", type=int, default=5)
+    p_mr.add_argument("--max-chars", type=int, default=1500)
+
+    p_mt = sub.add_parser("mem-thread", help="Mode C: push or pop conversation thread stack")
+    p_mt.add_argument("--root", required=True)
+    p_mt.add_argument("--action", choices=["push", "pop", "show"], required=True)
+    p_mt.add_argument("--topic", default="")
+    p_mt.add_argument("--anchor", default="")
+    p_mt.add_argument("--turn", type=int, default=0)
+
+    p_ml = sub.add_parser("mem-lesson", help="Mode C: record cross-task lesson to .b2b/lessons.md")
+    p_ml.add_argument("--root", required=True)
+    p_ml.add_argument("--rule", required=True)
+    p_ml.add_argument("--context", default="")
+    p_ml.add_argument("--tags", nargs="*", default=[])
+
+    p_ma = sub.add_parser("mem-anchor", help="Mode C: render deterministic near-end re-anchor block")
+    p_ma.add_argument("--root", required=True)
+    p_ma.add_argument("--messages", nargs="+", required=True)
+    p_ma.add_argument("--turn", type=int, default=0)
+    p_ma.add_argument("--interval", type=int, default=8)
+    p_ma.add_argument("--correction", action="store_true")
+    p_ma.add_argument("--post-compaction", action="store_true")
+
+    p_sc = sub.add_parser("snapshot-create", help="Create optimistic rollback snapshot capsule")
+    p_sc.add_argument("--root", required=True)
+    p_sc.add_argument("--label", default="manual")
+    p_sc.add_argument("--heavy", action="store_true")
+
+    p_sr = sub.add_parser("snapshot-restore", help="Restore workspace from rollback snapshot capsule")
+    p_sr.add_argument("--root", required=True)
+    p_sr.add_argument("--snapshot-id", required=True)
+
+    p_ae = sub.add_parser("archive-export", help="Export portable v3.0 Open Archive (.b2b-archive.zip)")
+    p_ae.add_argument("--root", default=".")
+    p_ae.add_argument("--output", default=None)
+    p_ae.add_argument("--source-host", default="generic")
+    p_ae.add_argument("--no-redact", action="store_true")
+    p_ae.add_argument("--include-release", action="store_true")
+
+    p_ai = sub.add_parser("archive-import", help="Import & verify portable v3.0 Open Archive")
+    p_ai.add_argument("--archive", required=True)
+    p_ai.add_argument("--root", default=".")
+    p_ai.add_argument("--target-host", default="generic")
+
+    p_eh = sub.add_parser("emit-hosts", help="Generate multi-host adapter configs")
+    p_eh.add_argument("--root", default=".")
+    p_eh.add_argument("--hosts", default="all")
+    p_eh.add_argument("--project-name", default=None)
+    p_eh.add_argument("--profile", default="standard")
+    p_eh.add_argument("--dry-run", action="store_true")
+
+    p_rp = sub.add_parser("replay", help="Offline deterministic ledger replay")
+    p_rp.add_argument("--root", default=".")
+    p_rp.add_argument("--up-to-seq", type=int, default=None)
+    p_rp.add_argument("--write-report", action="store_true")
+
+    sub.add_parser("recipe-list", help="List available scenario recipes")
+
+    p_ra = sub.add_parser("recipe-apply", help="Apply a scenario recipe to initialize workspace")
+    p_ra.add_argument("--root", default=".")
+    p_ra.add_argument("--recipe", required=True)
+    p_ra.add_argument("--project-name", default=None)
+    p_ra.add_argument("--overwrite", action="store_true")
+
+    p_pd = sub.add_parser("partial-delivery", help="Seal graceful degradation partial delivery report")
+    p_pd.add_argument("--root", required=True)
+    p_pd.add_argument("--reason", default="BUDGET_EXHAUSTED")
 
     p_ev = sub.add_parser("event")
     p_ev.add_argument("root")
@@ -37,6 +176,10 @@ def main():
     p_tr.add_argument("--to-state", required=True)
     p_tr.add_argument("--idempotency-key", default=None)
     p_tr.add_argument("--interrupt-before", nargs="*", default=None)
+    p_tr.add_argument("--max-lines-changed", type=int, default=None)
+    p_tr.add_argument("--block-deletions", action="store_true")
+    p_tr.add_argument("--protected-prefixes", nargs="*", default=None)
+    p_tr.add_argument("--change-stats-json", default=None)
     p_tr.add_argument("--approved", action="store_true")
 
     p_rb = sub.add_parser("rebuild")
@@ -53,6 +196,7 @@ def main():
     p_vf.add_argument("--no-cache", action="store_true")
     p_vf.add_argument("--owned-paths", nargs="*", default=None)
     p_vf.add_argument("--protected-hashes-json", default=None)
+    p_vf.add_argument("--external-verifiers-json", default=None)
 
     p_cp = sub.add_parser("checkpoint")
     p_cp.add_argument("root")
@@ -75,6 +219,7 @@ def main():
     p_pn.add_argument("--mode", choices=["single", "wave"], default=None)
     p_pn.add_argument("--max-parallel", type=int, default=None)
     p_pn.add_argument("--auto-handoff", action="store_true")
+    p_pn.add_argument("--no-prune-cached", action="store_true")
 
     p_cl = sub.add_parser("claim")
     p_cl.add_argument("root")
@@ -82,8 +227,32 @@ def main():
     p_cl.add_argument("--worker", required=True)
     p_cl.add_argument("--ttl-sec", type=int, default=1800)
 
+    p_mw = sub.add_parser("merge-wave")
+    p_mw.add_argument("root")
+    p_mw.add_argument("--wave-id", required=True)
+    p_mw.add_argument("--bricks", nargs="+", required=True)
+    p_mw.add_argument("--integration-cmd", default=None)
+    p_mw.add_argument("--allow-shell", action="store_true")
+    p_mw.add_argument("--origin-sha256", default=None)
+    p_mw.add_argument("--rollback-to", default=None)
+    p_mw.add_argument("--pre-end-check", action="store_true")
+
+    p_rp = sub.add_parser("replan-split")
+    p_rp.add_argument("root")
+    p_rp.add_argument("--brick", required=True)
+    p_rp.add_argument("--sub-bricks-json", required=True)
+
+    p_ml = sub.add_parser("meta-lineage")
+    p_ml.add_argument("root")
+    p_ml.add_argument("--upstream-hashes-json", required=True)
+
     p_ps = sub.add_parser("project-state")
     p_ps.add_argument("root")
+
+    p_db = sub.add_parser("export-dashboard")
+    p_db.add_argument("root")
+    p_db.add_argument("--output", default=None)
+    p_db.add_argument("--title", default=None)
 
     p_is = sub.add_parser("io-slice")
     p_is.add_argument("root")
@@ -91,6 +260,7 @@ def main():
     p_is.add_argument("--manifest", required=True)
     p_is.add_argument("--max-chars", type=int, default=8000)
     p_is.add_argument("--overlap", type=int, default=200)
+    p_is.add_argument("--mode", choices=["auto", "text", "jsonl", "csv", "log"], default="auto")
 
     p_in = sub.add_parser("io-next")
     p_in.add_argument("root")
@@ -116,9 +286,136 @@ def main():
     p_bg.add_argument("--planned-retries", type=int, default=0)
     p_bg.add_argument("--max-bytes", type=int, default=200000)
     p_bg.add_argument("--max-retries", type=int, default=5)
+    p_bg.add_argument("--planned-tokens", type=int, default=0)
+    p_bg.add_argument("--max-tokens", type=int, default=None)
+    p_bg.add_argument("--planned-cost-usd", type=float, default=0.0)
+    p_bg.add_argument("--max-cost-usd", type=float, default=None)
 
     args = p.parse_args()
-    if args.cmd == "event":
+    if args.cmd == "init":
+        rec = init_project(
+            args.root,
+            project_name=args.name,
+            execution_mode=args.mode,
+            install_hooks=args.install_hooks,
+            force=args.force,
+            profile=args.profile,
+            emit_agents_md_flag=args.emit_agents_md,
+        )
+        print(json.dumps(rec, ensure_ascii=False))
+    elif args.cmd == "adopt":
+        rec = adopt_project(
+            args.root,
+            project_name=args.name,
+            goal_summary=args.goal,
+            execution_mode=args.mode,
+            profile=args.profile,
+            emit_agents_md_flag=args.emit_agents_md,
+            force=args.force,
+        )
+        print(json.dumps(rec, ensure_ascii=False))
+    elif args.cmd == "delta-replan":
+        rec = delta_replan_on_amend(
+            args.root,
+            args.changed,
+            reason=args.reason,
+            new_origin_sha256=args.origin_sha256,
+        )
+        print(json.dumps(rec, ensure_ascii=False))
+    elif args.cmd == "emit-agents-md":
+        rec = emit_agents_md(
+            args.root,
+            project_name=args.name,
+            profile=args.profile,
+            force=args.force,
+        )
+        print(json.dumps(rec, ensure_ascii=False))
+    elif args.cmd == "profile-config":
+        rec = load_profile_config(args.root)
+        print(json.dumps(rec, ensure_ascii=False))
+    elif args.cmd == "mem-write":
+        mem = StdlibMemoryBackend(args.root)
+        rec = mem.write_fact(
+            args.subject, args.predicate, args.value,
+            tier=args.tier, source_turn=args.turn,
+            keywords=args.keywords, inclusion_group=args.inclusion_group,
+        )
+        print(json.dumps(rec, ensure_ascii=False))
+    elif args.cmd == "mem-confirm":
+        mem = StdlibMemoryBackend(args.root)
+        rec = mem.confirm_fact(args.fact_id, source_turn=args.turn)
+        print(json.dumps(rec, ensure_ascii=False))
+    elif args.cmd == "mem-retrieve":
+        mem = StdlibMemoryBackend(args.root)
+        rec = mem.retrieve(args.messages, scan_depth=args.scan_depth, max_items=args.max_items, max_chars=args.max_chars)
+        print(json.dumps(rec, ensure_ascii=False))
+    elif args.cmd == "mem-thread":
+        mem = StdlibMemoryBackend(args.root)
+        if args.action == "push":
+            rec = mem.push_thread(args.topic, anchor_summary=args.anchor, turn_num=args.turn)
+        elif args.action == "pop":
+            rec = mem.pop_thread()
+        else:
+            rec = mem.load_session_state()
+        print(json.dumps(rec, ensure_ascii=False))
+    elif args.cmd == "mem-lesson":
+        mem = StdlibMemoryBackend(args.root)
+        rec = mem.record_lesson(args.rule, context=args.context, tags=args.tags)
+        print(json.dumps(rec, ensure_ascii=False))
+    elif args.cmd == "mem-anchor":
+        mem = StdlibMemoryBackend(args.root)
+        rec = mem.render_near_end_anchor(
+            args.messages, turn_num=args.turn, reanchor_interval=args.interval,
+            correction_detected=args.correction, post_compaction=args.post_compaction,
+        )
+        print(json.dumps(rec, ensure_ascii=False))
+    elif args.cmd == "snapshot-create":
+        sb = get_snapshot_backend(args.root, prefer_heavy=args.heavy)
+        print(json.dumps(sb.create_snapshot(args.label), ensure_ascii=False))
+    elif args.cmd == "snapshot-restore":
+        sb = get_snapshot_backend(args.root, prefer_heavy=False)
+        print(json.dumps(sb.restore_snapshot(args.snapshot_id), ensure_ascii=False))
+    elif args.cmd == "archive-export":
+        rec = export_open_archive(
+            args.root,
+            args.output,
+            source_host=args.source_host,
+            redact=not args.no_redact,
+            include_release=args.include_release,
+        )
+        print(json.dumps(rec, ensure_ascii=False))
+    elif args.cmd == "archive-import":
+        rec = import_open_archive(args.archive, args.root, target_host=args.target_host)
+        print(json.dumps(rec, ensure_ascii=False))
+    elif args.cmd == "emit-hosts":
+        hosts = [h.strip() for h in args.hosts.split(",") if h.strip()]
+        rec = generate_host_adapters(
+            args.root,
+            hosts=hosts,
+            project_name=args.project_name,
+            profile=args.profile,
+            dry_run=args.dry_run,
+        )
+        print(json.dumps(rec, ensure_ascii=False))
+    elif args.cmd == "replay":
+        if args.write_report:
+            rec = export_replay_report(args.root, up_to_seq=args.up_to_seq)
+        else:
+            rec = replay_ledger(args.root, up_to_seq=args.up_to_seq)
+        print(json.dumps(rec, ensure_ascii=False))
+    elif args.cmd == "recipe-list":
+        print(json.dumps(list_recipes(), ensure_ascii=False))
+    elif args.cmd == "recipe-apply":
+        rec = apply_recipe(
+            args.root,
+            args.recipe,
+            project_name=args.project_name,
+            overwrite=args.overwrite,
+        )
+        print(json.dumps(rec, ensure_ascii=False))
+    elif args.cmd == "partial-delivery":
+        print(json.dumps(build_partial_delivery_report(args.root, reason=args.reason), ensure_ascii=False))
+    elif args.cmd == "event":
         rt = LedgerRuntime(args.root)
         rec = rt.append_event(
             args.type,
@@ -130,14 +427,24 @@ def main():
         print(json.dumps(rec, ensure_ascii=False))
     elif args.cmd == "transition":
         rt = LedgerRuntime(args.root)
-        gate_policy = {"interrupt_before": args.interrupt_before} if args.interrupt_before else None
+        gate_policy = {}
+        if args.interrupt_before:
+            gate_policy["interrupt_before"] = args.interrupt_before
+        if args.max_lines_changed is not None:
+            gate_policy["max_lines_changed"] = args.max_lines_changed
+        if args.block_deletions:
+            gate_policy["block_deletions"] = True
+        if args.protected_prefixes:
+            gate_policy["protected_prefixes"] = args.protected_prefixes
+        change_stats = json.loads(args.change_stats_json) if args.change_stats_json else None
         rec = rt.transition(
             args.brick,
             args.from_state,
             args.to_state,
             idempotency_key=args.idempotency_key,
-            gate_policy=gate_policy,
+            gate_policy=gate_policy or None,
             approved=args.approved,
+            change_stats=change_stats,
         )
         print(json.dumps(rec, ensure_ascii=False))
         if rec.get("gate_paused"):
@@ -148,6 +455,7 @@ def main():
         print(f"REBUILT_EVENTS={n}")
     elif args.cmd == "verify":
         protected = json.loads(args.protected_hashes_json) if args.protected_hashes_json else None
+        ext_verifiers = json.loads(args.external_verifiers_json) if args.external_verifiers_json else None
         rec = verify_brick(
             args.root,
             args.brick,
@@ -160,6 +468,7 @@ def main():
             force=args.no_cache,
             protected_hashes=protected,
             owned_paths=args.owned_paths,
+            external_verifiers=ext_verifiers,
         )
         print(json.dumps(rec, ensure_ascii=False))
         sys.exit(0 if rec["commit_allowed"] else 2)
@@ -188,6 +497,7 @@ def main():
             mode=args.mode,
             max_parallel=args.max_parallel,
             auto_handoff=args.auto_handoff,
+            prune_cached=not args.no_prune_cached,
         )
         print(json.dumps(rec, ensure_ascii=False))
     elif args.cmd == "claim":
@@ -200,8 +510,38 @@ def main():
         print(json.dumps(rec, ensure_ascii=False))
         if not rec["granted"]:
             sys.exit(4)
+    elif args.cmd == "merge-wave":
+        rec = merge_wave(
+            args.root,
+            args.wave_id,
+            args.bricks,
+            integration_cmd=args.integration_cmd,
+            allow_shell=args.allow_shell,
+            origin_sha256=args.origin_sha256,
+            rollback_to_brick=args.rollback_to,
+            run_pre_end_check=args.pre_end_check,
+        )
+        print(json.dumps(rec, ensure_ascii=False))
+        if not rec["merged"]:
+            sys.exit(6)
+    elif args.cmd == "replan-split":
+        rec = replan_split_brick(
+            args.root,
+            args.brick,
+            json.loads(args.sub_bricks_json),
+        )
+        print(json.dumps(rec, ensure_ascii=False))
+    elif args.cmd == "meta-lineage":
+        rec = evaluate_meta_lineage(
+            args.root,
+            json.loads(args.upstream_hashes_json),
+        )
+        print(json.dumps(rec, ensure_ascii=False))
     elif args.cmd == "project-state":
         rec = project_state_markdown(args.root)
+        print(json.dumps(rec, ensure_ascii=False))
+    elif args.cmd == "export-dashboard":
+        rec = export_dashboard(args.root, output_path=args.output, title=args.title)
         print(json.dumps(rec, ensure_ascii=False))
     elif args.cmd == "io-slice":
         rec = slice_input(
@@ -210,6 +550,7 @@ def main():
             args.manifest,
             max_chars=args.max_chars,
             overlap_chars=args.overlap,
+            mode=args.mode,
         )
         print(json.dumps(rec, ensure_ascii=False))
     elif args.cmd == "io-next":
@@ -240,6 +581,10 @@ def main():
             planned_retries=args.planned_retries,
             max_bytes=args.max_bytes,
             max_retries=args.max_retries,
+            planned_tokens=args.planned_tokens,
+            max_tokens=args.max_tokens,
+            planned_cost_usd=args.planned_cost_usd,
+            max_cost_usd=args.max_cost_usd,
         )
         print(json.dumps(rec, ensure_ascii=False))
         if not rec["admitted"]:

@@ -5,8 +5,8 @@
   var languageKey = "b2b-site-lang";
   var themeKey = "b2b-site-theme";
   var titles = {
-    en: "brick-by-brick v2.4.0 — Long-Horizon & Large-I/O Scheduler",
-    zh: "brick-by-brick v2.4.0 — 长任务与大 I/O 调度器"
+    en: "brick-by-brick v3.0.0 — Modular Lite/Heavy Execution Kernel",
+    zh: "brick-by-brick v3.0.0 — 轻核零依赖 + 重能力分块自由插拔"
   };
 
   function readStoredLanguage() {
