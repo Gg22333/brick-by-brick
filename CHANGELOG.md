@@ -6,7 +6,7 @@
 - **Runnable Before/After Case Study**: Added `examples/demo_crash_vs_b2b.py` and `examples/CASE_STUDY_DRIFT_RECOVERY.md` demonstrating unprotected multi-turn drift vs. `brick-by-brick` `ORIGIN_SHA256` verification, Time-Travel rollback, `input_hash` caching, scoped handoff, and `GATE_POLICY` pause.
 - **Docs & Tests**: Expanded test suite to 25 strict `-W error::ResourceWarning` tests (`tests/test_integrations.py`) and synced versions to `v2.2.0`.
 - **Open-Source Launch Assets**: Refactored the English README, added the Chinese README, `SECURITY.md`, `CODE_OF_CONDUCT.md`, PR template, upgraded cross-OS/3-Python CI, and added Pages/Release workflows plus the offline `docs/` project site. Fixed the demo's Windows CRLF origin-hash mismatch without changing the 25-test baseline.
-- **Concurrency Hardening**: Serialized fresh SQLite WAL/schema initialization under `.ledger.lock` and retried transient Windows lock-file release sharing violations, eliminating intermittent 30-second lock timeouts and `database is locked` failures under multi-process stress.
+- **Concurrency Hardening**: Serialized fresh SQLite WAL/schema initialization under `.ledger.lock`, retried transient Windows lock-file release sharing violations, and replaced the unsafe Windows `os.kill(pid, 0)` probe with `OpenProcess + GetExitCodeProcess`, eliminating intermittent 30-second lock timeouts, `database is locked`, and console Ctrl+C interruption under multi-process stress.
 
 ## v2.1.0 - 2026-12-27
 
