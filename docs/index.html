@@ -1,719 +1,883 @@
 <!doctype html>
-<html lang="zh-CN">
+<html lang="zh-CN" data-theme="night">
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>brick-by-brick v5.0.0 — 轻核零依赖 · 长任务执行内核与认知地平线</title>
-  <meta name="description" content="brick-by-brick v5.0.0: 轻核零依赖 + 重能力分块插拔的 AI 长任务持久化执行内核，覆盖 Mode C 双时态记忆、Goal-Horizon 自扩展、Swarm/PID、Git Merge Driver、免疫抗体库、EVOI 假设与因果二分。" />
+  <title>brick-by-brick v5.0.0 · Night Gallery Edition — 零依赖长任务执行内核</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2032%2032%22%3E%3Crect%20width%3D%2232%22%20height%3D%2232%22%20rx%3D%227%22%20fill%3D%22%23131824%22/%3E%3Crect%20x%3D%224%22%20y%3D%225%22%20width%3D%2211%22%20height%3D%226%22%20rx%3D%221.6%22%20fill%3D%22%23eef2f9%22/%3E%3Crect%20x%3D%2217%22%20y%3D%225%22%20width%3D%2211%22%20height%3D%226%22%20rx%3D%221.6%22%20fill%3D%22%23f59e0b%22/%3E%3Crect%20x%3D%224%22%20y%3D%2213%22%20width%3D%226%22%20height%3D%226%22%20rx%3D%221.6%22%20fill%3D%22%23ea580c%22/%3E%3Crect%20x%3D%2212%22%20y%3D%2213%22%20width%3D%2210%22%20height%3D%226%22%20rx%3D%221.6%22%20fill%3D%22%23eef2f9%22/%3E%3Crect%20x%3D%2224%22%20y%3D%2213%22%20width%3D%224%22%20height%3D%226%22%20rx%3D%221.4%22%20fill%3D%22%23f59e0b%22/%3E%3Crect%20x%3D%224%22%20y%3D%2221%22%20width%3D%2212%22%20height%3D%226%22%20rx%3D%221.6%22%20fill%3D%22%23f59e0b%22/%3E%3Crect%20x%3D%2218%22%20y%3D%2221%22%20width%3D%2210%22%20height%3D%226%22%20rx%3D%221.6%22%20fill%3D%22%23eef2f9%22/%3E%3C/svg%3E" />
+  <meta name="description" content="brick-by-brick v5.0.0 独立项目展厅页（Night Gallery 风格）：轻核零依赖 + 重能力分块插拔的 AI 长任务持久化执行内核，112/112 严格单测、4 维离线基准 0.9788、成本 -73.0%。" />
   <style>
     :root {
-      --bg: #0b1020;
-      --bg-elev: #11182c;
-      --bg-card: #151e36;
-      --bg-code: #090e1c;
-      --border: rgba(148, 163, 184, 0.18);
-      --border-strong: rgba(245, 158, 11, 0.45);
-      --text: #e2e8f0;
-      --muted: #94a3b8;
-      --accent: #f59e0b;
-      --accent-soft: rgba(245, 158, 11, 0.14);
-      --green: #10b981;
-      --green-soft: rgba(16, 185, 129, 0.14);
-      --cyan: #38bdf8;
-      --cyan-soft: rgba(56, 189, 248, 0.14);
-      --radius: 14px;
+      --bg: #080b13;
+      --bg-soft: #0e1422;
+      --surface: rgba(18, 24, 39, 0.72);
+      --surface-solid: #131a2b;
+      --surface-hover: rgba(26, 35, 56, 0.86);
+      --code-bg: #070a12;
+      --border: rgba(255, 255, 255, 0.085);
+      --border-strong: rgba(244, 184, 96, 0.42);
+      --text: #eef2f9;
+      --text-soft: #b6c2d9;
+      --muted: #7f8ea8;
+      --accent: #f4b860;
+      --accent-2: #e98a47;
+      --accent-soft: rgba(244, 184, 96, 0.13);
+      --mint: #34d399;
+      --mint-soft: rgba(52, 211, 153, 0.13);
+      --ice: #7dd3fc;
+      --ice-soft: rgba(125, 211, 252, 0.12);
+      --shadow: 0 22px 54px rgba(0, 0, 0, 0.42);
+      --radius-lg: 20px;
+      --radius-md: 14px;
+      --radius-sm: 10px;
       --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
       --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+    }
+
+    html[data-theme="day"] {
+      --bg: #f6f4ef;
+      --bg-soft: #ece8df;
+      --surface: rgba(255, 255, 255, 0.78);
+      --surface-solid: #ffffff;
+      --surface-hover: rgba(255, 255, 255, 0.96);
+      --code-bg: #151a26;
+      --border: rgba(23, 30, 48, 0.10);
+      --border-strong: rgba(194, 118, 28, 0.42);
+      --text: #171e30;
+      --text-soft: #3b465e;
+      --muted: #66738c;
+      --accent: #c2761c;
+      --accent-2: #d97706;
+      --accent-soft: rgba(194, 118, 28, 0.10);
+      --mint: #059669;
+      --mint-soft: rgba(5, 150, 105, 0.10);
+      --ice: #0284c7;
+      --ice-soft: rgba(2, 132, 199, 0.10);
+      --shadow: 0 18px 44px rgba(23, 30, 48, 0.08);
     }
 
     * { box-sizing: border-box; }
     [hidden] { display: none !important; }
 
-    html, body {
+    html { scroll-behavior: smooth; }
+    body {
       margin: 0;
-      padding: 0;
-      background: radial-gradient(1200px 600px at 15% -10%, rgba(245, 158, 11, 0.12), transparent 60%),
-                  radial-gradient(900px 500px at 90% 0%, rgba(56, 189, 248, 0.10), transparent 55%),
-                  var(--bg);
+      min-height: 100vh;
       color: var(--text);
       font-family: var(--sans);
-      line-height: 1.6;
+      line-height: 1.65;
+      background-color: var(--bg);
+      background-image:
+        radial-gradient(960px 540px at 12% -6%, rgba(244, 184, 96, 0.14), transparent 62%),
+        radial-gradient(840px 520px at 88% 4%, rgba(125, 211, 252, 0.11), transparent 58%),
+        radial-gradient(700px 440px at 50% 100%, rgba(167, 139, 250, 0.07), transparent 65%);
       -webkit-font-smoothing: antialiased;
+      transition: background-color 0.25s ease, color 0.25s ease;
     }
 
-    a { color: var(--cyan); text-decoration: none; }
-    a:hover { text-decoration: underline; }
-
+    a { color: inherit; text-decoration: none; }
     .container {
       width: 100%;
-      max-width: 1160px;
+      max-width: 1140px;
       margin: 0 auto;
-      padding: 0 24px;
+      padding: 0 22px;
     }
 
-    /* Top Navbar */
-    header {
+    /* Floating Glass Topbar (Night Gallery Style) */
+    .topbar-wrap {
       position: sticky;
-      top: 0;
-      z-index: 40;
-      backdrop-filter: blur(12px);
-      background: rgba(11, 16, 32, 0.84);
-      border-bottom: 1px solid var(--border);
+      top: 12px;
+      z-index: 50;
+      padding: 0 16px;
+      margin-top: 12px;
     }
-    .nav-inner {
+    .topbar {
+      max-width: 1120px;
+      margin: 0 auto;
+      height: 58px;
+      padding: 0 16px;
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 16px;
-      height: 64px;
+      gap: 14px;
+      background: var(--surface);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      box-shadow: var(--shadow);
     }
     .brand {
-      display: flex;
+      display: inline-flex;
       align-items: center;
       gap: 10px;
       font-weight: 700;
-      font-size: 16px;
-      color: var(--text);
+      font-size: 15px;
       white-space: nowrap;
     }
-    .brand-icon {
-      width: 28px;
-      height: 28px;
+    .brand-mark {
+      width: 30px;
+      height: 30px;
       border-radius: 8px;
-      background: linear-gradient(135deg, #f59e0b, #ea580c);
-      display: grid;
-      place-items: center;
-      color: #0b1020;
-      font-family: var(--mono);
-      font-weight: 800;
-      font-size: 13px;
-    }
-    .version-pill {
-      font-family: var(--mono);
-      font-size: 12px;
-      padding: 2px 8px;
-      border-radius: 999px;
-      background: var(--accent-soft);
-      color: var(--accent);
       border: 1px solid var(--border-strong);
+      display: inline-grid;
+      place-items: center;
+      overflow: hidden;
+      flex-shrink: 0;
+    }
+    .brand-mark svg { width: 100%; height: 100%; display: block; }
+    .ver-tag {
+      font-family: var(--mono);
+      font-size: 11.5px;
+      color: var(--accent);
+      background: var(--accent-soft);
+      padding: 2px 9px;
+      border-radius: 999px;
     }
     .nav-links {
       display: flex;
       align-items: center;
-      gap: 18px;
-      flex-wrap: wrap;
+      gap: 6px;
     }
     .nav-links a {
-      color: var(--muted);
-      font-size: 14px;
-      white-space: nowrap;
-    }
-    .nav-links a:hover { color: var(--text); text-decoration: none; }
-    .lang-btn {
-      font-family: var(--mono);
-      font-size: 12px;
+      font-size: 13.5px;
+      color: var(--text-soft);
       padding: 6px 12px;
-      border-radius: 8px;
-      border: 1px solid var(--border);
-      background: var(--bg-elev);
-      color: var(--text);
-      cursor: pointer;
+      border-radius: 999px;
+      transition: background 0.18s ease, color 0.18s ease;
       white-space: nowrap;
     }
-    .lang-btn:hover { border-color: var(--accent); color: var(--accent); }
-
-    /* Hero */
-    .hero {
-      padding: 64px 0 44px;
+    .nav-links a:hover {
+      background: var(--accent-soft);
+      color: var(--accent);
     }
-    .hero-grid {
-      display: grid;
-      grid-template-columns: 1.25fr 0.95fr;
-      gap: 32px;
-      align-items: center;
-    }
-    .eyebrow {
-      display: inline-flex;
+    .nav-tools {
+      display: flex;
       align-items: center;
       gap: 8px;
+    }
+    .icon-btn {
+      height: 34px;
+      padding: 0 11px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--surface-solid);
+      color: var(--text-soft);
       font-family: var(--mono);
       font-size: 12px;
-      color: var(--green);
-      background: var(--green-soft);
-      border: 1px solid rgba(16, 185, 129, 0.32);
-      padding: 4px 12px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      transition: border-color 0.18s ease, color 0.18s ease, transform 0.18s ease;
+      white-space: nowrap;
+    }
+    .icon-btn:hover {
+      border-color: var(--border-strong);
+      color: var(--accent);
+      transform: translateY(-1px);
+    }
+
+    /* Now-Strip Status Ribbon (zezeze signature) */
+    .now-strip {
+      margin: 22px 0 0;
+      padding: 10px 16px;
+      border-radius: var(--radius-md);
+      background: var(--surface);
+      border: 1px solid var(--border);
+      backdrop-filter: blur(12px);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+      font-size: 13px;
+      color: var(--text-soft);
+    }
+    .now-left {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .pulse-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--mint);
+      box-shadow: 0 0 0 4px var(--mint-soft);
+      flex-shrink: 0;
+    }
+    .now-meta {
+      font-family: var(--mono);
+      font-size: 12px;
+      color: var(--muted);
+    }
+    .ext-link {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      color: var(--accent);
+      font-weight: 600;
+      font-size: 13px;
+      padding: 4px 10px;
       border-radius: 999px;
-      margin-bottom: 16px;
+      transition: background 0.18s ease;
+    }
+    .ext-link:hover {
+      background: var(--accent-soft);
+    }
+
+    /* Hero Gallery Card */
+    .hero {
+      padding: 36px 0 28px;
+    }
+    .hero-frame {
+      display: grid;
+      grid-template-columns: 1.18fr 0.88fr;
+      gap: 28px;
+      align-items: center;
+      padding: 34px;
+      border-radius: 26px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      backdrop-filter: blur(18px);
+      box-shadow: var(--shadow);
+    }
+    .kicker {
+      display: inline-block;
+      font-family: var(--mono);
+      font-size: 12px;
+      color: var(--mint);
+      background: var(--mint-soft);
+      padding: 4px 11px;
+      border-radius: 999px;
+      margin-bottom: 14px;
     }
     h1 {
-      margin: 0 0 16px;
-      font-size: clamp(30px, 4vw, 44px);
+      margin: 0 0 14px;
+      font-size: clamp(28px, 3.8vw, 42px);
       line-height: 1.18;
       letter-spacing: -0.02em;
     }
-    .hero-accent { color: var(--accent); }
-    .hero-sub {
-      margin: 0 0 24px;
-      font-size: 16px;
-      color: var(--muted);
-      max-width: 60ch;
+    .accent-grad {
+      background: linear-gradient(120deg, var(--accent), var(--ice));
+      -webkit-background-clip: text;
+      background-clip: text;
+      color: transparent;
     }
-    .hero-actions {
+    .hero-desc {
+      margin: 0 0 22px;
+      font-size: 15.5px;
+      color: var(--text-soft);
+      max-width: 56ch;
+    }
+    .cta-row {
       display: flex;
-      gap: 12px;
+      gap: 10px;
       flex-wrap: wrap;
-      margin-bottom: 24px;
     }
     .btn {
       display: inline-flex;
       align-items: center;
       justify-content: center;
       gap: 8px;
-      padding: 10px 18px;
-      border-radius: 10px;
+      height: 42px;
+      padding: 0 18px;
+      border-radius: 999px;
       font-size: 14px;
       font-weight: 600;
       border: 1px solid transparent;
       cursor: pointer;
+      transition: transform 0.18s ease, box-shadow 0.18s ease, border-color 0.18s ease;
       white-space: nowrap;
     }
+    .btn:hover { transform: translateY(-1px); }
     .btn-primary {
-      background: var(--accent);
-      color: #0b1020;
+      background: linear-gradient(135deg, var(--accent), var(--accent-2));
+      color: #0b0f19;
+      box-shadow: 0 10px 24px rgba(244, 184, 96, 0.22);
     }
-    .btn-primary:hover { background: #fbbf24; text-decoration: none; }
-    .btn-ghost {
-      background: var(--bg-elev);
+    .btn-outline {
+      background: var(--surface-solid);
       color: var(--text);
       border-color: var(--border);
     }
-    .btn-ghost:hover { border-color: var(--cyan); color: var(--cyan); text-decoration: none; }
+    .btn-outline:hover { border-color: var(--border-strong); color: var(--accent); }
 
-    /* Terminal Preview Card */
-    .terminal-card {
-      background: var(--bg-code);
-      border: 1px solid var(--border);
-      border-radius: var(--radius);
+    /* Terminal Exhibit */
+    .terminal {
+      background: var(--code-bg);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      border-radius: var(--radius-lg);
       overflow: hidden;
-      box-shadow: 0 20px 48px rgba(0, 0, 0, 0.38);
+      color: #d6e0f0;
     }
-    .terminal-bar {
+    .term-head {
       display: flex;
       align-items: center;
       justify-content: space-between;
       padding: 10px 14px;
-      background: rgba(255, 255, 255, 0.03);
-      border-bottom: 1px solid var(--border);
+      background: rgba(255, 255, 255, 0.035);
+      border-bottom: 1px solid rgba(255, 255, 255, 0.08);
       font-family: var(--mono);
       font-size: 12px;
-      color: var(--muted);
+      color: #8b9bb8;
     }
-    .dots { display: flex; gap: 6px; }
-    .dot { width: 10px; height: 10px; border-radius: 50%; background: #334155; }
-    .dot.r { background: #ef4444; }
-    .dot.y { background: #f59e0b; }
-    .dot.g { background: #10b981; }
-    .terminal-body {
+    .term-dots { display: flex; gap: 6px; }
+    .term-dots span { width: 9px; height: 9px; border-radius: 50%; }
+    .term-dots span:nth-child(1) { background: #ef4444; }
+    .term-dots span:nth-child(2) { background: #f59e0b; }
+    .term-dots span:nth-child(3) { background: #10b981; }
+    .term-body {
+      margin: 0;
       padding: 16px;
       font-family: var(--mono);
-      font-size: 12.5px;
-      line-height: 1.6;
+      font-size: 12.2px;
+      line-height: 1.62;
       overflow-x: auto;
-      margin: 0;
-      color: #cbd5e1;
     }
-    .t-cmd { color: var(--cyan); }
-    .t-ok { color: var(--green); }
-    .t-key { color: var(--accent); }
+    .c-cmd { color: #7dd3fc; }
+    .c-key { color: #f4b860; }
+    .c-ok { color: #34d399; }
 
-    /* KPI Strip */
-    .kpi-grid {
+    /* Stat Strip (Non-interactive exhibit tiles) */
+    .stats-grid {
       display: grid;
       grid-template-columns: repeat(4, 1fr);
       gap: 14px;
-      margin-top: 12px;
+      margin-top: 18px;
     }
-    .kpi-card {
-      background: var(--bg-card);
+    .stat-tile {
+      padding: 18px 20px;
+      border-radius: var(--radius-md);
+      background: var(--surface);
       border: 1px solid var(--border);
-      border-radius: 12px;
-      padding: 16px 18px;
+      backdrop-filter: blur(12px);
     }
-    .kpi-val {
+    .stat-num {
       font-family: var(--mono);
       font-size: 24px;
       font-weight: 700;
-      color: var(--text);
       line-height: 1.2;
+      color: var(--text);
     }
-    .kpi-label {
-      margin-top: 4px;
-      font-size: 13px;
+    .stat-lbl {
+      margin-top: 5px;
+      font-size: 12.5px;
       color: var(--muted);
     }
 
-    /* Sections */
-    section {
-      padding: 44px 0;
-      border-top: 1px solid var(--border);
-      scroll-margin-top: 76px;
+    /* Section Header */
+    section.block {
+      padding: 34px 0;
+      scroll-margin-top: 84px;
     }
-    p code { font-family: var(--mono); font-size: 12px; padding: 1px 5px; border-radius: 5px; background: var(--bg-code); color: var(--cyan); border: 1px solid var(--border); }
     .sec-head {
       display: flex;
       align-items: flex-end;
       justify-content: space-between;
       gap: 16px;
-      margin-bottom: 24px;
+      margin-bottom: 18px;
       flex-wrap: wrap;
     }
-    h2 {
-      margin: 0 0 6px;
-      font-size: 24px;
-      letter-spacing: -0.01em;
+    .sec-eyebrow {
+      font-family: var(--mono);
+      font-size: 11.5px;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--accent);
+      margin-bottom: 4px;
     }
-    .sec-desc {
+    h2 {
       margin: 0;
+      font-size: 23px;
+      letter-spacing: -0.015em;
+    }
+    .sec-sub {
+      margin: 4px 0 0;
+      font-size: 14px;
       color: var(--muted);
-      font-size: 14.5px;
     }
 
-    /* Benchmark Tables */
-    .bench-grid {
-      display: grid;
-      grid-template-columns: 1fr;
-      gap: 18px;
-    }
-    .table-card {
-      background: var(--bg-card);
+    /* Glass Cards & Tables */
+    .glass-card {
+      background: var(--surface);
       border: 1px solid var(--border);
-      border-radius: var(--radius);
-      padding: 18px 20px;
+      border-radius: var(--radius-lg);
+      padding: 20px 22px;
+      backdrop-filter: blur(14px);
       overflow-x: auto;
     }
-    .table-card h3 {
+    .stack-18 { display: grid; gap: 16px; }
+    .card-title {
       margin: 0 0 12px;
-      font-size: 15.5px;
-      color: var(--text);
+      font-size: 15px;
+      font-weight: 700;
     }
-    table.data-table {
+    table.clean-table {
       width: 100%;
       border-collapse: collapse;
       font-size: 13.5px;
     }
-    table.data-table th,
-    table.data-table td {
+    table.clean-table th,
+    table.clean-table td {
       padding: 10px 12px;
-      text-align: left;
       border-bottom: 1px solid var(--border);
+      text-align: left;
     }
-    table.data-table th {
+    table.clean-table th {
       font-family: var(--mono);
-      font-size: 12px;
+      font-size: 11.5px;
       color: var(--muted);
       font-weight: 600;
       white-space: nowrap;
     }
-    table.data-table tr:last-child td { border-bottom: none; }
+    table.clean-table tr:last-child td { border-bottom: none; }
     .num { font-family: var(--mono); text-align: right !important; white-space: nowrap; }
-    .badge-keep {
+    .tag-keep {
       display: inline-block;
       font-family: var(--mono);
       font-size: 11.5px;
-      padding: 2px 8px;
+      padding: 2px 9px;
       border-radius: 999px;
-      background: var(--green-soft);
-      color: var(--green);
-      border: 1px solid rgba(16, 185, 129, 0.35);
+      background: var(--mint-soft);
+      color: var(--mint);
       white-space: nowrap;
     }
 
-    /* Interactive Modular Composer */
+    /* Interactive Lite/Heavy Composer */
     .composer-grid {
       display: grid;
-      grid-template-columns: 1.2fr 0.8fr;
-      gap: 20px;
+      grid-template-columns: 1.15fr 0.85fr;
+      gap: 18px;
       align-items: start;
     }
-    .preset-row {
+    .preset-bar {
       display: flex;
-      gap: 10px;
+      gap: 8px;
       flex-wrap: wrap;
-      margin-bottom: 16px;
+      margin-bottom: 14px;
     }
-    .preset-btn {
+    .chip-btn {
       font-family: var(--mono);
       font-size: 12.5px;
       padding: 7px 14px;
-      border-radius: 8px;
+      border-radius: 999px;
       border: 1px solid var(--border);
-      background: var(--bg-elev);
-      color: var(--muted);
+      background: var(--surface);
+      color: var(--text-soft);
       cursor: pointer;
+      transition: all 0.16s ease;
     }
-    .preset-btn.active {
+    .chip-btn:hover { border-color: var(--border-strong); color: var(--accent); }
+    .chip-btn.active {
       background: var(--accent-soft);
-      border-color: var(--accent);
+      border-color: var(--border-strong);
       color: var(--accent);
       font-weight: 600;
     }
-    .module-list {
-      display: grid;
-      gap: 10px;
-    }
-    .module-row {
+    .mod-list { display: grid; gap: 10px; }
+    .mod-row {
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 14px;
-      padding: 12px 14px;
-      background: var(--bg-card);
+      gap: 12px;
+      padding: 13px 16px;
+      border-radius: var(--radius-md);
+      background: var(--surface);
       border: 1px solid var(--border);
-      border-radius: 10px;
     }
-    .mod-info strong { display: block; font-size: 14px; }
-    .mod-info span { font-size: 12.5px; color: var(--muted); }
-    .seg-toggle {
+    .mod-row strong { display: block; font-size: 14px; }
+    .mod-row span { font-size: 12.5px; color: var(--muted); }
+    .seg {
       display: inline-flex;
-      background: var(--bg-code);
+      background: var(--bg-soft);
       border: 1px solid var(--border);
-      border-radius: 8px;
-      padding: 2px;
+      border-radius: 999px;
+      padding: 3px;
       flex-shrink: 0;
     }
-    .seg-toggle button {
+    .seg button {
       border: none;
       background: transparent;
       color: var(--muted);
       font-family: var(--mono);
-      font-size: 12px;
-      padding: 5px 10px;
-      border-radius: 6px;
+      font-size: 11.5px;
+      padding: 5px 11px;
+      border-radius: 999px;
       cursor: pointer;
-      white-space: nowrap;
     }
-    .seg-toggle button.active-lite {
-      background: var(--green-soft);
-      color: var(--green);
-      font-weight: 600;
-    }
-    .seg-toggle button.active-heavy {
-      background: var(--cyan-soft);
-      color: var(--cyan);
-      font-weight: 600;
-    }
+    .seg button.on-lite { background: var(--mint-soft); color: var(--mint); font-weight: 700; }
+    .seg button.on-heavy { background: var(--ice-soft); color: var(--ice); font-weight: 700; }
 
-    .config-panel {
-      background: var(--bg-code);
-      border: 1px solid var(--border);
-      border-radius: var(--radius);
-      padding: 16px;
+    .code-box {
+      background: var(--code-bg);
+      color: #d6e0f0;
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      border-radius: var(--radius-lg);
+      padding: 16px 18px;
     }
-    .config-head {
+    .code-top {
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 10px;
       margin-bottom: 10px;
       font-family: var(--mono);
-      font-size: 12.5px;
-      color: var(--muted);
-    }
-    .copy-btn {
-      font-family: var(--mono);
       font-size: 12px;
-      padding: 5px 10px;
-      border-radius: 6px;
-      border: 1px solid var(--border);
-      background: var(--bg-elev);
-      color: var(--text);
+      color: #8b9bb8;
+    }
+    .copy-mini {
+      font-family: var(--mono);
+      font-size: 11.5px;
+      padding: 5px 11px;
+      border-radius: 999px;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      background: rgba(255, 255, 255, 0.06);
+      color: #eef2f9;
       cursor: pointer;
     }
-    .copy-btn:hover { border-color: var(--accent); color: var(--accent); }
-    .config-pre {
+    .copy-mini:hover { border-color: var(--accent); color: var(--accent); }
+    .code-pre {
       margin: 0;
       font-family: var(--mono);
       font-size: 12px;
-      line-height: 1.55;
-      color: #cbd5e1;
+      line-height: 1.56;
       overflow-x: auto;
     }
-    .fallback-note {
+    .note-banner {
       margin-top: 12px;
-      padding: 10px 12px;
-      border-radius: 8px;
-      background: var(--green-soft);
-      border: 1px solid rgba(16, 185, 129, 0.28);
+      padding: 10px 13px;
+      border-radius: var(--radius-sm);
+      background: var(--mint-soft);
+      color: var(--mint);
       font-size: 12.5px;
-      color: #a7f3d0;
     }
 
-    /* Release Tabs */
-    .tab-bar {
+    /* Milestone Tabs */
+    .tab-row {
       display: flex;
-      gap: 10px;
+      gap: 8px;
       flex-wrap: wrap;
-      margin-bottom: 18px;
+      margin-bottom: 16px;
     }
-    .tab-btn {
-      padding: 9px 14px;
-      border-radius: 10px;
-      border: 1px solid var(--border);
-      background: var(--bg-elev);
-      color: var(--muted);
-      font-size: 13px;
-      font-weight: 600;
-      cursor: pointer;
-    }
-    .tab-btn.active {
-      background: var(--accent-soft);
-      border-color: var(--accent);
-      color: var(--accent);
-    }
-    .tab-panel {
-      background: var(--bg-card);
-      border: 1px solid var(--border);
-      border-radius: var(--radius);
-      padding: 22px;
-    }
-    .feature-cards {
+    .cards-2 {
       display: grid;
       grid-template-columns: repeat(2, 1fr);
       gap: 14px;
     }
-    .f-card {
-      background: var(--bg-elev);
+    .exhibit-card {
+      padding: 18px;
+      border-radius: var(--radius-md);
+      background: var(--surface-solid);
       border: 1px solid var(--border);
-      border-radius: 10px;
-      padding: 16px;
     }
-    .f-card h3 {
+    .exhibit-card h3 {
       margin: 0 0 6px;
       font-size: 15px;
-      color: var(--text);
     }
-    .f-card p {
+    .exhibit-card p {
       margin: 0;
       font-size: 13.5px;
-      color: var(--muted);
+      color: var(--text-soft);
     }
-    .code-tag {
+    .exhibit-card code, p code {
+      font-family: var(--mono);
+      font-size: 11.8px;
+      padding: 1px 6px;
+      border-radius: 6px;
+      background: var(--accent-soft);
+      color: var(--accent);
+    }
+    .file-pill {
       display: inline-block;
-      margin-top: 8px;
+      margin-top: 10px;
       font-family: var(--mono);
       font-size: 11.5px;
-      padding: 2px 7px;
+      color: var(--ice);
+      background: var(--ice-soft);
+      padding: 2px 8px;
       border-radius: 6px;
-      background: var(--bg-code);
-      color: var(--cyan);
-      border: 1px solid var(--border);
     }
 
     /* Recipes */
-    .recipe-layout {
+    .recipe-grid {
       display: grid;
-      grid-template-columns: 0.9fr 1.1fr;
-      gap: 20px;
+      grid-template-columns: 0.88fr 1.12fr;
+      gap: 18px;
       align-items: start;
     }
-    .recipe-list {
-      display: grid;
-      gap: 8px;
-    }
-    .recipe-btn {
+    .recipe-nav { display: grid; gap: 8px; }
+    .recipe-item {
       text-align: left;
-      padding: 12px 14px;
-      border-radius: 10px;
+      padding: 13px 15px;
+      border-radius: var(--radius-md);
       border: 1px solid var(--border);
-      background: var(--bg-card);
+      background: var(--surface);
       color: var(--text);
       cursor: pointer;
       display: flex;
       justify-content: space-between;
       align-items: center;
       gap: 10px;
+      transition: border-color 0.16s ease, background 0.16s ease;
     }
-    .recipe-btn.active {
-      border-color: var(--accent);
+    .recipe-item:hover { border-color: var(--border-strong); }
+    .recipe-item.active {
       background: var(--accent-soft);
+      border-color: var(--border-strong);
     }
-    .recipe-btn small {
+    .recipe-item small {
       font-family: var(--mono);
       font-size: 11.5px;
       color: var(--muted);
-      white-space: nowrap;
     }
-    .recipe-detail {
-      background: var(--bg-card);
-      border: 1px solid var(--border);
-      border-radius: var(--radius);
-      padding: 20px;
-    }
-    .recipe-meta {
-      display: flex;
-      gap: 8px;
-      flex-wrap: wrap;
-      margin: 10px 0 14px;
-    }
-    .pill {
+    .meta-row { display: flex; gap: 8px; flex-wrap: wrap; margin: 10px 0 14px; }
+    .meta-tag {
       font-family: var(--mono);
-      font-size: 12px;
-      padding: 3px 9px;
+      font-size: 11.5px;
+      padding: 3px 10px;
       border-radius: 999px;
-      background: var(--bg-code);
+      background: var(--bg-soft);
       border: 1px solid var(--border);
-      color: var(--cyan);
+      color: var(--text-soft);
     }
-    .brick-steps {
+    .step-ol {
       margin: 0 0 14px;
       padding-left: 18px;
       font-size: 13.5px;
-      color: var(--text);
+      color: var(--text-soft);
     }
-    .brick-steps li { margin-bottom: 6px; }
-    .cmd-box {
+    .step-ol li { margin-bottom: 6px; }
+    .cmd-bar {
       display: flex;
       align-items: center;
       justify-content: space-between;
       gap: 10px;
-      background: var(--bg-code);
-      border: 1px solid var(--border);
-      border-radius: 8px;
-      padding: 10px 12px;
+      padding: 10px 13px;
+      border-radius: var(--radius-sm);
+      background: var(--code-bg);
+      color: #34d399;
       font-family: var(--mono);
       font-size: 12px;
-      color: var(--green);
       overflow-x: auto;
     }
 
-    /* Hosts Strip */
-    .hosts-grid {
-      display: grid;
-      grid-template-columns: repeat(3, 1fr);
-      gap: 12px;
-    }
-    .host-card {
-      background: var(--bg-card);
+    /* Creator Card Footer (zezeze Night Gallery signature) */
+    .creator-card {
+      margin: 26px 0 42px;
+      padding: 24px 26px;
+      border-radius: 22px;
+      background: var(--surface);
       border: 1px solid var(--border);
-      border-radius: 10px;
-      padding: 14px 16px;
+      backdrop-filter: blur(16px);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 20px;
+      flex-wrap: wrap;
     }
-    .host-card strong { font-size: 14px; display: block; margin-bottom: 4px; }
-    .host-card code {
-      font-family: var(--mono);
-      font-size: 12px;
+    .creator-info h3 { margin: 0 0 4px; font-size: 16px; }
+    .creator-info p { margin: 0; font-size: 13.5px; color: var(--muted); }
+    .creator-links {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .social-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 8px 14px;
+      border-radius: 999px;
+      background: var(--surface-solid);
+      border: 1px solid var(--border);
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--text);
+      transition: border-color 0.18s ease, color 0.18s ease, transform 0.18s ease;
+    }
+    .social-btn:hover {
+      border-color: var(--border-strong);
       color: var(--accent);
+      transform: translateY(-1px);
     }
 
-    footer {
-      border-top: 1px solid var(--border);
-      padding: 28px 0 44px;
-      color: var(--muted);
-      font-size: 13px;
+    /* Ctrl+K Command Palette Modal */
+    .cmdk-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 90;
+      background: rgba(5, 8, 16, 0.68);
+      backdrop-filter: blur(8px);
+      display: grid;
+      place-items: start center;
+      padding-top: 12vh;
     }
-    .footer-inner {
+    .cmdk-box {
+      width: min(560px, 92vw);
+      border-radius: 18px;
+      background: var(--surface-solid);
+      border: 1px solid var(--border-strong);
+      box-shadow: var(--shadow);
+      overflow: hidden;
+    }
+    .cmdk-input {
+      width: 100%;
+      padding: 15px 18px;
+      border: none;
+      border-bottom: 1px solid var(--border);
+      background: transparent;
+      color: var(--text);
+      font-size: 15px;
+      outline: none;
+    }
+    .cmdk-list {
+      max-height: 320px;
+      overflow-y: auto;
+      padding: 8px;
+      display: grid;
+      gap: 4px;
+    }
+    .cmdk-item {
+      width: 100%;
+      text-align: left;
+      padding: 10px 12px;
+      border-radius: 10px;
+      border: none;
+      background: transparent;
+      color: var(--text);
+      cursor: pointer;
       display: flex;
       justify-content: space-between;
       align-items: center;
-      gap: 16px;
-      flex-wrap: wrap;
+      font-size: 13.5px;
+    }
+    .cmdk-item:hover { background: var(--accent-soft); color: var(--accent); }
+    .cmdk-item span.k-hint { font-family: var(--mono); font-size: 11.5px; color: var(--muted); }
+
+    @media (max-width: 920px) {
+      .hero-frame, .composer-grid, .recipe-grid, .cards-2 { grid-template-columns: 1fr; }
+      .stats-grid { grid-template-columns: repeat(2, 1fr); }
+      .nav-links { display: none; }
+      .hero-frame { padding: 24px 20px; }
     }
 
-    @media (max-width: 900px) {
-      .hero-grid, .composer-grid, .recipe-layout { grid-template-columns: 1fr; }
-      .kpi-grid { grid-template-columns: repeat(2, 1fr); }
-      .feature-cards, .hosts-grid { grid-template-columns: 1fr; }
+    @media (max-width: 520px) {
+      .topbar { padding: 0 12px; gap: 8px; }
+      .brand { gap: 7px; font-size: 13px; min-width: 0; flex: 0 1 auto; overflow: hidden; }
+      .brand > span:nth-child(2) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+      .brand-mark { width: 26px; height: 26px; flex: 0 0 auto; }
+      .ver-tag { font-size: 10px; padding: 2px 6px; flex: 0 0 auto; }
+      .nav-tools { gap: 5px; flex: 0 0 auto; }
+      .icon-btn { height: 30px; padding: 0 8px; font-size: 11px; }
+    }
+
+    @media (max-width: 380px) {
+      .stats-grid { grid-template-columns: 1fr; }
     }
   </style>
 </head>
 <body>
-  <header>
-    <div class="container nav-inner">
-      <div class="brand">
-        <span class="brand-icon">B2B</span>
+  <div class="topbar-wrap">
+    <header class="topbar">
+      <a class="brand" href="#top">
+        <span class="brand-mark" aria-hidden="true"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><rect width="32" height="32" rx="7" fill="#131824"/><rect x="4" y="5" width="11" height="6" rx="1.6" fill="#eef2f9"/><rect x="17" y="5" width="11" height="6" rx="1.6" fill="#f59e0b"/><rect x="4" y="13" width="6" height="6" rx="1.6" fill="#ea580c"/><rect x="12" y="13" width="10" height="6" rx="1.6" fill="#eef2f9"/><rect x="24" y="13" width="4" height="6" rx="1.4" fill="#f59e0b"/><rect x="4" y="21" width="12" height="6" rx="1.6" fill="#f59e0b"/><rect x="18" y="21" width="10" height="6" rx="1.6" fill="#eef2f9"/></svg></span>
         <span>brick-by-brick</span>
-        <span class="version-pill">v5.0.0</span>
-      </div>
-      <nav class="nav-links" aria-label="Primary">
-        <a href="#benchmarks" data-i18n="nav_benchmarks">实测基准</a>
-        <a href="#modular" data-i18n="nav_modular">轻重组合</a>
-        <a href="#milestones" data-i18n="nav_milestones">核心能力</a>
-        <a href="#recipes" data-i18n="nav_recipes">场景配方</a>
-        <a href="#hosts" data-i18n="nav_hosts">多宿主生态</a>
-        <a href="https://github.com/Gg22333/brick-by-brick" target="_blank" rel="noopener">GitHub</a>
-        <button id="langToggle" class="lang-btn" type="button">EN</button>
+        <span class="ver-tag">v5.0.0</span>
+      </a>
+      <nav class="nav-links" aria-label="主导航">
+        <a href="#benchmarks" data-i18n="nav_bench">实测基准</a>
+        <a href="#modular" data-i18n="nav_mod">轻重组合</a>
+        <a href="#milestones" data-i18n="nav_ms">版本演进</a>
+        <a href="#recipes" data-i18n="nav_rec">场景配方</a>
       </nav>
-    </div>
-  </header>
+      <div class="nav-tools">
+        <button id="cmdkTrigger" class="icon-btn" type="button" title="快捷指令面板">Ctrl+K</button>
+        <button id="themeToggle" class="icon-btn" type="button" title="切换昼夜主题">🌙</button>
+        <button id="langToggle" class="icon-btn" type="button">EN</button>
+      </div>
+    </header>
+  </div>
 
-  <main class="container">
-    <section class="hero" style="border-top:none;">
-      <div class="hero-grid">
+  <main id="top" class="container">
+    <div class="now-strip">
+      <div class="now-left">
+        <span class="pulse-dot" aria-hidden="true"></span>
+        <span data-i18n="now_text">当前展品：<strong>brick-by-brick v5.0.0</strong>（认知地平线与三大正交门面 · 全量封版）</span>
+        <span class="now-meta">112/112 PASS · 39 MCP Tools · 0 Deps</span>
+      </div>
+      <a class="ext-link" href="https://github.com/Gg22333/brick-by-brick" target="_blank" rel="noopener noreferrer">GitHub 仓库 ↗</a>
+    </div>
+
+    <section class="hero">
+      <div class="hero-frame">
         <div>
-          <div class="eyebrow" data-i18n="hero_badge">零外部依赖 · Python 3.10+ Stdlib + Markdown · 112/112 严格单测通过</div>
-          <h1 data-i18n="hero_title">让 AI 长任务<span class="hero-accent">稳如砖石</span>：<br />轻核零依赖，重能力分块插拔</h1>
-          <p class="hero-sub" data-i18n="hero_sub">
-            brick-by-brick v5.0.0 完整贯通防漂移账本、Mode C 双时态记忆、Goal-Horizon 自扩展、Swarm/PID 稳态调控、Git Merge Driver、适应性免疫抗体库，以及 v5.0 EVOI 认知假设、因果二分与三大正交门面——缺依赖 100% 自动回退 Lite。
+          <span class="kicker" data-i18n="hero_kicker">零外部依赖 · Python 3.10+ Stdlib + Markdown</span>
+          <h1 data-i18n="hero_title">让 AI 长任务<span class="accent-grad">稳如砖石</span>：<br />轻核零依赖，重能力按需插拔</h1>
+          <p class="hero-desc" data-i18n="hero_desc">
+            brick-by-brick v5.0.0 将防漂移哈希链账本、Mode C 双时态记忆、Goal-Horizon 目标自扩展、Swarm/PID 稳态调控、Git Merge Driver、免疫抗体库与 v5.0 EVOI 认知假设、因果二分统一在同一套零依赖内核上——缺依赖 100% 自动回退 Lite。
           </p>
-          <div class="hero-actions">
-            <button id="copyQuickstartBtn" class="btn btn-primary" type="button" data-i18n="btn_copy_qs">复制 v5.0 基准体验命令</button>
-            <a href="#modular" class="btn btn-ghost" data-i18n="btn_try_composer">定制 Lite / Heavy 组合</a>
+          <div class="cta-row">
+            <button id="copyBenchBtn" class="btn btn-primary" type="button" data-i18n="cta_bench">复制 v5.0 基准命令</button>
+            <a href="#modular" class="btn btn-outline" data-i18n="cta_mod">定制 Lite / Heavy 组合</a>
+            <a href="https://github.com/Gg22333/brick-by-brick/releases" target="_blank" rel="noopener noreferrer" class="btn btn-outline" data-i18n="cta_rel">查看 Releases ↗</a>
           </div>
         </div>
 
-        <div class="terminal-card" aria-label="v5.0.0 Benchmark Output">
-          <div class="terminal-bar">
-            <div class="dots"><span class="dot r"></span><span class="dot y"></span><span class="dot g"></span></div>
-            <span>benchmarks/run_suite.py (v5.0.0)</span>
+        <div class="terminal" aria-label="v5.0.0 Benchmark Preview">
+          <div class="term-head">
+            <div class="term-dots"><span></span><span></span><span></span></div>
+            <span>benchmarks/run_suite.py · v5.0.0</span>
           </div>
-          <pre class="terminal-body"><span class="t-cmd">$ python3 benchmarks/run_suite.py</span>
+          <pre class="term-body"><span class="c-cmd">$ python3 benchmarks/run_suite.py</span>
 === BRICK-BY-BRICK v5.0.0 DETERMINISTIC SUITE ===
 {
-  <span class="t-key">"strict_unit_tests"</span>: "112 / 112 PASS",
-  <span class="t-key">"runtime_ms"</span>: 38.21,
-  <span class="t-key">"composite_raw"</span>: 0.205,
-  <span class="t-key">"composite_b2b_lite"</span>: <span class="t-ok">0.9663</span>,
-  <span class="t-key">"composite_b2b_pro"</span>: <span class="t-ok">0.9788</span>,
-  <span class="t-key">"cost_reduction"</span>: <span class="t-ok">"-73.0% (200.0 -> 54.0)"</span>,
-  <span class="t-key">"security_intercepts"</span>: <span class="t-ok">"4 / 4"</span>,
-  <span class="t-key">"ablation_gate_5_rows"</span>: <span class="t-ok">"ALL KEEP_IN_CORE"</span>
+  <span class="c-key">"strict_unit_tests"</span>: "112 / 112 PASS",
+  <span class="c-key">"runtime_ms"</span>: 38.21,
+  <span class="c-key">"composite_raw"</span>: 0.205,
+  <span class="c-key">"composite_b2b_lite"</span>: <span class="c-ok">0.9663</span>,
+  <span class="c-key">"composite_b2b_pro"</span>: <span class="c-ok">0.9788</span>,
+  <span class="c-key">"cost_reduction"</span>: <span class="c-ok">"-73.0% (200.0 -> 54.0)"</span>,
+  <span class="c-key">"security_intercepts"</span>: <span class="c-ok">"4 / 4"</span>,
+  <span class="c-key">"ablation_gate_5_rows"</span>: <span class="c-ok">"ALL KEEP_IN_CORE"</span>
 }</pre>
         </div>
       </div>
 
-      <div class="kpi-grid">
-        <div class="kpi-card">
-          <div class="kpi-val">112 / 112</div>
-          <div class="kpi-label" data-i18n="kpi_tests">严格单测通过（-W error::ResourceWarning）</div>
+      <div class="stats-grid">
+        <div class="stat-tile">
+          <div class="stat-num">112 / 112</div>
+          <div class="stat-lbl" data-i18n="s_tests">严格单测通过（-W error::ResourceWarning）</div>
         </div>
-        <div class="kpi-card">
-          <div class="kpi-val">39 Tools</div>
-          <div class="kpi-label" data-i18n="kpi_mcp">零依赖 stdio MCP Server 工具集</div>
+        <div class="stat-tile">
+          <div class="stat-num">39 Tools</div>
+          <div class="stat-lbl" data-i18n="s_mcp">零依赖 stdio MCP Server 工具集</div>
         </div>
-        <div class="kpi-card">
-          <div class="kpi-val">0 Deps</div>
-          <div class="kpi-label" data-i18n="kpi_deps">核心运行零 pip install / 零守护进程</div>
+        <div class="stat-tile">
+          <div class="stat-num">0 Deps</div>
+          <div class="stat-lbl" data-i18n="s_deps">dependencies = [] · 零常驻进程</div>
         </div>
-        <div class="kpi-card">
-          <div class="kpi-val">0.9788</div>
-          <div class="kpi-label" data-i18n="kpi_bench">4 维离线基准得分（执行成本 -73.0%）</div>
+        <div class="stat-tile">
+          <div class="stat-num">0.9788</div>
+          <div class="stat-lbl" data-i18n="s_bench">4 维离线基准得分（执行成本 -73.0%）</div>
         </div>
       </div>
     </section>
 
-    <!-- Live Benchmarks & 5-Row Ablation -->
-    <section id="benchmarks">
+    <section id="benchmarks" class="block">
       <div class="sec-head">
         <div>
-          <h2 data-i18n="bench_title">v5.0.0 离线 4 维基准与 5 行消融准入门</h2>
-          <p class="sec-desc" data-i18n="bench_desc">纯标准库 38.21 ms 离线可复现评测，每个核心机制必须通过反膨胀消融校验才允许保留在核心中。</p>
+          <div class="sec-eyebrow">Deterministic Verification</div>
+          <h2 data-i18n="b_title">v5.0.0 离线 4 维基准与 5 行消融准入门</h2>
+          <p class="sec-sub" data-i18n="b_sub">纯 Python 标准库 38.21 ms 离线可复现评测，每项核心机制必须通过消融校验才允许保留在核心中。</p>
         </div>
       </div>
 
-      <div class="bench-grid">
-        <div class="table-card">
-          <h3 data-i18n="bench_t1">四维对比（Raw 基线 vs B2B Lite vs B2B Pro）</h3>
-          <table class="data-table">
+      <div class="stack-18">
+        <div class="glass-card">
+          <div class="card-title" data-i18n="b_t1">四维对比（Raw 基线 vs B2B Lite vs B2B Pro）</div>
+          <table class="clean-table">
             <thead>
               <tr>
                 <th>Dimension</th>
@@ -756,9 +920,9 @@
           </table>
         </div>
 
-        <div class="table-card">
-          <h3 data-i18n="bench_t2">五维消融矩阵（Anti-Bloat Admission Gate）</h3>
-          <table class="data-table">
+        <div class="glass-card">
+          <div class="card-title" data-i18n="b_t2">五维消融矩阵（Anti-Bloat Admission Gate）</div>
+          <table class="clean-table">
             <thead>
               <tr>
                 <th>Component</th>
@@ -774,35 +938,35 @@
                 <td class="num">1.0000</td>
                 <td class="num">0.2500</td>
                 <td class="num">+0.7500</td>
-                <td><span class="badge-keep">KEEP_IN_CORE</span></td>
+                <td><span class="tag-keep">KEEP_IN_CORE</span></td>
               </tr>
               <tr>
                 <td>Mode C Bi-Temporal Memory &amp; Epistemic Gate</td>
                 <td class="num">1.0000</td>
                 <td class="num">0.2200</td>
                 <td class="num">+0.7800</td>
-                <td><span class="badge-keep">KEEP_IN_CORE</span></td>
+                <td><span class="tag-keep">KEEP_IN_CORE</span></td>
               </tr>
               <tr>
                 <td>Anti-Cheat + LLM01 Fencing + Redaction</td>
                 <td class="num">1.0000</td>
                 <td class="num">0.0000</td>
                 <td class="num">+1.0000</td>
-                <td><span class="badge-keep">KEEP_IN_CORE</span></td>
+                <td><span class="tag-keep">KEEP_IN_CORE</span></td>
               </tr>
               <tr>
                 <td>Tiered Model Routing + Verify Cache Pruning</td>
                 <td class="num">0.9150</td>
                 <td class="num">0.3500</td>
                 <td class="num">+0.5650</td>
-                <td><span class="badge-keep">KEEP_IN_CORE</span></td>
+                <td><span class="tag-keep">KEEP_IN_CORE</span></td>
               </tr>
               <tr>
                 <td>Cognitive Horizon (EVOI + Causal Bisect) &amp; Orthogonal Core</td>
                 <td class="num">1.0000</td>
                 <td class="num">0.2000</td>
                 <td class="num">+0.8000</td>
-                <td><span class="badge-keep">KEEP_IN_CORE</span></td>
+                <td><span class="tag-keep">KEEP_IN_CORE</span></td>
               </tr>
             </tbody>
           </table>
@@ -810,281 +974,277 @@
       </div>
     </section>
 
-    <!-- Modular Lite / Heavy Composer -->
-    <section id="modular">
+    <section id="modular" class="block">
       <div class="sec-head">
         <div>
-          <h2 data-i18n="mod_title">轻重自由组合：模块配置器</h2>
-          <p class="sec-desc" data-i18n="mod_desc">6 大核心子系统均采用统一接口契约，可按预设或逐块切换 Lite / Heavy，随时用 B2B_PROFILE=lite 或 --no-adaptive 一键锁回确定性模式。</p>
+          <div class="sec-eyebrow">Modular Composability</div>
+          <h2 data-i18n="m_title">轻重自由组合：模块配置器</h2>
+          <p class="sec-sub" data-i18n="m_sub">6 大核心子系统逐块切换 Lite / Heavy，随时可用 B2B_PROFILE=lite 或 --no-adaptive 锁回纯确定性模式。</p>
         </div>
       </div>
 
       <div class="composer-grid">
         <div>
-          <div class="preset-row" role="group" aria-label="Profile Presets">
-            <button class="preset-btn" data-preset="lite" type="button">Profile: lite</button>
-            <button class="preset-btn active" data-preset="standard" type="button">Profile: standard</button>
-            <button class="preset-btn" data-preset="pro" type="button">Profile: pro</button>
+          <div class="preset-bar" role="group" aria-label="预设配置">
+            <button class="chip-btn" data-preset="lite" type="button">Profile: lite</button>
+            <button class="chip-btn active" data-preset="standard" type="button">Profile: standard</button>
+            <button class="chip-btn" data-preset="pro" type="button">Profile: pro</button>
           </div>
-          <div id="moduleList" class="module-list"></div>
+          <div id="moduleList" class="mod-list"></div>
         </div>
 
-        <div class="config-panel">
-          <div class="config-head">
+        <div class="code-box">
+          <div class="code-top">
             <span>.b2b/config.json</span>
-            <button id="copyConfigBtn" class="copy-btn" type="button" data-i18n="btn_copy">复制配置</button>
+            <button id="copyConfigBtn" class="copy-mini" type="button" data-i18n="btn_copy">复制配置</button>
           </div>
-          <pre id="configPreview" class="config-pre"></pre>
-          <div id="fallbackNote" class="fallback-note"></div>
+          <pre id="configPreview" class="code-pre"></pre>
+          <div id="fallbackNote" class="note-banner"></div>
         </div>
       </div>
     </section>
 
-    <!-- Milestones Tabs -->
-    <section id="milestones">
+    <section id="milestones" class="block">
       <div class="sec-head">
         <div>
-          <h2 data-i18n="ms_title">v2.7.0 → v5.0.0 全版本核心能力演进</h2>
-          <p class="sec-desc" data-i18n="ms_desc">点击版本标签查看从安全防线到认知地平线的全部落地模块与确定性门禁。</p>
+          <div class="sec-eyebrow">Architecture Evolution</div>
+          <h2 data-i18n="ms_title">v2.7.0 → v5.0.0 全版本能力展厅</h2>
+          <p class="sec-sub" data-i18n="ms_sub">点击版本标签浏览从底层防线到 v5.0 认知地平线的全部落地模块。</p>
         </div>
       </div>
 
-      <div class="tab-bar" role="tablist" aria-label="Release Milestones">
-        <button class="tab-btn active" role="tab" aria-selected="true" data-tab="v500" type="button">v5.0.0 认知地平线与正交核</button>
-        <button class="tab-btn" role="tab" aria-selected="false" data-tab="v400" type="button">v4.0.0 协作免疫与 SFT/OTel</button>
-        <button class="tab-btn" role="tab" aria-selected="false" data-tab="v350" type="button">v3.5.0 Swarm / PID / 演进</button>
-        <button class="tab-btn" role="tab" aria-selected="false" data-tab="v340" type="button">v3.4.0 重插件与增量压缩</button>
-        <button class="tab-btn" role="tab" aria-selected="false" data-tab="v313" type="button">v3.1–v3.3 目标自检与分发</button>
-        <button class="tab-btn" role="tab" aria-selected="false" data-tab="v300" type="button">v3.0.0 跨宿主与生态</button>
-        <button class="tab-btn" role="tab" aria-selected="false" data-tab="v279" type="button">v2.7–v2.9 安全/记忆/回滚</button>
+      <div class="tab-row" role="tablist" aria-label="版本里程碑">
+        <button class="chip-btn active" role="tab" aria-selected="true" data-tab="v500" type="button">v5.0.0 认知地平线</button>
+        <button class="chip-btn" role="tab" aria-selected="false" data-tab="v400" type="button">v4.0.0 协作与免疫</button>
+        <button class="chip-btn" role="tab" aria-selected="false" data-tab="v350" type="button">v3.5.0 Swarm/PID</button>
+        <button class="chip-btn" role="tab" aria-selected="false" data-tab="v340" type="button">v3.4.0 重插件与压缩</button>
+        <button class="chip-btn" role="tab" aria-selected="false" data-tab="v313" type="button">v3.1–v3.3 自检与分发</button>
+        <button class="chip-btn" role="tab" aria-selected="false" data-tab="v300" type="button">v3.0.0 跨宿主生态</button>
+        <button class="chip-btn" role="tab" aria-selected="false" data-tab="v279" type="button">v2.7–v2.9 安全与记忆</button>
       </div>
 
-      <div id="panel-v500" class="tab-panel" role="tabpanel">
-        <div class="feature-cards">
-          <div class="f-card">
-            <h3>认知假设账本与 EVOI 门控</h3>
-            <p>维护 <code>.b2b/hypotheses.jsonl</code> 概率假设账本，按期望信息价值（EVOI）决定先做低成本探针还是直接执行，避免在错误假设上盲目消耗 Token。</p>
-            <span class="code-tag">runtime/hypothesis_evoi.py</span>
-          </div>
-          <div class="f-card">
-            <h3>O(log N) 因果二分与反事实回放</h3>
-            <p>对失败序列执行对数级因果二分定位根因节点，结合反事实回放验证修复假设，并经门控晋升为长期免疫抗体。</p>
-            <span class="code-tag">runtime/causal_bisect.py</span>
-          </div>
-          <div class="f-card">
-            <h3>离线元调优与宏 Playbook 编译器</h3>
-            <p>离线蒸馏历史轨迹生成 <code>.b2b/profile_tuned.json</code>（强制人工审批门禁），并将高频验真路径编译为 <code>recipes/compiled/</code> 参数化 Playbook。</p>
-            <span class="code-tag">meta_harness.py &amp; macro_compiler.py</span>
-          </div>
-          <div class="f-card">
-            <h3>三大正交收敛门面</h3>
-            <p>通过 <code>HomeostasisController</code>、<code>ContextPipeline</code> 与 <code>DeterministicGate</code> 收敛底层复杂子系统，保持调用面正交清晰并通过 5 行消融门禁。</p>
-            <span class="code-tag">runtime/orthogonal_core.py</span>
+      <div class="glass-card">
+        <div id="panel-v500" class="tab-panel" role="tabpanel">
+          <div class="cards-2">
+            <div class="exhibit-card">
+              <h3>认知假设账本与 EVOI 门控</h3>
+              <p>维护 <code>.b2b/hypotheses.jsonl</code> 概率假设账本，按期望信息价值（EVOI）决定先做低成本探针还是直接执行，避免在错误假设上空烧 Token。</p>
+              <span class="file-pill">runtime/hypothesis_evoi.py</span>
+            </div>
+            <div class="exhibit-card">
+              <h3>O(log N) 因果二分与反事实回放</h3>
+              <p>对失败轨迹执行对数级因果二分定位根因，结合反事实回放验证修复假设，并经门控晋升为长期免疫抗体。</p>
+              <span class="file-pill">runtime/causal_bisect.py</span>
+            </div>
+            <div class="exhibit-card">
+              <h3>离线元调优与宏 Playbook 编译器</h3>
+              <p>离线蒸馏历史轨迹生成 <code>.b2b/profile_tuned.json</code>（强制人工审批），并将高频验真路径编译为 <code>recipes/compiled/</code> 参数化 Playbook。</p>
+              <span class="file-pill">meta_harness.py &amp; macro_compiler.py</span>
+            </div>
+            <div class="exhibit-card">
+              <h3>三大正交收敛门面</h3>
+              <p>通过 <code>HomeostasisController</code>、<code>ContextPipeline</code> 与 <code>DeterministicGate</code> 收敛底层复杂子系统，保持清晰调用面并通过 5 行消融门禁。</p>
+              <span class="file-pill">runtime/orthogonal_core.py</span>
+            </div>
           </div>
         </div>
-      </div>
 
-      <div id="panel-v400" class="tab-panel" role="tabpanel" hidden>
-        <div class="feature-cards">
-          <div class="f-card">
-            <h3>events.jsonl 专用三路 Git Merge Driver</h3>
-            <p>多分支并行开发合并 <code>.b2b/events.jsonl</code> 时自动按幂等键去重、按因果序重排并重新封存 SHA-256 哈希链，告别账本冲突。</p>
-            <span class="code-tag">runtime/git_merge_driver.py</span>
-          </div>
-          <div class="f-card">
-            <h3>适应性免疫抗体库（Antibodies）</h3>
-            <p>将历史踩坑与失败模式沉淀到 <code>.b2b/antibodies.json</code>，在执行前进行 O(1) 正则/AST 预筛并支持 TTL 衰减，防止同类故障复发。</p>
-            <span class="code-tag">runtime/antibodies.py</span>
-          </div>
-          <div class="f-card">
-            <h3>MinHash 去重与 export-sft 轨迹导出</h3>
-            <p>纯标准库 64-hash N-gram MinHash 去重合并 <code>lessons.md</code>；<code>b2b export-sft</code> 仅导出验真轨迹并自动过脱敏引擎（支持 TOON 紧凑格式）。</p>
-            <span class="code-tag">sleep_consolidate.py &amp; sft_exporter.py</span>
-          </div>
-          <div class="f-card">
-            <h3>OTel 导出与本地只读 SSE 监控</h3>
-            <p>导出标准 OpenTelemetry GenAI/MCP JSONL Span（<code>b2b export-otel</code>），并提供仅监听 <code>127.0.0.1</code> 的纯标准库只读 SSE <code>b2b watch</code>。</p>
-            <span class="code-tag">runtime/watch_otel.py</span>
+        <div id="panel-v400" class="tab-panel" role="tabpanel" hidden>
+          <div class="cards-2">
+            <div class="exhibit-card">
+              <h3>events.jsonl 专用三路 Git Merge Driver</h3>
+              <p>多分支合并 <code>.b2b/events.jsonl</code> 时按幂等键自动去重、因果重排并重新封存 SHA-256 哈希链。</p>
+              <span class="file-pill">runtime/git_merge_driver.py</span>
+            </div>
+            <div class="exhibit-card">
+              <h3>适应性免疫抗体库（Antibodies）</h3>
+              <p>将历史故障模式沉淀到 <code>.b2b/antibodies.json</code>，执行前做 O(1) 正则/AST 预筛并支持 TTL 衰减。</p>
+              <span class="file-pill">runtime/antibodies.py</span>
+            </div>
+            <div class="exhibit-card">
+              <h3>MinHash 去重与 export-sft 轨迹导出</h3>
+              <p>64-hash N-gram MinHash 去重合并 <code>lessons.md</code>；<code>b2b export-sft</code> 仅导出验真轨迹并自动过脱敏引擎（支持 TOON 格式）。</p>
+              <span class="file-pill">sleep_consolidate.py &amp; sft_exporter.py</span>
+            </div>
+            <div class="exhibit-card">
+              <h3>OTel 导出与本地只读 SSE 监控</h3>
+              <p>导出标准 OpenTelemetry GenAI/MCP JSONL Span，并提供仅监听 <code>127.0.0.1</code> 的纯标准库只读 SSE <code>b2b watch</code>。</p>
+              <span class="file-pill">runtime/watch_otel.py</span>
+            </div>
           </div>
         </div>
-      </div>
 
-      <div id="panel-v350" class="tab-panel" role="tabpanel" hidden>
-        <div class="feature-cards">
-          <div class="f-card">
-            <h3>Swarm 推测执行与后缀回滚</h3>
-            <p>纯标准库隔离暂存多分支推测执行，支持自适应分支数 <code>k</code>、空间分支挽救、确定性后缀回滚与一键熔断。</p>
-            <span class="code-tag">runtime/swarm_speculator.py</span>
-          </div>
-          <div class="f-card">
-            <h3>6 通道信息素与 PID 稳态调控器</h3>
-            <p>维护 MAX-MIN 信息素场（<code>.b2b/pheromone_field.json</code>）、赤字悬赏与带防抖/退火的有界 PID 控制器，可随时由 <code>--no-adaptive</code> 锁定。</p>
-            <span class="code-tag">runtime/pheromone_thermostat.py</span>
-          </div>
-          <div class="f-card">
-            <h3>MAP-Elites 与 # EVOLVE-BLOCK 局部演进</h3>
-            <p>2D 精英网格（<code>.b2b/elites_grid.json</code>）配合 <code># EVOLVE-BLOCK</code> 零块外字节改动强制器与可复现红队打分，实现受控局部代码优化。</p>
-            <span class="code-tag">runtime/elites_archive.py</span>
-          </div>
-          <div class="f-card">
-            <h3>全可审计合成激励记录</h3>
-            <p>所有自适应调节均写入 <code>SYNTHETIC_STIMULUS_APPLIED</code> 审计事件，保证每一次调控都可追溯、可离线重放。</p>
-            <span class="code-tag">B2B_PROFILE=lite / --no-adaptive</span>
+        <div id="panel-v350" class="tab-panel" role="tabpanel" hidden>
+          <div class="cards-2">
+            <div class="exhibit-card">
+              <h3>Swarm 推测执行与后缀回滚</h3>
+              <p>纯标准库隔离暂存多分支推测执行，支持自适应分支数 <code>k</code>、空间分支挽救与确定性后缀回滚。</p>
+              <span class="file-pill">runtime/swarm_speculator.py</span>
+            </div>
+            <div class="exhibit-card">
+              <h3>6 通道信息素与 PID 稳态调控器</h3>
+              <p>MAX-MIN 信息素场、赤字悬赏与带防抖/退火的有界 PID 控制器，可随时由 <code>--no-adaptive</code> 锁定。</p>
+              <span class="file-pill">runtime/pheromone_thermostat.py</span>
+            </div>
+            <div class="exhibit-card">
+              <h3>MAP-Elites 与 # EVOLVE-BLOCK 局部演进</h3>
+              <p>2D 精英网格配合 <code># EVOLVE-BLOCK</code> 零块外字节改动强制器与红队打分，实现受控局部代码优化。</p>
+              <span class="file-pill">runtime/elites_archive.py</span>
+            </div>
+            <div class="exhibit-card">
+              <h3>可审计合成激励记录</h3>
+              <p>所有自适应调节均写入 <code>SYNTHETIC_STIMULUS_APPLIED</code> 审计事件，支持完整离线重放。</p>
+              <span class="file-pill">B2B_PROFILE=lite / --no-adaptive</span>
+            </div>
           </div>
         </div>
-      </div>
 
-      <div id="panel-v340" class="tab-panel" role="tabpanel" hidden>
-        <div class="feature-cards">
-          <div class="f-card">
-            <h3>可插拔 Heavy 插件层（100% Lite 回退）</h3>
-            <p>提供 CDP 无头浏览器校验、1-bit 二值指纹 + MRL 混合记忆、Liskov 对齐 Redis 分布式租约与带防抖的路由遥测，缺失依赖自动降级。</p>
-            <span class="code-tag">plugins/*.py</span>
-          </div>
-          <div class="f-card">
-            <h3>Sink + 滑动窗口弹性前缀压缩</h3>
-            <p>升级 <code>context_gateway.py</code>：锚定只读 Sink 前缀与滑动工作窗，按预算弹性分配上下文配额，兼顾 KV 缓存命中与低漂移。</p>
-            <span class="code-tag">runtime/context_gateway.py</span>
-          </div>
-          <div class="f-card">
-            <h3>Base + Delta 增量快照后端</h3>
-            <p>新增 <code>BaseDeltaSnapshotBackend</code>，在大型项目高频砖块提交时仅存储增量文件差异，大幅降低磁盘占用与快照耗时。</p>
-            <span class="code-tag">runtime/snapshot_backend.py</span>
-          </div>
-          <div class="f-card">
-            <h3>统一接口契约与逃生开关</h3>
-            <p>所有 Heavy 插件严格继承 Lite 基类契约；CI 或受限环境设置 <code>B2B_PROFILE=lite</code> 即可零副作用切回纯标准库模式。</p>
-            <span class="code-tag">runtime/profile_config.py</span>
+        <div id="panel-v340" class="tab-panel" role="tabpanel" hidden>
+          <div class="cards-2">
+            <div class="exhibit-card">
+              <h3>可插拔 Heavy 插件层（100% Lite 回退）</h3>
+              <p>CDP 无头浏览器校验、1-bit 二值指纹 + MRL 混合记忆、Redis 分布式租约与防抖路由遥测，缺依赖自动降级。</p>
+              <span class="file-pill">plugins/*.py</span>
+            </div>
+            <div class="exhibit-card">
+              <h3>Sink + 滑动窗口弹性前缀压缩</h3>
+              <p>锚定只读 Sink 前缀与滑动工作窗，按预算弹性分配上下文配额，兼顾 KV 缓存命中与低漂移。</p>
+              <span class="file-pill">runtime/context_gateway.py</span>
+            </div>
+            <div class="exhibit-card">
+              <h3>Base + Delta 增量快照后端</h3>
+              <p>新增 <code>BaseDeltaSnapshotBackend</code>，高频砖块提交仅记录增量差异，降低磁盘占用与回滚耗时。</p>
+              <span class="file-pill">runtime/snapshot_backend.py</span>
+            </div>
+            <div class="exhibit-card">
+              <h3>统一接口契约与全局逃生开关</h3>
+              <p>Heavy 插件严格继承 Lite 基类契约；设置 <code>B2B_PROFILE=lite</code> 即可零副作用切回纯标准库模式。</p>
+              <span class="file-pill">runtime/profile_config.py</span>
+            </div>
           </div>
         </div>
-      </div>
 
-      <div id="panel-v313" class="tab-panel" role="tabpanel" hidden>
-        <div class="feature-cards">
-          <div class="f-card">
-            <h3>Goal-Horizon 目标充分性自检</h3>
-            <p>在任务收口前自动评估目标缺口并主动扩展后续砖块，阻断「过早宣布完成」；深度接入调度器并扩展至 39 个 MCP 工具。</p>
-            <span class="code-tag">runtime/goal_horizon.py</span>
-          </div>
-          <div class="f-card">
-            <h3>零依赖 uvx/pipx 分发与 MCP Registry</h3>
-            <p>提供 <code>dependencies = []</code> 的 <code>pyproject.toml</code>（注册 <code>b2b</code> / <code>b2b-mcp</code> 命令）与官方 MCP Registry 清单 <code>server.json</code>。</p>
-            <span class="code-tag">pyproject.toml &amp; server.json</span>
-          </div>
-          <div class="f-card">
-            <h3>5 客户端配置生成器与 GitHub CI Gate</h3>
-            <p><code>b2b-mcp --print-config</code> 一键生成 5 大主流客户端配置；内置 <code>b2b-ci-gate.yml</code> 工作流模板直接接入 PR 门禁。</p>
-            <span class="code-tag">.github/workflows/b2b-ci-gate.yml</span>
-          </div>
-          <div class="f-card">
-            <h3>4 维离线基准与 Score-vs-Expenditure</h3>
-            <p>覆盖 DAG 先置、50 轮记忆改口、反作弊/防注入与成本曲线评测，自动生成可直接引用的 Markdown/JSON 对比报告。</p>
-            <span class="code-tag">benchmarks/run_suite.py</span>
+        <div id="panel-v313" class="tab-panel" role="tabpanel" hidden>
+          <div class="cards-2">
+            <div class="exhibit-card">
+              <h3>Goal-Horizon 目标充分性自检</h3>
+              <p>任务收口前自动评估目标缺口并扩展后续砖块，阻断过早宣布完成；接入调度器并扩展至 39 个 MCP 工具。</p>
+              <span class="file-pill">runtime/goal_horizon.py</span>
+            </div>
+            <div class="exhibit-card">
+              <h3>零依赖 uvx/pipx 分发与 MCP Registry</h3>
+              <p><code>dependencies = []</code> 的 <code>pyproject.toml</code>（注册 <code>b2b</code> / <code>b2b-mcp</code>）与官方 <code>server.json</code> 清单。</p>
+              <span class="file-pill">pyproject.toml &amp; server.json</span>
+            </div>
+            <div class="exhibit-card">
+              <h3>5 客户端配置生成器与 GitHub CI Gate</h3>
+              <p><code>b2b-mcp --print-config</code> 一键生成 5 大主流客户端配置；内置 <code>b2b-ci-gate.yml</code> 工作流模板。</p>
+              <span class="file-pill">.github/workflows/b2b-ci-gate.yml</span>
+            </div>
+            <div class="exhibit-card">
+              <h3>4 维离线基准与 Score-vs-Expenditure</h3>
+              <p>覆盖 DAG、50 轮记忆、反作弊与成本曲线评测，自动导出 Markdown/JSON 报告。</p>
+              <span class="file-pill">benchmarks/run_suite.py</span>
+            </div>
           </div>
         </div>
-      </div>
 
-      <div id="panel-v300" class="tab-panel" role="tabpanel" hidden>
-        <div class="feature-cards">
-          <div class="f-card">
-            <h3>跨工具开放存档协议（Open Archive 3.0）</h3>
-            <p>导出便携 <code>.b2b-archive.zip</code>（含逐文件 SHA-256 清单、Git HEAD、已完成砖块与下一步动作），导入执行 Zip-Slip 防护与账本链重算。</p>
-            <span class="code-tag">runtime/open_archive.py</span>
-          </div>
-          <div class="f-card">
-            <h3>一核多端适配层生成器</h3>
-            <p>从单一原点生成并幂等更新 AGENTS.md、Claude Code、Cursor、Gemini CLI、Codex CLI 与 Copilot 配置，保留用户自定义段落。</p>
-            <span class="code-tag">runtime/host_adapters.py</span>
-          </div>
-          <div class="f-card">
-            <h3>离线确定性重放引擎</h3>
-            <p>零 LLM 调用纯离线重放 <code>.b2b/events.jsonl</code>，支持任意 <code>up_to_seq</code> 时间切片重建、SQLite 投影一致性核对与审计报告导出。</p>
-            <span class="code-tag">runtime/replay_engine.py</span>
-          </div>
-          <div class="f-card">
-            <h3>5 套场景配方库与 60 秒闭环</h3>
-            <p>内置大型重构、大 I/O 清洗、长篇报告、全栈发版与课程学习 5 套开箱配方，配合 <code>examples/quickstart_60s.py</code> 一键跑通闭环。</p>
-            <span class="code-tag">runtime/recipes.py</span>
+        <div id="panel-v300" class="tab-panel" role="tabpanel" hidden>
+          <div class="cards-2">
+            <div class="exhibit-card">
+              <h3>跨工具开放存档协议（Open Archive 3.0）</h3>
+              <p>导出便携 <code>.b2b-archive.zip</code>（含逐文件 SHA-256、Git HEAD 与下一步动作），导入执行 Zip-Slip 防护与链重算。</p>
+              <span class="file-pill">runtime/open_archive.py</span>
+            </div>
+            <div class="exhibit-card">
+              <h3>一核多端适配层生成器</h3>
+              <p>一键幂等生成 AGENTS.md、Claude Code、Cursor、Gemini CLI、Codex CLI 与 Copilot 入口配置。</p>
+              <span class="file-pill">runtime/host_adapters.py</span>
+            </div>
+            <div class="exhibit-card">
+              <h3>离线确定性重放引擎</h3>
+              <p>零 LLM 调用重放 <code>.b2b/events.jsonl</code>，支持任意时间切片重建与 SQLite 投影核对。</p>
+              <span class="file-pill">runtime/replay_engine.py</span>
+            </div>
+            <div class="exhibit-card">
+              <h3>5 套场景配方库与 60 秒闭环</h3>
+              <p>内置 5 套开箱配方，配合 <code>examples/quickstart_60s.py</code> 快速跑通完整闭环。</p>
+              <span class="file-pill">runtime/recipes.py</span>
+            </div>
           </div>
         </div>
-      </div>
 
-      <div id="panel-v279" class="tab-panel" role="tabpanel" hidden>
-        <div class="feature-cards">
-          <div class="f-card">
-            <h3>全链路脱敏、OWASP LLM01 与反测试作弊</h3>
-            <p><code>RedactionHook</code> 自动掩码密钥；<code>fence_untrusted_chunk</code> 隔离外部注入；<code>verify_gate.py</code> 拦截测试篡改与非代码占位符残留。</p>
-            <span class="code-tag">redaction.py &amp; verify_gate.py</span>
-          </div>
-          <div class="f-card">
-            <h3>Mode C 双时态记忆与三级置信门禁</h3>
-            <p><code>.b2b/facts.jsonl</code> 支持改口连带标黄、零向量库 BM25 + 别名 + A-MEM 1-hop 联想检索、话题栈与未知诚实拒答。</p>
-            <span class="code-tag">runtime/memory_engine.py</span>
-          </div>
-          <div class="f-card">
-            <h3>分级乐观快照与跨文件语义契约</h3>
-            <p>低中风险事前零打扰 + 自动快照回滚；Python AST 与 JS/TS 契约哈希拦截“文件未冲突但签名已破坏”的并行语义错位。</p>
-            <span class="code-tag">semantic_contract.py &amp; routing_advisor.py</span>
-          </div>
-          <div class="f-card">
-            <h3>中途接管、增量改需求与部分交付</h3>
-            <p><code>b2b adopt</code> 接管半成品仓库；<code>delta-replan</code> 按 DAG 局部标脏；预算耗尽时生成 <code>.b2b/PARTIAL_DELIVERY.md</code> 优雅部分交付。</p>
-            <span class="code-tag">runtime/scheduler.py</span>
+        <div id="panel-v279" class="tab-panel" role="tabpanel" hidden>
+          <div class="cards-2">
+            <div class="exhibit-card">
+              <h3>脱敏、OWASP LLM01 与反测试作弊</h3>
+              <p><code>RedactionHook</code> 自动掩码密钥；<code>fence_untrusted_chunk</code> 阻断间接注入；<code>verify_gate.py</code> 拦截测试篡改。</p>
+              <span class="file-pill">redaction.py &amp; verify_gate.py</span>
+            </div>
+            <div class="exhibit-card">
+              <h3>Mode C 双时态记忆与三级置信门禁</h3>
+              <p><code>.b2b/facts.jsonl</code> 改口连带标黄、零向量库 BM25 + 别名 + A-MEM 1-hop 联想检索与诚实拒答。</p>
+              <span class="file-pill">runtime/memory_engine.py</span>
+            </div>
+            <div class="exhibit-card">
+              <h3>分级乐观快照与跨文件语义契约</h3>
+              <p>低中风险事前零打扰 + 自动快照回滚；AST 与 JS/TS 契约哈希拦截并行签名错位。</p>
+              <span class="file-pill">semantic_contract.py &amp; routing_advisor.py</span>
+            </div>
+            <div class="exhibit-card">
+              <h3>中途接管、增量改需求与部分交付</h3>
+              <p><code>b2b adopt</code> 接管半成品仓库；<code>delta-replan</code> 局部标脏；预算耗尽时优雅输出部分交付清单。</p>
+              <span class="file-pill">runtime/scheduler.py</span>
+            </div>
           </div>
         </div>
       </div>
     </section>
 
-    <!-- Scenario Recipes -->
-    <section id="recipes">
+    <section id="recipes" class="block">
       <div class="sec-head">
         <div>
-          <h2 data-i18n="rec_title">5 套开箱即用场景配方（Recipes）</h2>
-          <p class="sec-desc" data-i18n="rec_desc">按任务类型选择配方，一条命令自动生成 B2B_ORIGIN.md、plan.json、Profile 与初始账本。</p>
+          <div class="sec-eyebrow">Ready-To-Run Playbooks</div>
+          <h2 data-i18n="r_title">5 套开箱即用场景配方（Recipes）</h2>
+          <p class="sec-sub" data-i18n="r_sub">按任务类型选择配方，一条命令初始化 B2B_ORIGIN.md、plan.json、Profile 与账本。</p>
         </div>
       </div>
-
-      <div class="recipe-layout">
-        <div id="recipeList" class="recipe-list"></div>
-        <div id="recipeDetail" class="recipe-detail"></div>
+      <div class="recipe-grid">
+        <div id="recipeList" class="recipe-nav"></div>
+        <div id="recipeDetail" class="glass-card"></div>
       </div>
     </section>
 
-    <!-- Multi-Host Strip -->
-    <section id="hosts">
-      <div class="sec-head">
-        <div>
-          <h2 data-i18n="hosts_title">一核多端：支持 6 大主流 Agent 宿主</h2>
-          <p class="sec-desc" data-i18n="hosts_desc">运行 <code>emit-hosts --root . --hosts all</code> 或 <code>b2b-mcp --print-config &lt;client&gt;</code> 即可一键接入多端宿主。</p>
-        </div>
+    <footer class="creator-card">
+      <div class="creator-info">
+        <h3>关于作者 · zezeze</h3>
+        <p>brick-by-brick v5.0.0 · MIT License · Pure Python 3.10+ Stdlib + Markdown · 按 Ctrl+K 快速跳转</p>
       </div>
-      <div class="hosts-grid">
-        <div class="host-card"><strong>Open Standard</strong><code>AGENTS.md</code></div>
-        <div class="host-card"><strong>Claude Code</strong><code>CLAUDE.md + .claude/settings.json</code></div>
-        <div class="host-card"><strong>Cursor</strong><code>.cursor/rules/brick-by-brick.mdc</code></div>
-        <div class="host-card"><strong>Gemini CLI</strong><code>GEMINI.md</code></div>
-        <div class="host-card"><strong>Codex CLI</strong><code>CODEX.md</code></div>
-        <div class="host-card"><strong>GitHub Copilot</strong><code>.github/copilot-instructions.md</code></div>
+      <div class="creator-links">
+        <a class="social-btn" href="https://zezeze.bbroot.com/" target="_blank" rel="noopener noreferrer">🌌 创作基地 ↗</a>
+        <a class="social-btn" href="https://github.com/Gg22333/brick-by-brick" target="_blank" rel="noopener noreferrer">🐙 GitHub ↗</a>
+        <a class="social-btn" href="https://space.bilibili.com/1045951359" target="_blank" rel="noopener noreferrer">📺 B站主页 ↗</a>
       </div>
-    </section>
+    </footer>
   </main>
 
-  <footer>
-    <div class="container footer-inner">
-      <span>brick-by-brick v5.0.0 · MIT License · Pure Python 3.10+ Stdlib + Markdown</span>
-      <span>112/112 Strict Tests · 39 MCP Tools · 5/5 Ablation KEEP_IN_CORE</span>
+  <!-- Ctrl+K Quick Command Palette -->
+  <div id="cmdkModal" class="cmdk-backdrop" hidden>
+    <div class="cmdk-box" role="dialog" aria-modal="true" aria-label="快捷指令面板">
+      <input id="cmdkInput" class="cmdk-input" type="text" placeholder="搜索板块、切换主题或直达链接... (Esc 关闭)" />
+      <div id="cmdkList" class="cmdk-list"></div>
     </div>
-  </footer>
+  </div>
 
   <script>
     (function () {
       const MODULES = [
-        { key: "memory", name: "Mode C 记忆引擎", lite: "stdlib_bm25_amem", heavy: "hybrid_isbc_mrl_plugin", desc: "双时间线事实 + BM25/别名/A-MEM 1-hop vs 1-bit 二值指纹 + MRL 混合检索" },
-        { key: "snapshot", name: "快照与回滚后端", lite: "zip_base_delta_snapshot", heavy: "git_worktree_snapshot", desc: "轻量 ZIP / Base+Delta 增量回滚 vs Git Worktree 隔离沙箱" },
-        { key: "lease", name: "并发租约锁", lite: "local_file_lease", heavy: "redis_distributed_lease", desc: "跨平台本地文件锁 vs Redis 分布式租约（自动回退 Lite）" },
-        { key: "verifier", name: "验证与反作弊", lite: "builtin_ast_doc", heavy: "external_cdp_ci", desc: "内置 AST/正则/非代码门禁 vs 外挂无头浏览器 CDP 与 CI 套件" },
+        { key: "memory", name: "Mode C 记忆引擎", lite: "stdlib_bm25_amem", heavy: "hybrid_isbc_mrl_plugin", desc: "双时间线事实 + BM25/别名/A-MEM 1-hop vs 1-bit 二值指纹 + MRL" },
+        { key: "snapshot", name: "快照与回滚后端", lite: "zip_base_delta_snapshot", heavy: "git_worktree_snapshot", desc: "轻量 ZIP / Base+Delta 增量回滚 vs Git Worktree 沙箱" },
+        { key: "lease", name: "并发租约锁", lite: "local_file_lease", heavy: "redis_distributed_lease", desc: "本地文件锁 vs Redis 分布式租约（自动回退 Lite）" },
+        { key: "verifier", name: "验证与反作弊", lite: "builtin_ast_doc", heavy: "external_cdp_ci", desc: "内置 AST/正则/非代码门禁 vs 无头浏览器 CDP 与 CI" },
         { key: "redaction", name: "安全脱敏钩子", lite: "regex_redaction", heavy: "gitleaks_scanner", desc: "内置零依赖密钥正则脱敏 vs 专业密钥扫描器" },
-        { key: "routing", name: "算力路由建议", lite: "static_tier_advisor", heavy: "telemetry_hysteresis_gateway", desc: "静态风险/熔断分级建议 vs 带防抖遥测多模型网关" }
+        { key: "routing", name: "算力路由建议", lite: "static_tier_advisor", heavy: "telemetry_hysteresis_gateway", desc: "静态风险分级建议 vs 带防抖遥测多模型网关" }
       ];
 
       const PRESETS = {
@@ -1157,33 +1317,32 @@
       ];
 
       const I18N_EN = {
-        nav_benchmarks: "Benchmarks",
-        nav_modular: "Lite/Heavy",
-        nav_milestones: "Capabilities",
-        nav_recipes: "Recipes",
-        nav_hosts: "Multi-Host",
-        hero_badge: "Zero Dependencies · Python 3.10+ Stdlib + Markdown · 112/112 Strict Tests",
-        hero_title: 'Keep Long AI Tasks <span class="hero-accent">Rock-Solid</span>:<br />Zero-Dep Core, Pluggable Heavy Power',
-        hero_sub: "brick-by-brick v5.0.0 unifies drift-proof ledgers, Mode C bi-temporal memory, Goal-Horizon self-extension, Swarm/PID homeostasis, Git Merge Driver, adaptive immune antibodies, EVOI hypotheses, causal bisect, and orthogonal core facades—with 100% automatic Lite fallback.",
-        btn_copy_qs: "Copy v5.0 Benchmark Cmd",
-        btn_try_composer: "Customize Lite / Heavy",
-        kpi_tests: "Strict Unit Tests (-W error::ResourceWarning)",
-        kpi_mcp: "Zero-Dep stdio MCP Server Tools",
-        kpi_deps: "Zero pip install / Zero Background Daemons",
-        kpi_bench: "4D Offline Benchmark Score (-73.0% Cost)",
-        bench_title: "v5.0.0 4D Benchmark & 5-Row Ablation Gate",
-        bench_desc: "Pure-stdlib deterministic suite (38.21 ms): every core mechanism must clear the anti-bloat ablation admission gate.",
-        bench_t1: "Four-Dimensional Comparison (Raw vs B2B Lite vs B2B Pro)",
-        bench_t2: "Five-Row Ablation Matrix (Anti-Bloat Admission Gate)",
-        mod_title: "Composable Lite / Heavy Profile Builder",
-        mod_desc: "Toggle any of the 6 subsystems between zero-dependency Lite and pluggable Heavy adapters, or lock deterministic mode via B2B_PROFILE=lite / --no-adaptive.",
+        nav_bench: "Benchmarks",
+        nav_mod: "Lite/Heavy",
+        nav_ms: "Evolution",
+        nav_rec: "Recipes",
+        now_text: "Featured Exhibit: <strong>brick-by-brick v5.0.0</strong> (Cognitive Horizon & Orthogonal Core)",
+        hero_kicker: "Zero External Deps · Python 3.10+ Stdlib + Markdown",
+        hero_title: 'Keep Long AI Tasks <span class="accent-grad">Rock-Solid</span>:<br />Zero-Dep Core, Pluggable Power',
+        hero_desc: "brick-by-brick v5.0.0 unifies drift-proof ledgers, Mode C bi-temporal memory, Goal-Horizon self-extension, Swarm/PID homeostasis, Git Merge Driver, adaptive immune antibodies, EVOI hypotheses, causal bisect, and orthogonal core facades—with 100% automatic Lite fallback.",
+        cta_bench: "Copy v5.0 Benchmark Cmd",
+        cta_mod: "Customize Lite / Heavy",
+        cta_rel: "View Releases ↗",
+        s_tests: "Strict Unit Tests (-W error::ResourceWarning)",
+        s_mcp: "Zero-Dep stdio MCP Server Tools",
+        s_deps: "dependencies = [] · Zero Background Daemons",
+        s_bench: "4D Offline Benchmark Score (-73.0% Cost)",
+        b_title: "v5.0.0 4D Benchmark & 5-Row Ablation Gate",
+        b_sub: "Pure-stdlib deterministic suite (38.21 ms): every core mechanism must clear the anti-bloat ablation admission gate.",
+        b_t1: "Four-Dimensional Comparison (Raw vs B2B Lite vs B2B Pro)",
+        b_t2: "Five-Row Ablation Matrix (Anti-Bloat Admission Gate)",
+        m_title: "Composable Lite / Heavy Profile Builder",
+        m_sub: "Toggle any of the 6 subsystems between Lite and Heavy, or lock deterministic mode via B2B_PROFILE=lite / --no-adaptive.",
         btn_copy: "Copy JSON",
-        ms_title: "v2.7.0 → v5.0.0 Full Capability Evolution",
-        ms_desc: "Explore every milestone from security guardrails to the v5.0 Cognitive Horizon and Orthogonal Core.",
-        rec_title: "5 Built-In Scenario Recipes",
-        rec_desc: "Scaffold B2B_ORIGIN.md, .b2b/plan.json, profile config, and ledger in one command.",
-        hosts_title: "One Core, 6 Major Agent Hosts",
-        hosts_desc: "Run emit-hosts --root . --hosts all or b2b-mcp --print-config <client> to wire any host cleanly."
+        ms_title: "v2.7.0 → v5.0.0 Full Capability Gallery",
+        ms_sub: "Explore every milestone from security guardrails to the v5.0 Cognitive Horizon and Orthogonal Core.",
+        r_title: "5 Built-In Scenario Recipes",
+        r_sub: "Scaffold B2B_ORIGIN.md, .b2b/plan.json, profile config, and ledger in one command."
       };
 
       const I18N_ZH = {};
@@ -1202,21 +1361,20 @@
         MODULES.forEach((m) => {
           const mode = state[m.key];
           const row = document.createElement("div");
-          row.className = "module-row";
+          row.className = "mod-row";
           row.innerHTML =
-            '<div class="mod-info"><strong>' + m.name + "</strong><span>" + m.desc + "</span></div>" +
-            '<div class="seg-toggle">' +
-              '<button type="button" data-mod="' + m.key + '" data-mode="lite" class="' + (mode === "lite" ? "active-lite" : "") + '">Lite</button>' +
-              '<button type="button" data-mod="' + m.key + '" data-mode="heavy" class="' + (mode === "heavy" ? "active-heavy" : "") + '">Heavy</button>' +
+            '<div><strong>' + m.name + "</strong><span>" + m.desc + "</span></div>" +
+            '<div class="seg">' +
+              '<button type="button" data-mod="' + m.key + '" data-mode="lite" class="' + (mode === "lite" ? "on-lite" : "") + '">Lite</button>' +
+              '<button type="button" data-mod="' + m.key + '" data-mode="heavy" class="' + (mode === "heavy" ? "on-heavy" : "") + '">Heavy</button>' +
             "</div>";
           list.appendChild(row);
         });
-
         list.querySelectorAll("button[data-mod]").forEach((btn) => {
           btn.addEventListener("click", () => {
             state[btn.getAttribute("data-mod")] = btn.getAttribute("data-mode");
             currentProfile = "custom";
-            document.querySelectorAll(".preset-btn").forEach((p) => p.classList.remove("active"));
+            document.querySelectorAll("[data-preset]").forEach((p) => p.classList.remove("active"));
             renderModules();
             renderConfig();
           });
@@ -1238,30 +1396,26 @@
           modules: modulesObj
         };
         document.getElementById("configPreview").textContent = JSON.stringify(cfg, null, 2);
-        const note = document.getElementById("fallbackNote");
-        if (heavyCount === 0) {
-          note.textContent = "纯 Lite 零依赖模式：无需任何外部插件或 pip install，Python 3.10+ 标准库开箱即跑。";
-        } else {
-          note.textContent = "已启用 " + heavyCount + " 项 Heavy 扩展模块：缺失可选依赖时自动无痛回退到对应 Lite 内置实现。";
-        }
+        document.getElementById("fallbackNote").textContent = heavyCount === 0
+          ? "纯 Lite 零依赖模式：无需任何外部插件或 pip install，Python 3.10+ 标准库开箱即跑。"
+          : "已启用 " + heavyCount + " 项 Heavy 扩展模块：缺失可选依赖时自动无痛回退到对应 Lite 内置实现。";
       }
 
-      document.querySelectorAll(".preset-btn").forEach((btn) => {
+      document.querySelectorAll("[data-preset]").forEach((btn) => {
         btn.addEventListener("click", () => {
           const p = btn.getAttribute("data-preset");
           currentProfile = p;
           Object.assign(state, PRESETS[p]);
-          document.querySelectorAll(".preset-btn").forEach((b) => b.classList.toggle("active", b === btn));
+          document.querySelectorAll("[data-preset]").forEach((b) => b.classList.toggle("active", b === btn));
           renderModules();
           renderConfig();
         });
       });
 
-      // Tabs
-      document.querySelectorAll(".tab-btn").forEach((btn) => {
+      document.querySelectorAll("[data-tab]").forEach((btn) => {
         btn.addEventListener("click", () => {
           const target = btn.getAttribute("data-tab");
-          document.querySelectorAll(".tab-btn").forEach((b) => {
+          document.querySelectorAll("[data-tab]").forEach((b) => {
             const active = b === btn;
             b.classList.toggle("active", active);
             b.setAttribute("aria-selected", active ? "true" : "false");
@@ -1272,14 +1426,13 @@
         });
       });
 
-      // Recipes
       function renderRecipes() {
         const list = document.getElementById("recipeList");
         list.innerHTML = "";
         RECIPES.forEach((r) => {
           const btn = document.createElement("button");
           btn.type = "button";
-          btn.className = "recipe-btn" + (r.name === activeRecipe ? " active" : "");
+          btn.className = "recipe-item" + (r.name === activeRecipe ? " active" : "");
           btn.innerHTML = "<span><strong>" + r.name + "</strong><br /><small>" + r.title + "</small></span><small>profile=" + r.profile + "</small>";
           btn.addEventListener("click", () => {
             activeRecipe = r.name;
@@ -1287,22 +1440,18 @@
           });
           list.appendChild(btn);
         });
-
         const cur = RECIPES.find((r) => r.name === activeRecipe) || RECIPES[0];
         const cmd = "python3 runtime/b2b_runtime.py recipe-apply --root . --recipe " + cur.name;
         const detail = document.getElementById("recipeDetail");
         detail.innerHTML =
-          '<h3 style="margin:0 0 6px;font-size:18px;">' + cur.title + "</h3>" +
-          '<p style="margin:0;color:var(--muted);font-size:14px;">' + cur.summary + "</p>" +
-          '<div class="recipe-meta">' +
-            '<span class="pill">profile=' + cur.profile + "</span>" +
-            '<span class="pill">' + cur.budget + "</span>" +
-          "</div>" +
-          '<ol class="brick-steps">' + cur.bricks.map((b) => "<li>" + b + "</li>").join("") + "</ol>" +
-          '<div class="cmd-box"><code>' + cmd + '</code><button class="copy-btn" type="button" id="copyRecipeCmd">复制命令</button></div>';
-
-        const copyBtn = document.getElementById("copyRecipeCmd");
-        copyBtn.addEventListener("click", () => copyText(cmd, copyBtn));
+          '<h3 style="margin:0 0 6px;font-size:17px;">' + cur.title + "</h3>" +
+          '<p style="margin:0;color:var(--muted);font-size:13.5px;">' + cur.summary + "</p>" +
+          '<div class="meta-row"><span class="meta-tag">profile=' + cur.profile + '</span><span class="meta-tag">' + cur.budget + "</span></div>" +
+          '<ol class="step-ol">' + cur.bricks.map((b) => "<li>" + b + "</li>").join("") + "</ol>" +
+          '<div class="cmd-bar"><code>' + cmd + '</code><button class="copy-mini" type="button" id="copyRecipeCmd">复制命令</button></div>';
+        document.getElementById("copyRecipeCmd").addEventListener("click", function () {
+          copyText(cmd, this);
+        });
       }
 
       function copyText(text, btn) {
@@ -1314,12 +1463,20 @@
         setTimeout(() => { btn.textContent = orig; }, 1400);
       }
 
-      document.getElementById("copyQuickstartBtn").addEventListener("click", function () {
+      document.getElementById("copyBenchBtn").addEventListener("click", function () {
         copyText("python3 benchmarks/run_suite.py", this);
       });
       document.getElementById("copyConfigBtn").addEventListener("click", function () {
         copyText(document.getElementById("configPreview").textContent, this);
       });
+
+      const themeBtn = document.getElementById("themeToggle");
+      function toggleTheme() {
+        const next = document.documentElement.getAttribute("data-theme") === "night" ? "day" : "night";
+        document.documentElement.setAttribute("data-theme", next);
+        themeBtn.textContent = next === "night" ? "🌙" : "☀️";
+      }
+      themeBtn.addEventListener("click", toggleTheme);
 
       document.getElementById("langToggle").addEventListener("click", function () {
         currentLang = currentLang === "zh" ? "en" : "zh";
@@ -1329,6 +1486,58 @@
           const k = el.getAttribute("data-i18n");
           if (dict[k]) el.innerHTML = dict[k];
         });
+      });
+
+      // Ctrl+K Palette
+      const CMDK_ITEMS = [
+        { label: "跳转到：实测基准与 5 行消融", hint: "#benchmarks", run: () => document.getElementById("benchmarks").scrollIntoView() },
+        { label: "跳转到：Lite / Heavy 模块配置器", hint: "#modular", run: () => document.getElementById("modular").scrollIntoView() },
+        { label: "跳转到：v2.7 → v5.0 版本能力展厅", hint: "#milestones", run: () => document.getElementById("milestones").scrollIntoView() },
+        { label: "跳转到：5 套场景配方（Recipes）", hint: "#recipes", run: () => document.getElementById("recipes").scrollIntoView() },
+        { label: "切换昼夜主题（Night / Day）", hint: "Theme", run: toggleTheme },
+        { label: "访问 GitHub 仓库 ↗", hint: "External", run: () => window.open("https://github.com/Gg22333/brick-by-brick", "_blank", "noopener,noreferrer") },
+        { label: "访问 zezeze · 个人创作基地 ↗", hint: "External", run: () => window.open("https://zezeze.bbroot.com/", "_blank", "noopener,noreferrer") },
+        { label: "访问 B站主页 ↗", hint: "External", run: () => window.open("https://space.bilibili.com/1045951359", "_blank", "noopener,noreferrer") }
+      ];
+
+      const modal = document.getElementById("cmdkModal");
+      const input = document.getElementById("cmdkInput");
+      const listEl = document.getElementById("cmdkList");
+
+      function renderCmdk(q) {
+        const kw = (q || "").trim().toLowerCase();
+        listEl.innerHTML = "";
+        CMDK_ITEMS.filter((it) => !kw || it.label.toLowerCase().includes(kw) || it.hint.toLowerCase().includes(kw)).forEach((it) => {
+          const b = document.createElement("button");
+          b.type = "button";
+          b.className = "cmdk-item";
+          b.innerHTML = "<span>" + it.label + '</span><span class="k-hint">' + it.hint + "</span>";
+          b.addEventListener("click", () => {
+            closeCmdk();
+            it.run();
+          });
+          listEl.appendChild(b);
+        });
+      }
+
+      function openCmdk() {
+        modal.hidden = false;
+        input.value = "";
+        renderCmdk("");
+        input.focus();
+      }
+      function closeCmdk() { modal.hidden = true; }
+
+      document.getElementById("cmdkTrigger").addEventListener("click", openCmdk);
+      modal.addEventListener("click", (e) => { if (e.target === modal) closeCmdk(); });
+      input.addEventListener("input", () => renderCmdk(input.value));
+      document.addEventListener("keydown", (e) => {
+        if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
+          e.preventDefault();
+          modal.hidden ? openCmdk() : closeCmdk();
+        } else if (e.key === "Escape" && !modal.hidden) {
+          closeCmdk();
+        }
       });
 
       renderModules();
