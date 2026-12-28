@@ -3,9 +3,10 @@
 
   var doc = document.documentElement;
   var languageKey = "b2b-site-lang";
+  var themeKey = "b2b-site-theme";
   var titles = {
-    en: "brick-by-brick — Zero-dependency durable execution kernel",
-    zh: "brick-by-brick — 零依赖持久化执行内核"
+    en: "brick-by-brick v2.4.0 — Long-Horizon & Large-I/O Scheduler",
+    zh: "brick-by-brick v2.4.0 — 长任务与大 I/O 调度器"
   };
 
   function readStoredLanguage() {
@@ -27,6 +28,7 @@
     document.querySelectorAll("[data-lang-btn]").forEach(function (button) {
       button.setAttribute("aria-pressed", String(button.dataset.langBtn === language));
     });
+    updateThemeToggleLabel();
     if (persist) {
       try {
         window.localStorage.setItem(languageKey, language);
@@ -43,6 +45,70 @@
       setLanguage(button.dataset.langBtn, true);
     });
   });
+
+  function readStoredTheme() {
+    try {
+      var value = window.localStorage.getItem(themeKey);
+      return value === "dark" || value === "light" ? value : null;
+    } catch (error) {
+      return null;
+    }
+  }
+
+  function currentTheme() {
+    return doc.dataset.theme === "dark" ? "dark" : "light";
+  }
+
+  function updateThemeToggleLabel() {
+    var theme = currentTheme();
+    document.querySelectorAll("[data-theme-toggle]").forEach(function (button) {
+      var zh = doc.dataset.lang === "zh";
+      var label;
+      if (zh) {
+        label = theme === "dark" ? "切换到浅色模式" : "切换到深色模式";
+      } else {
+        label = theme === "dark" ? "Switch to light theme" : "Switch to dark theme";
+      }
+      button.setAttribute("aria-pressed", String(theme === "dark"));
+      button.setAttribute("aria-label", label);
+      button.setAttribute("title", label);
+    });
+  }
+
+  function setTheme(theme, persist) {
+    if (theme !== "light" && theme !== "dark") {
+      return;
+    }
+    doc.dataset.theme = theme;
+    updateThemeToggleLabel();
+    if (persist) {
+      try {
+        window.localStorage.setItem(themeKey, theme);
+      } catch (error) {
+        /* file:// contexts may block storage; the theme still works in memory */
+      }
+    }
+  }
+
+  document.querySelectorAll("[data-theme-toggle]").forEach(function (button) {
+    button.addEventListener("click", function () {
+      setTheme(currentTheme() === "dark" ? "light" : "dark", true);
+    });
+  });
+
+  if (!readStoredTheme() && window.matchMedia) {
+    var colorScheme = window.matchMedia("(prefers-color-scheme: dark)");
+    var onColorSchemeChange = function (event) {
+      if (!readStoredTheme()) {
+        setTheme(event.matches ? "dark" : "light", false);
+      }
+    };
+    if (colorScheme.addEventListener) {
+      colorScheme.addEventListener("change", onColorSchemeChange);
+    } else if (colorScheme.addListener) {
+      colorScheme.addListener(onColorSchemeChange);
+    }
+  }
 
   var navToggle = document.querySelector(".nav-toggle");
   var primaryNav = document.getElementById("primary-nav");

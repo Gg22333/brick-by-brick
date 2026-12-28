@@ -32,7 +32,7 @@ jobs:
         with:
           python-version: ${{ matrix.python-version }}
 
-      - name: Run 25 unit tests with strict ResourceWarning
+      - name: Run 38 unit tests with strict ResourceWarning
         run: python -W error::ResourceWarning -m unittest discover -s tests -v
 
       - name: Run 5-script Heavy Armor self-test

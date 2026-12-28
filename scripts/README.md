@@ -1,4 +1,4 @@
-# Heavy Armor Scripts (`guard_tier: heavy`, v2.2.0)
+# Heavy Armor Scripts (`guard_tier: heavy`, v2.4.0)
 
 Five zero-dependency Python 3 Heavy Armor verification hooks, plus `self_test.py` and the release-asset packer `build_release_asset.py`.
 

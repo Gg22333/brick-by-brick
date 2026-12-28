@@ -9,7 +9,7 @@ labels: bug
 - Host / Agent platform (e.g., Gemini, Claude Code, Cursor, Codex):
 - OS (Linux / macOS / Windows / Cloud Sandbox):
 - Python version (`python3 --version`):
-- `brick-by-brick` version: `v2.2.0`
+- `brick-by-brick` version: `v2.4.0`
 
 ## What Happened
 Describe the unexpected behavior (e.g., skipped `B2B_ORIGIN.md`, overflow, false positive/negative in a script).

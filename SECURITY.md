@@ -6,8 +6,8 @@
 
 | Version | Supported |
 | --- | --- |
-| v2.2.0 | Yes |
-| < v2.2.0 | No |
+| v2.4.0 | Yes |
+| < v2.4.0 | No |
 
 ## Threat Model & Security Boundaries
 
@@ -18,7 +18,9 @@
 - **Atomic coordination**: The unified `FileLock` uses `O_CREAT | O_EXCL` creation, PID liveness checks, stale-lock takeover, ownership tokens, and atomic rename-based release. SQLite projection rebuilds use a temporary database and `os.replace`.
 - **Hook guard exit contract**: `integrations/hooks/b2b_hook_guard.py` exits `0` when a project is clean or has no `.b2b/` runtime, and exits `2` with a JSON block reason on a corrupted hash chain. In `pre-tool` mode it also blocks unreadable locks and active live foreign locks. Use it as a `PreToolUse` guard for write tools and as a `Stop` guard for end-of-turn checks.
 - **Local-only integration surface**: `integrations/mcp_server.py` speaks JSON-RPC 2.0 over stdio. It does not open a network listener or start a background daemon. Tool inputs are local paths or values provided by the connected agent.
-- **Verification cache**: `input_hash` is computed from the verifier version, origin hash, file hashes, forbid regex, check command, and shell setting. Changed inputs or options miss the cache; `--no-cache` / `force=True` bypasses cache reuse.
+- **Anti-tamper verification**: `verify` accepts `--protected-hashes-json` (a map of protected verifier/test files to expected SHA-256 prefixes) and `--owned-paths` (allowed path prefixes for the verified brick). Tampered verifier hashes fail with `verifier_tamper` and out-of-bound files fail with `owned_path_boundary`; both produce `commit_allowed=false` and exit code `2`.
+- **Verification cache**: `input_hash` is computed from the verifier version, origin hash, file hashes, forbid regex, check command, shell setting, `protected_hashes`, and `owned_paths`. Changed inputs or options miss the cache; `--no-cache` / `force=True` bypasses cache reuse.
+- **Large-I/O safety**: `io_chunker.py` resolves every source, manifest, and target path inside the project root, stores chunk outputs atomically with recorded SHA-256 hashes, and `io-reduce` fails closed on any pending or tampered chunk. `budget-check` rejects over-budget plans (`REJECT_OVER_BUDGET`, `admitted=false`).
 
 ## Reporting a Vulnerability
 

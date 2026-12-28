@@ -2,9 +2,10 @@
 """Zero-dependency MCP (Model Context Protocol) stdio server for brick-by-brick Track B.
 
 Implements JSON-RPC 2.0 over newline-delimited stdio using Python 3 stdlib only.
-Exposes Track B ledger, state transitions, GATE_POLICY, verification with
-content-addressed caching, brick-level checkpoints, Fail-Closed Time-Travel
-recovery, and scoped downstream handoffs as native MCP tools.
+Exposes 15 tools across the 5-layer Long-Horizon & Large-I/O Execution Scheduler:
+ledger, DAG scheduler (single & optional swarm-wave), TTL leases, mechanical state
+projection, GATE_POLICY, anti-tamper verification with caching, Time-Travel recovery,
+scoped handoffs, resumable Large-I/O chunking/Map-Reduce, and budget admission control.
 """
 
 from __future__ import annotations
@@ -20,12 +21,20 @@ if _RUNTIME_DIR not in sys.path:
     sys.path.insert(0, _RUNTIME_DIR)
 
 from context_gateway import build_handoff_package  # noqa: E402
+from io_chunker import (  # noqa: E402
+    check_budget_admission,
+    commit_chunk_output,
+    next_chunk,
+    reduce_outputs,
+    slice_input,
+)
 from ledger_runtime import LedgerRuntime  # noqa: E402
 from recovery_engine import recover_project, save_brick_checkpoint  # noqa: E402
+from scheduler import claim_brick, plan_next, project_state_markdown  # noqa: E402
 from verify_gate import verify_brick  # noqa: E402
 
 SERVER_NAME = "brick-by-brick-mcp"
-SERVER_VERSION = "2.2.0"
+SERVER_VERSION = "2.4.0"
 PROTOCOL_VERSION = "2024-11-05"
 
 TOOLS: list[dict[str, Any]] = [
@@ -68,11 +77,7 @@ TOOLS: list[dict[str, Any]] = [
                 "from_state": {"type": "string"},
                 "to_state": {"type": "string"},
                 "idempotency_key": {"type": "string"},
-                "interrupt_before": {
-                    "type": "array",
-                    "items": {"type": "string"},
-                    "description": "List of target states or brick IDs requiring explicit human approval.",
-                },
+                "interrupt_before": {"type": "array", "items": {"type": "string"}},
                 "approved": {"type": "boolean", "default": False},
             },
             "required": ["project_root", "brick_id", "from_state", "to_state"],
@@ -80,7 +85,7 @@ TOOLS: list[dict[str, Any]] = [
     },
     {
         "name": "b2b_verify",
-        "description": "Verify brick files with path-boundary enforcement, optional forbid_regex/check_cmd, and content-addressed input_hash caching.",
+        "description": "Verify brick files with path-boundary enforcement, anti-tamper protected_hashes lock, owned_paths check, and input_hash caching.",
         "inputSchema": {
             "type": "object",
             "properties": {
@@ -92,6 +97,8 @@ TOOLS: list[dict[str, Any]] = [
                 "allow_shell": {"type": "boolean", "default": False},
                 "origin_sha256": {"type": "string"},
                 "no_cache": {"type": "boolean", "default": False},
+                "owned_paths": {"type": "array", "items": {"type": "string"}},
+                "protected_hashes": {"type": "object"},
             },
             "required": ["project_root", "brick_id", "files"],
         },
@@ -101,10 +108,7 @@ TOOLS: list[dict[str, Any]] = [
         "description": "Save a named brick-level checkpoint snapshot of release/ for Time-Travel recovery.",
         "inputSchema": {
             "type": "object",
-            "properties": {
-                "project_root": {"type": "string"},
-                "brick_id": {"type": "string"},
-            },
+            "properties": {"project_root": {"type": "string"}, "brick_id": {"type": "string"}},
             "required": ["project_root", "brick_id"],
         },
     },
@@ -136,8 +140,113 @@ TOOLS: list[dict[str, Any]] = [
             "required": ["project_root", "next_brick_id"],
         },
     },
+    {
+        "name": "b2b_plan_next",
+        "description": "Compute next brick (mode='single') or conflict-free parallel wave (mode='wave') using DAG critical-path + unblock scoring.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "project_root": {"type": "string"},
+                "mode": {"type": "string", "enum": ["single", "wave"]},
+                "max_parallel": {"type": "integer"},
+                "auto_handoff": {"type": "boolean", "default": False},
+            },
+            "required": ["project_root"],
+        },
+    },
+    {
+        "name": "b2b_claim",
+        "description": "Claim an advisory TTL lease on a brick's owned_paths in the ledger to prevent concurrent write collisions.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "project_root": {"type": "string"},
+                "brick_id": {"type": "string"},
+                "worker_id": {"type": "string"},
+                "ttl_sec": {"type": "integer", "default": 1800},
+            },
+            "required": ["project_root", "brick_id", "worker_id"],
+        },
+    },
+    {
+        "name": "b2b_project_state",
+        "description": "Mechanically project .b2b/B2B_STATE.projected.md from ledger and DAG plan without LLM summarization drift.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {"project_root": {"type": "string"}},
+            "required": ["project_root"],
+        },
+    },
+    {
+        "name": "b2b_io_slice",
+        "description": "Slice a large input file along logical boundaries into resumable chunks backed by io_manifest.json.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "project_root": {"type": "string"},
+                "source_path": {"type": "string"},
+                "manifest_id": {"type": "string"},
+                "max_chars": {"type": "integer", "default": 8000},
+                "overlap_chars": {"type": "integer", "default": 200},
+            },
+            "required": ["project_root", "source_path", "manifest_id"],
+        },
+    },
+    {
+        "name": "b2b_io_next",
+        "description": "Fetch pointer metadata for the next PENDING chunk in an io_manifest.json resumable cursor.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {"project_root": {"type": "string"}, "manifest_id": {"type": "string"}},
+            "required": ["project_root", "manifest_id"],
+        },
+    },
+    {
+        "name": "b2b_io_commit",
+        "description": "Commit processed output for one chunk, verify SHA-256, advance cursor watermark, and log to ledger.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "project_root": {"type": "string"},
+                "manifest_id": {"type": "string"},
+                "chunk_id": {"type": "string"},
+                "output_content": {"type": "string"},
+                "output_file": {"type": "string"},
+                "idempotency_key": {"type": "string"},
+            },
+            "required": ["project_root", "manifest_id", "chunk_id"],
+        },
+    },
+    {
+        "name": "b2b_io_reduce",
+        "description": "Fail-Closed Map-Reduce assembly of verified chunk outputs into a single target artifact.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "project_root": {"type": "string"},
+                "manifest_id": {"type": "string"},
+                "target_output_path": {"type": "string"},
+                "separator": {"type": "string", "default": "\n\n"},
+            },
+            "required": ["project_root", "manifest_id", "target_output_path"],
+        },
+    },
+    {
+        "name": "b2b_budget_check",
+        "description": "In-flight Budget-as-Control admission & backpressure check (ADMIT / BACKPRESSURE_WARN / REJECT_OVER_BUDGET).",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "project_root": {"type": "string"},
+                "planned_bytes": {"type": "integer", "default": 0},
+                "planned_retries": {"type": "integer", "default": 0},
+                "max_bytes": {"type": "integer", "default": 200000},
+                "max_retries": {"type": "integer", "default": 5},
+            },
+            "required": ["project_root"],
+        },
+    },
 ]
-
 
 
 def _read_events_jsonl(events_path: str) -> list[dict]:
@@ -217,6 +326,8 @@ def dispatch_tool(name: str, args: dict[str, Any]) -> dict[str, Any]:
             origin_sha256=args.get("origin_sha256"),
             use_cache=not no_cache,
             force=no_cache,
+            protected_hashes=args.get("protected_hashes"),
+            owned_paths=args.get("owned_paths"),
         )
     if name == "b2b_checkpoint":
         return save_brick_checkpoint(args["project_root"], args["brick_id"])
@@ -233,6 +344,56 @@ def dispatch_tool(name: str, args: dict[str, Any]) -> dict[str, Any]:
             args["next_brick_id"],
             dep_bricks=args.get("dep_bricks"),
             max_chars=int(args.get("max_chars", 4000)),
+        )
+    if name == "b2b_plan_next":
+        return plan_next(
+            args["project_root"],
+            mode=args.get("mode"),
+            max_parallel=args.get("max_parallel"),
+            auto_handoff=bool(args.get("auto_handoff", False)),
+        )
+    if name == "b2b_claim":
+        return claim_brick(
+            args["project_root"],
+            args["brick_id"],
+            args["worker_id"],
+            ttl_sec=int(args.get("ttl_sec", 1800)),
+        )
+    if name == "b2b_project_state":
+        return project_state_markdown(args["project_root"])
+    if name == "b2b_io_slice":
+        return slice_input(
+            args["project_root"],
+            args["source_path"],
+            args["manifest_id"],
+            max_chars=int(args.get("max_chars", 8000)),
+            overlap_chars=int(args.get("overlap_chars", 200)),
+        )
+    if name == "b2b_io_next":
+        return next_chunk(args["project_root"], args["manifest_id"])
+    if name == "b2b_io_commit":
+        return commit_chunk_output(
+            args["project_root"],
+            args["manifest_id"],
+            args["chunk_id"],
+            output_content=args.get("output_content"),
+            output_file=args.get("output_file"),
+            idempotency_key=args.get("idempotency_key"),
+        )
+    if name == "b2b_io_reduce":
+        return reduce_outputs(
+            args["project_root"],
+            args["manifest_id"],
+            args["target_output_path"],
+            separator=args.get("separator", "\n\n"),
+        )
+    if name == "b2b_budget_check":
+        return check_budget_admission(
+            args["project_root"],
+            planned_bytes=int(args.get("planned_bytes", 0)),
+            planned_retries=int(args.get("planned_retries", 0)),
+            max_bytes=int(args.get("max_bytes", 200000)),
+            max_retries=int(args.get("max_retries", 5)),
         )
     raise KeyError(f"Unknown tool: {name}")
 

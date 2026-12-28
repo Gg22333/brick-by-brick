@@ -3,7 +3,7 @@ name: brick-by-brick
 description: Universal long-task and large-I/O execution kernel (brake, compass & limit-switch) that prevents context overflow, output truncation, dirty-state corruption, silent post-compaction drift, and progress loss across multi-file builds, codebases, data/OCR pipelines, documentation, archive upgrades, or long chat-only deliverables. Physically separates read-only B2B_ORIGIN.md (protected by ORIGIN_SHA256, amendable only via [B2B:ORIGIN:AMEND]) from rolling B2B_STATE.md, enforces a top-level Mandatory Visible Output Contract, proactive Active Origin Recall (3-tier auto-read chain), hard numeric split budgets, GATE_POLICY human gates, brick-level checkpoint recovery, content-addressed verification caching, and scoped downstream handoffs. Use whenever a task spans multiple files, heavy inputs/outputs, or multi-turn generation at risk of crashing or drifting. Do not use for tiny edits, quick Q&A, or single-pass short outputs.
 ---
 
-# brick-by-brick (v2.2.0 — Dual-Track Durable Runtime + Pure-Markdown Skill)
+# brick-by-brick (v2.4.0 — Long-Horizon & Large-I/O Execution Scheduler + Pure-Markdown Skill)
 
 ## MANDATORY VISIBLE OUTPUTS (HARD CONTRACT — NEVER SKIP)
 

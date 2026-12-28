@@ -1,5 +1,17 @@
 # Changelog
 
+## v2.4.0 - 2026-12-28
+- **Large-I/O Resumable Chunker & Map-Reduce (`runtime/io_chunker.py`)**: Added zero-dependency logical paragraph/line input slicing (`io-slice`), `io_manifest.json` pointer store, resumable cursor fetching (`io-next`), idempotent per-chunk output materialization (`io-commit`), and Fail-Closed Map-Reduce assembly (`io-reduce`) verifying completeness and SHA-256 integrity of every chunk output.
+- **In-Flight Budget-as-Control Admission (`budget-check`)**: Evaluates used + planned output bytes and retry counts against hard budgets (`ADMIT`, `BACKPRESSURE_WARN` at 80%, `REJECT_OVER_BUDGET` at 100%).
+- **CLI, MCP & Tests**: Expanded `integrations/mcp_server.py` to 15 stdio tools (`b2b_io_slice`, `b2b_io_next`, `b2b_io_commit`, `b2b_io_reduce`, `b2b_budget_check`), updated `ARCHITECTURE_ROADMAP.md` & `SKILL.md` to `v2.4.0`, and expanded test suite to 38 strict `-W error::ResourceWarning` tests (`tests/test_io_chunker.py`).
+- **Open-Source Docs & Pages Sync**: Updated README, Chinese README, docs site, and CI/release docs for the 5-layer scheduler, 15 MCP tools, 38-test baseline, light/dark themes, and v2.4.0 download links.
+
+## v2.3.0 - 2026-12-28
+- **DAG Scheduler & Optional Swarm-Wave (`runtime/scheduler.py`)**: Added zero-dependency cycle detection, Critical Path + Unblock Fan-Out + Priority scoring (`plan-next`), non-blocking `CASCADE_BLOCKED` propagation, `fallback_of` rerouting, optional conflict-free parallel `mode="wave"` packing, and advisory TTL file leases (`claim` / `BRICK_CLAIMED`).
+- **Mechanical State Projection (`project-state`)**: Generates `.b2b/B2B_STATE.projected.md` deterministically from ledger + DAG plan, preventing LLM compaction summary drift.
+- **Anti-Tamper Verifier Lock & Owned-Path Boundary (`runtime/verify_gate.py`)**: Added `protected_hashes` (blocks agent tampering/weakening of test or verifier files) and `owned_paths` (blocks out-of-scope edits), both folded into hermetic `input_hash` cache keys (`VERIFIER_VERSION = b2b-verify-gate-2.3.0`).
+- **MCP & Architecture Docs**: Expanded `integrations/mcp_server.py` to 10 stdio tools (`b2b_plan_next`, `b2b_claim`, `b2b_project_state`), added `ARCHITECTURE_ROADMAP.md` (5-layer Long-Horizon & Large-I/O Scheduler blueprint), and expanded test suite to 33 strict `-W error::ResourceWarning` tests (`tests/test_scheduler.py`).
+
 ## v2.2.0 - 2026-12-27
 - **Zero-Dependency MCP Stdio Server (`integrations/mcp_server.py`)**: Added a pure Python 3 stdlib JSON-RPC 2.0 MCP server exposing 7 Track B tools (`b2b_status`, `b2b_event`, `b2b_transition`, `b2b_verify`, `b2b_checkpoint`, `b2b_recover`, `b2b_handoff`) with ready-to-paste client configs in `integrations/README.md`.
 - **Fail-Closed Agent Hook Guard (`integrations/hooks/b2b_hook_guard.py`)**: Added a zero-dependency `PreToolUse`/`Stop` hook script plus Claude Code (`claude_code_settings.example.json`) and Cursor (`cursor_rules.example.mdc`) config templates that automatically block edits on corrupted `.b2b/events.jsonl` chains or active foreign locks.

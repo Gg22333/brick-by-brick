@@ -20,11 +20,11 @@ PYTHONDONTWRITEBYTECODE=1 python3 scripts/pre_end_check.py .
 PYTHONDONTWRITEBYTECODE=1 python3 examples/demo_crash_vs_b2b.py
 ```
 
-The current baseline is **25 unit tests**. On Windows, use `python` instead of `python3` and set `PYTHONDONTWRITEBYTECODE=1` in your shell.
+The current baseline is **38 unit tests**. On Windows, use `python` instead of `python3` and set `PYTHONDONTWRITEBYTECODE=1` in your shell.
 
 ## Pull Request Checklist
 
-- [ ] All 25 unit tests pass with `-W error::ResourceWarning`
+- [ ] All 38 unit tests pass with `-W error::ResourceWarning`
 - [ ] `scripts/self_test.py` passes (all 5 Heavy Armor scripts verified)
 - [ ] `scripts/pre_end_check.py .` passes with zero leaks, zero UTF-8/syntax errors, and no broken relative Markdown links
 - [ ] `examples/demo_crash_vs_b2b.py` reproduces the documented case-study output

@@ -1,5 +1,5 @@
 ---
-description: Enforce brick-by-brick (v2.2.0) execution discipline for multi-file or long-running tasks
+description: Enforce brick-by-brick (v2.4.0) execution discipline for multi-file or long-running tasks
 globs:
 alwaysApply: false
 ---
@@ -8,5 +8,5 @@ alwaysApply: false
 
 When working on multi-file builds, refactors, or long-running tasks:
 1. Follow `SKILL.md` (Track A): issue read-only `B2B_ORIGIN.md` with `ORIGIN_SHA256` before `T01`, respect the single-brick budget (~300 lines / 3 files / ~12KB), and print `[B2B:RECALL:AUDIT]` at `[CKPT]` and final delivery.
-2. When the `brick-by-brick-mcp` server is connected, call `b2b_status`, `b2b_transition`, `b2b_verify`, `b2b_checkpoint`, `b2b_handoff`, and `b2b_recover` instead of guessing state from chat history.
+2. When the `brick-by-brick-mcp` server is connected, call `b2b_status`, `b2b_plan_next`, `b2b_verify`, `b2b_claim`, `b2b_io_slice`, `b2b_budget_check`, `b2b_checkpoint`, `b2b_handoff`, and `b2b_recover` instead of guessing state from chat history.
 3. Never bypass a `FAIL_CLOSED_MANUAL_RECOVERY` or `GATE_POLICY` pause without explicit user approval.

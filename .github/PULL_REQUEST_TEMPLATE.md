@@ -11,7 +11,7 @@ Describe the problem and the smallest change that fixes it.
 
 ## Hard Gates (all required)
 
-- [ ] `PYTHONDONTWRITEBYTECODE=1 python3 -W error::ResourceWarning -m unittest discover -s tests -v` passes (25 tests on the current baseline)
+- [ ] `PYTHONDONTWRITEBYTECODE=1 python3 -W error::ResourceWarning -m unittest discover -s tests -v` passes (38 tests on the current baseline)
 - [ ] `PYTHONDONTWRITEBYTECODE=1 python3 scripts/self_test.py` passes
 - [ ] `PYTHONDONTWRITEBYTECODE=1 python3 scripts/pre_end_check.py .` passes
 - [ ] `PYTHONDONTWRITEBYTECODE=1 python3 examples/demo_crash_vs_b2b.py` exits `0` and shows the documented case-study output
