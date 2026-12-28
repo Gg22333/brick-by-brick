@@ -1,7 +1,7 @@
 {
   "schema_version": "3.3",
   "suite_version": "5.0.0",
-  "elapsed_ms": 142.33,
+  "elapsed_ms": 141.48,
   "overall_scores": {
     "raw": 0.205,
     "b2b_lite": 0.9663,

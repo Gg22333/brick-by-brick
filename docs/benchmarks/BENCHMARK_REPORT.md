@@ -1,6 +1,6 @@
 # brick-by-brick Benchmark & Ablation Report (`v5.0.0`)
 
-- **Execution Mode**: Pure Python 3 stdlib offline deterministic suite (`142.33 ms`)
+- **Execution Mode**: Pure Python 3 stdlib offline deterministic suite (`141.48 ms`)
 - **Overall Composite Score**: Raw `0.205` vs B2B Lite `0.9663` vs B2B Pro `0.9788`
 
 ## 1. Four-Dimensional Comparison (Raw vs B2B Lite vs B2B Pro)
