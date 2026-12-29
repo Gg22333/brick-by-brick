@@ -21,3 +21,5 @@ Thumbs.db
 *.swo
 .vscode/
 .idea/
+build/
+*.egg-info/

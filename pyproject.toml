@@ -43,4 +43,4 @@ b2b-mcp = "integrations.mcp_server:cli_main"
 
 [tool.setuptools.packages.find]
 where = ["."]
-include = ["runtime*", "integrations*", "benchmarks*", "plugins*"]
+include = ["runtime*", "integrations*", "benchmarks*", "plugins*", "scripts*"]
