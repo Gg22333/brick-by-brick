@@ -8,7 +8,7 @@
 
 ---
 
-> **Maturity & Benchmark Scope Note (`v5.2.2`, `Linux local stable`)**:
+> **Maturity & Benchmark Scope Note (`v5.2.2`, `Cross-platform · Linux / macOS / Windows`)**:
 > - `benchmarks/run_suite.py` is an **offline deterministic micro-benchmark and anti-bloat regression gate**, not a live-LLM SWE-bench evaluation; its scores measure architectural invariant enforcement rather than end-to-end model intelligence.
 > - `runtime/meta_harness.py` performs **deterministic rule-based heuristic parameter tuning** with explicit human approval (not black-box RL).
 > - `v5.2.2` continues physical **Memory-Task Separation** (`runtime/memory_separation.py`): `GlobalMemoryStore` (independent root, namespaces, cross-process lock & hash-chained audit) ↔ `MemoryGateway` (ACL + retrieval budget) ↔ isolated `TaskWorkspace` + `Verified Memory Promotion Pipeline` (only verified, evidence-backed `CONFIRMED` facts may promote).
@@ -117,7 +117,7 @@ Executed offline via pure Python 3 stdlib (`python3 benchmarks/run_suite.py`, ob
 - **Track A（纯 Markdown 协议技能 `SKILL.md`）**：零 `.py` 依赖，可直接用于 Web 聊天或受限沙箱；物理分离只读 `B2B_ORIGIN.md`（`ORIGIN_SHA256` 防篡改锁，仅允许 `[B2B:ORIGIN:AMEND]` 修订）与滚动 `B2B_STATE.md`，强制执行 4 项可见输出契约、3 级主动原点召回（Active Origin Recall）与硬数值切片预算。
 - **Track B（纯标准库 Python 3 运行时）**：零第三方依赖（`pyproject.toml` `dependencies = []`），提供哈希链防篡改账本 `.b2b/events.jsonl`、SQLite WAL 投影、按 Brick 定点 Time-Travel 回退、44 个 MCP 工具、CI 门禁以及一键降级开关（`B2B_PROFILE=lite`、`--no-adaptive`）。
 
-### 核心能力演进（`v3.0.0 → v5.0.0`）
+### 核心能力演进（`v3.0.0 → v5.2.2`）
 
 | 版本 | 核心模块与能力 | 关键文件 |
 | --- | --- | --- |
@@ -129,6 +129,7 @@ Executed offline via pure Python 3 stdlib (`python3 benchmarks/run_suite.py`, ob
 | **v3.5.0** | 纯标准库 Swarm 推测执行（隔离暂存 + 自适应 `k` + 后缀回滚）、6 通道信息素/PID 稳态调控器、MAP-Elites / `# EVOLVE-BLOCK` 局部演进网格 | `runtime/swarm_speculator.py`, `runtime/pheromone_thermostat.py`, `runtime/elites_archive.py` |
 | **v4.0.0** | `.b2b/events.jsonl` 专用三路 Git Merge Driver（幂等去重 + 哈希链重封）、适应性免疫抗体库 `.b2b/antibodies.json`、64-hash MinHash 去重与 `export-sft`（含 TOON 格式）、OTel GenAI/MCP 导出与本地 `127.0.0.1` 只读 SSE `b2b watch` | `runtime/git_merge_driver.py`, `runtime/antibodies.py`, `runtime/sleep_consolidate.py`, `runtime/sft_exporter.py`, `runtime/watch_otel.py` |
 | **v5.0.0** | 认知假设账本与 EVOI 门控（`hypothesis_evoi.py`）、$O(\log N)$ 因果二分与反事实回放（`causal_bisect.py`）、离线元框架调优（`meta_harness.py` + 人工审批门）、宏 Playbook 编译器（`macro_compiler.py` -> `recipes/compiled/`）、三大正交收敛门面（`HomeostasisController`、`ContextPipeline`、`DeterministicGate`） | `runtime/hypothesis_evoi.py`, `runtime/causal_bisect.py`, `runtime/meta_harness.py`, `runtime/macro_compiler.py`, `runtime/orthogonal_core.py` |
+| **v5.2.0–v5.2.2** | 记忆与任务物理分离（GlobalMemoryStore / MemoryGateway / TaskWorkspace / Verified Memory Promotion Pipeline）、MCP 导出路径穿越封堵、chmod 555 无锁只读记忆审计与 WAL 失败关闭、Windows 并发锁与跨平台快照原子替换加固、三层按需分发包（plugin.zip / skill.zip / runtime.zip）与 44 工具零依赖 MCP | `runtime/memory_separation.py`, `integrations/mcp_server.py`, `.codex-plugin/plugin.json` |
 
 ### 架构原则
 
@@ -182,8 +183,8 @@ python3 integrations/mcp_server.py --print-config cursor
 ```text
 brick-by-brick/
 ├── SKILL.md                       # Track A core skill (v5.2.2)
-├── references/                    # 14 progressive-disclosure reference sheets (v3.0–v5.0)
-├── runtime/                       # Track B pure-stdlib execution kernel (ledger, memory, horizon, swarm, v5.0 cognitive core)
+├── references/                    # 14 progressive-disclosure reference sheets (v3.0–v5.2.2)
+├── runtime/                       # Track B pure-stdlib execution kernel (ledger, memory, horizon, swarm, v5.2.2 cognitive & memory-separation core)
 ├── plugins/                       # Optional Heavy plugins (CDP, Hybrid ISBC+MRL, Redis lease, telemetry) with Lite fallback
 ├── integrations/                  # Stdlib MCP stdio server (44 tools) & PreToolUse/Stop hook guard
 ├── scripts/                       # 5 Heavy Armor scripts (lock_guard, pre_end_check, fingerprint_sign, drift_diff, snapshot_ckpt) + self_test
