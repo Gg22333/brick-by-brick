@@ -12,6 +12,12 @@ from ledger_runtime import win_safe_replace
 VERIFIER_VERSION = "b2b-verify-gate-2.7.0"
 
 
+def verifier_environment():
+    # Local verification needs no memory authority credentials.
+    return {k: v for k, v in os.environ.items()
+            if k.upper() not in {"B2B_AUTHORITY_KEY_HEX", "B2B_AUTHORITY_KEY_PATH"}}
+
+
 def _safe_resolve(root, rel):
     real_root = os.path.realpath(root)
     target = os.path.realpath(os.path.join(real_root, rel))
@@ -390,15 +396,15 @@ def verify_brick(
                 argv = check_cmd
                 use_shell = True
         if argv is not None:
-            proc = subprocess.run(argv, shell=use_shell, cwd=root, capture_output=True, text=True, timeout=60)
-            out = (proc.stdout + proc.stderr).strip()[-1000:]
-            cmd_info = {
-                "skipped": False,
-                "ok": proc.returncode == 0,
-                "returncode": proc.returncode,
-                "output": out,
-            }
-            if proc.returncode != 0:
+            try:
+                proc = subprocess.run(argv, shell=use_shell, cwd=root, env=verifier_environment(), capture_output=True, text=True, timeout=60)
+                cmd_info = {"skipped": False, "ok": proc.returncode == 0,
+                            "returncode": proc.returncode,
+                            "output": (proc.stdout + proc.stderr).strip()[-1000:]}
+            except (OSError, subprocess.TimeoutExpired) as exc:
+                cmd_info = {"skipped": False, "ok": False, "returncode": -1,
+                            "output": type(exc).__name__}
+            if not cmd_info["ok"]:
                 all_ok = False
 
     # Standardized external verifier receipts (e.g. web-release-verify, pytest, tsc)
@@ -420,7 +426,14 @@ def verify_brick(
             all_ok = False
             continue
 
-        proc = subprocess.run(v_argv, shell=use_sh, cwd=root, capture_output=True, text=True, timeout=120)
+        try:
+            proc = subprocess.run(v_argv, shell=use_sh, cwd=root, env=verifier_environment(), capture_output=True, text=True, timeout=120)
+        except (OSError, subprocess.TimeoutExpired) as exc:
+            result = {"ok": False, "returncode": -1, "error": type(exc).__name__}
+            external_results[v_name] = result
+            checks[f"external_verifier:{v_name}"] = result
+            all_ok = False
+            continue
         receipt = parse_verifier_receipt(proc.stdout)
         if receipt is not None:
             v_ok = (proc.returncode == 0) and (receipt["verdict"] == "PASS")

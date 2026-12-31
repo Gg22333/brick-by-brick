@@ -9,7 +9,8 @@ def _clip(text, limit):
         return ""
     if len(text) <= limit:
         return text
-    return text[:limit] + "\n...[TRUNCATED_BY_GATEWAY]..."
+    marker = "\n...[TRUNCATED_BY_GATEWAY]..."
+    return text[:limit-len(marker)] + marker if limit >= len(marker) else text[:limit]
 
 
 def _extract_md_section(md_text, heading):
@@ -36,7 +37,19 @@ def build_context_package(core_text, active_brick_text, dep_text="", ephemeral_t
     return pkg
 
 
-def build_handoff_package(project_root, next_brick_id, dep_bricks=None, max_chars=4000):
+def build_handoff_package(
+    project_root,
+    next_brick_id,
+    dep_bricks=None,
+    max_chars=4000,
+    *,
+    memory_root=None,
+    task_id=None,
+    memory_namespace="global",
+    memory_query=None,
+    task_token=None,
+    require_task_token=False,
+):
     root = os.path.abspath(project_root)
     b2b = os.path.join(root, ".b2b")
     origin_path = os.path.join(b2b, "B2B_ORIGIN.md")
@@ -107,6 +120,25 @@ def build_handoff_package(project_root, next_brick_id, dep_bricks=None, max_char
         "DEP_FACTS_SUMMARY": _clip(dep_facts_str, dep_budget),
         "DEAD_ENDS": _clip(dead_ends, dead_budget),
     }
+    if memory_root and task_id:
+        from memory_separation import GlobalMemoryStore, MemoryGateway
+        store = GlobalMemoryStore(memory_root)
+        gw = MemoryGateway(store)
+        q_msgs = list(memory_query) if memory_query else [str(next_brick_id), origin_anchors[:200] or "handoff"]
+        mem_res = gw.read_for_task(
+            task_id,
+            namespace=memory_namespace,
+            recent_messages=q_msgs,
+            max_chars=max(0, int(max_chars * 0.25)),
+            task_token=task_token,
+            require_task_token=require_task_token,
+        )
+        handoff["SHARED_MEMORY"] = {
+            "allowed": mem_res.get("allowed", False),
+            "namespace": memory_namespace,
+            "reason": mem_res.get("reason", "ok"),
+            "items": mem_res.get("items", []),
+        }
 
     safe_name = re.sub(r"[^A-Za-z0-9_-]", "_", str(next_brick_id))[:64] or "next"
     out_path = os.path.join(contexts_dir, f"handoff_{safe_name}.json")

@@ -1,5 +1,10 @@
 #!/usr/bin/env python3
-"""Meta-Harness Offline Policy Distillation (v5.0.0, Pure Python 3 Stdlib).
+"""Deterministic Rule-Based Heuristic Parameter Tuning (Meta-Harness, Pure Python 3 Stdlib).
+
+Note: Uses transparent, threshold-based rules over historical failure/cost metrics
+(not black-box RL/policy learning), gated by explicit human approval.
+
+Meta-Harness Offline Policy Distillation (v5.0.0, Pure Python 3 Stdlib).
 
 Reads historical `.b2b/events.jsonl` traces across one or more projects, evaluates
 Score-vs-Expenditure efficiency & failure/rollback ratios per task archetype, and generates

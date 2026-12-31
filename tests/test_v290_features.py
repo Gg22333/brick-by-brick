@@ -80,7 +80,10 @@ class TestV290Features(unittest.TestCase):
             # Save clean checkpoint T00 before breaking change
             rt = LedgerRuntime(tmp)
             save_brick_checkpoint(tmp, "T00")
-            rt.append_event("STATE_TRANSITION", brick_id="T01", state_from="READY", state_to="COMMITTED")
+            rt.transition("T01", "READY", "RUNNING")
+            rt.transition("T01", "RUNNING", "VERIFYING")
+            rt.transition("T01", "VERIFYING", "COMMIT_ALLOWED")
+            rt.transition("T01", "COMMIT_ALLOWED", "COMMITTED")
 
             # Breaking change: rename/add new required arg
             with open(api_py, "w", encoding="utf-8", newline="\n") as f:
@@ -142,8 +145,12 @@ class TestV290Features(unittest.TestCase):
                 },
             )
             rt = LedgerRuntime(tmp)
-            rt.append_event("STATE_TRANSITION", brick_id="T01", state_from="READY", state_to="COMMITTED")
-            rt.append_event("STATE_TRANSITION", brick_id="T02", state_from="RUNNING", state_to="BLOCKED")
+            rt.transition("T01", "READY", "RUNNING")
+            rt.transition("T01", "RUNNING", "VERIFYING")
+            rt.transition("T01", "VERIFYING", "COMMIT_ALLOWED")
+            rt.transition("T01", "COMMIT_ALLOWED", "COMMITTED")
+            rt.transition("T02", "READY", "RUNNING")
+            rt.transition("T02", "RUNNING", "BLOCKED")
 
             rep = build_partial_delivery_report(tmp, reason="BUDGET_EXHAUSTED")
             self.assertTrue(rep["chain_ok"])
@@ -156,7 +163,7 @@ class TestV290Features(unittest.TestCase):
             self.assertIn("T01", md)
 
     def test_mcp_v290_32_tools_and_cli_commands(self):
-        self.assertIn(mcp_server.SERVER_VERSION, ("2.9.0", "3.0.0", "3.1.0", "3.2.0", "3.3.0", "3.4.0", "3.5.0", "4.0.0", "5.0.0"))
+        self.assertIn(mcp_server.SERVER_VERSION, ("2.9.0", "3.0.0", "3.1.0", "3.2.0", "3.3.0", "3.4.0", "3.5.0", "4.0.0", "5.0.0", "5.1.0", "5.1.1", "5.1.2", "5.1.3", "5.1.4", "5.1.5", "5.1.6", "5.1.7", "5.1.8", "5.2.0", "5.2.1", "5.2.2"))
         self.assertGreaterEqual(len(mcp_server.TOOLS), 32)
         names = {t["name"] for t in mcp_server.TOOLS}
         for req in ("b2b_snapshot", "b2b_semantic_check", "b2b_route_brick", "b2b_partial_delivery"):

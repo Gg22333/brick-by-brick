@@ -28,6 +28,13 @@ from io_chunker import (
     slice_input,
 )
 from memory_engine import StdlibMemoryBackend
+from memory_separation import (
+    GlobalMemoryStore,
+    MemoryGateway,
+    MemoryVerificationAuthority,
+    TaskMemoryPolicy,
+    TaskWorkspace,
+)
 from snapshot_backend import get_snapshot_backend
 from open_archive import export_open_archive, import_open_archive, inspect_open_archive
 from host_adapters import generate_host_adapters, list_supported_hosts
@@ -150,6 +157,7 @@ def main():
     p_rp.add_argument("--root", default=".")
     p_rp.add_argument("--up-to-seq", type=int, default=None)
     p_rp.add_argument("--write-report", action="store_true")
+    p_rp.add_argument("--compare-live", action="store_true", help="Check existing SQLite projection without repairing it")
 
     sub.add_parser("recipe-list", help="List available scenario recipes")
 
@@ -215,6 +223,10 @@ def main():
     p_ho.add_argument("--next-brick", required=True)
     p_ho.add_argument("--deps", nargs="*", default=None)
     p_ho.add_argument("--max-chars", type=int, default=4000)
+    p_ho.add_argument("--memory-root", default=None)
+    p_ho.add_argument("--task-id", default=None)
+    p_ho.add_argument("--memory-namespace", default="global")
+    p_ho.add_argument("--task-token", default=None)
 
     p_pn = sub.add_parser("plan-next")
     p_pn.add_argument("root")
@@ -223,6 +235,10 @@ def main():
     p_pn.add_argument("--auto-handoff", action="store_true")
     p_pn.add_argument("--no-prune-cached", action="store_true")
     p_pn.add_argument("--no-adaptive", action="store_true", help="Disable adaptive horizon/no-progress checks")
+    p_pn.add_argument("--memory-root", default=None)
+    p_pn.add_argument("--task-id", default=None)
+    p_pn.add_argument("--task-token", default=None)
+    p_pn.add_argument("--memory-namespace", default="global")
 
     p_ga = sub.add_parser("goal-audit", help="v3.1.0: audit GOAL_WEIGHTS coverage & no-progress status")
     p_ga.add_argument("--root", required=True)
@@ -327,6 +343,54 @@ def main():
     p_bg.add_argument("--max-tokens", type=int, default=None)
     p_bg.add_argument("--planned-cost-usd", type=float, default=0.0)
     p_bg.add_argument("--max-cost-usd", type=float, default=None)
+
+    p_acl = sub.add_parser("memory-acl-set", help="v5.1.2 (Admin): persist server-side ACL policy in GlobalMemoryStore")
+    p_acl.add_argument("--memory-root", required=True)
+    p_acl.add_argument("--task-id", required=True)
+    p_acl.add_argument("--read-ns", nargs="*", default=[])
+    p_acl.add_argument("--write-ns", nargs="*", default=[])
+    p_acl.add_argument("--allow-promote", action="store_true")
+    p_acl.add_argument("--max-items", type=int, default=8)
+    p_acl.add_argument("--max-chars", type=int, default=2400)
+
+    p_ms = sub.add_parser("memory-stage", help="v5.1.2: stage an UNVERIFIED candidate into isolated TaskWorkspace")
+    p_ms.add_argument("--tasks-root", required=True)
+    p_ms.add_argument("--task-id", required=True)
+    p_ms.add_argument("--subject", required=True)
+    p_ms.add_argument("--predicate", required=True)
+    p_ms.add_argument("--value", required=True)
+    p_ms.add_argument("--namespace", default="global")
+    p_ms.add_argument("--tier", choices=["CONFIRMED", "INFERRED", "HYPOTHETICAL"], default="INFERRED")
+    p_ms.add_argument("--keywords", nargs="*", default=[])
+    p_ms.add_argument("--tags", nargs="*", default=[])
+
+    p_mv = sub.add_parser("memory-verify", help="v5.1.2: run independent Verify Gate & sign HMAC-SHA256 verification receipt")
+    p_mv.add_argument("--memory-root", required=True)
+    p_mv.add_argument("--tasks-root", required=True)
+    p_mv.add_argument("--task-id", required=True)
+    p_mv.add_argument("--candidate-id", required=True)
+    p_mv.add_argument("--evidence-files", nargs="+", required=True)
+    p_mv.add_argument("--brick", default="T01")
+    p_mv.add_argument("--forbid-regex", default=None)
+    p_mv.add_argument("--task-token", default=None)
+
+    p_mp = sub.add_parser("memory-promote", help="v5.1.2: promote authority-verified candidates using server-side ACL")
+    p_mp.add_argument("--memory-root", required=True)
+    p_mp.add_argument("--tasks-root", required=True)
+    p_mp.add_argument("--task-id", required=True)
+    p_mp.add_argument("--task-token", default=None)
+
+    p_mrd = sub.add_parser("memory-read", help="v5.1.2: read shared GlobalMemoryStore using server-side ACL")
+    p_mrd.add_argument("--memory-root", required=True)
+    p_mrd.add_argument("--task-id", required=True)
+    p_mrd.add_argument("--namespace", default="global")
+    p_mrd.add_argument("--messages", nargs="+", required=True)
+    p_mrd.add_argument("--max-items", type=int, default=None)
+    p_mrd.add_argument("--max-chars", type=int, default=None)
+    p_mrd.add_argument("--task-token", default=None)
+
+    p_mau = sub.add_parser("memory-audit", help="v5.1.2: recover WAL & verify 256-bit SHA-256 promotion audit chain")
+    p_mau.add_argument("--memory-root", required=True)
 
     args = p.parse_args()
     if args.cmd == "init":
@@ -435,11 +499,18 @@ def main():
         )
         print(json.dumps(rec, ensure_ascii=False))
     elif args.cmd == "replay":
+        if args.compare_live and (args.write_report or args.up_to_seq is not None):
+            p.error("--compare-live requires full replay without --write-report")
         if args.write_report:
             rec = export_replay_report(args.root, up_to_seq=args.up_to_seq)
         else:
             rec = replay_ledger(args.root, up_to_seq=args.up_to_seq)
+        if args.compare_live:
+            rec["projection_consistent"] = rec["chain_ok"] and LedgerRuntime(
+                args.root, read_only=True).inspect_projection((rec["last_seq"], rec["last_event_hash"]))[0]
         print(json.dumps(rec, ensure_ascii=False))
+        if not rec.get("chain_ok", True) or (args.compare_live and not rec["projection_consistent"]):
+            sys.exit(2)
     elif args.cmd == "recipe-list":
         print(json.dumps(list_recipes(), ensure_ascii=False))
     elif args.cmd == "recipe-apply":
@@ -520,12 +591,19 @@ def main():
             target_brick=args.target_brick,
         )
         print(json.dumps(rec, ensure_ascii=False))
+        if rec.get("mode") == "FAIL_CLOSED_MANUAL_RECOVERY" or rec.get("rollback_error"):
+            sys.exit(2)
     elif args.cmd == "handoff":
         rec = build_handoff_package(
             args.root,
             args.next_brick,
             dep_bricks=args.deps,
             max_chars=args.max_chars,
+            memory_root=args.memory_root,
+            task_id=args.task_id,
+            memory_namespace=args.memory_namespace,
+            task_token=args.task_token,
+            require_task_token=bool(args.memory_root and args.task_id),
         )
         print(json.dumps(rec, ensure_ascii=False))
     elif args.cmd == "plan-next":
@@ -536,6 +614,11 @@ def main():
             auto_handoff=args.auto_handoff,
             prune_cached=not args.no_prune_cached,
             no_adaptive=args.no_adaptive,
+            memory_root=args.memory_root,
+            task_id=args.task_id,
+            task_token=args.task_token,
+            memory_namespace=args.memory_namespace,
+            require_task_token=bool(args.memory_root and args.task_id),
         )
         print(json.dumps(rec, ensure_ascii=False))
     elif args.cmd == "goal-audit":
@@ -682,7 +765,72 @@ def main():
         print(json.dumps(rec, ensure_ascii=False))
         if not rec["admitted"]:
             sys.exit(5)
-
+    elif args.cmd == "memory-acl-set":
+        store = GlobalMemoryStore(args.memory_root)
+        pol = TaskMemoryPolicy(
+            task_id=args.task_id,
+            read_namespaces=tuple(args.read_ns),
+            write_namespaces=tuple(args.write_ns),
+            can_promote=bool(args.allow_promote),
+            max_retrieve_items=args.max_items,
+            max_retrieve_chars=args.max_chars,
+        )
+        rec = store.save_acl_policy(pol)
+        print(json.dumps(rec, ensure_ascii=False))
+    elif args.cmd == "memory-stage":
+        tw = TaskWorkspace(args.tasks_root, args.task_id)
+        rec = tw.stage_candidate(
+            subject=args.subject,
+            predicate=args.predicate,
+            value=args.value,
+            target_namespace=args.namespace,
+            tier=args.tier,
+            keywords=args.keywords,
+            tags=args.tags,
+        )
+        print(json.dumps(rec, ensure_ascii=False))
+    elif args.cmd == "memory-verify":
+        store = GlobalMemoryStore(args.memory_root)
+        auth = MemoryVerificationAuthority(store)
+        tw = TaskWorkspace(args.tasks_root, args.task_id)
+        rec = auth.verify_and_attest(
+            tw,
+            args.candidate_id,
+            evidence_files=args.evidence_files,
+            brick_id=args.brick,
+            forbid_regex=args.forbid_regex,
+            task_token=args.task_token,
+        )
+        print(json.dumps(rec, ensure_ascii=False))
+        if not rec.get("attested", False):
+            sys.exit(9)
+    elif args.cmd == "memory-promote":
+        store = GlobalMemoryStore(args.memory_root)
+        gw = MemoryGateway(store)
+        tw = TaskWorkspace(args.tasks_root, args.task_id)
+        rec = gw.promote_verified_candidates(tw, task_token=args.task_token)
+        print(json.dumps(rec, ensure_ascii=False))
+        if not rec.get("allowed", False):
+            sys.exit(7)
+    elif args.cmd == "memory-read":
+        store = GlobalMemoryStore(args.memory_root)
+        gw = MemoryGateway(store)
+        rec = gw.read_for_task(
+            args.task_id,
+            namespace=args.namespace,
+            recent_messages=args.messages,
+            max_items=args.max_items,
+            max_chars=args.max_chars,
+        )
+        print(json.dumps(rec, ensure_ascii=False))
+        if not rec.get("allowed", False):
+            sys.exit(7)
+    elif args.cmd == "memory-audit":
+        store = GlobalMemoryStore(args.memory_root)
+        rec = store.audit_status()
+        print(json.dumps(rec, ensure_ascii=False))
+        if not rec["ok"]:
+            sys.exit(8)
 
 if __name__ == "__main__":
     main()

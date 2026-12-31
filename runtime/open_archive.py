@@ -17,6 +17,7 @@ import zipfile
 from typing import Any
 
 from ledger_runtime import LedgerRuntime, win_safe_replace
+from recovery_engine import _snapshot
 from redaction import redact_text, redact_obj
 from scheduler import evaluate_schedule, load_plan
 
@@ -24,6 +25,7 @@ OPEN_ARCHIVE_SCHEMA = "b2b-open-archive-3.0"
 MANIFEST_NAME = "b2b_archive_manifest.json"
 
 _EXCLUDED_NAMES = {
+    ".authority_key",
     ".env",
     ".env.local",
     ".env.production",
@@ -82,7 +84,7 @@ def _collect_archive_files(root: str, include_release: bool = False) -> list[str
     """Collect relative paths for portable B2B state, origin, memory, and optional release."""
     selected: list[str] = []
     for top in ("B2B_ORIGIN.md", "B2B_STATE.md", "AGENTS.md"):
-        p = os.path.join(root, top)
+        p = _snapshot.check_member(root, top)
         if os.path.isfile(p):
             selected.append(top)
 
@@ -91,13 +93,15 @@ def _collect_archive_files(root: str, include_release: bool = False) -> list[str
         scan_dirs.append("release")
 
     for sub in scan_dirs:
-        base = os.path.join(root, sub)
+        base = _snapshot.check_member(root, sub)
         if not os.path.isdir(base):
             continue
         for dirpath, dirnames, filenames in os.walk(base):
             dirnames[:] = sorted(
-                d for d in dirnames if d not in ("__pycache__", "snapshots", ".git")
+                d for d in dirnames if d not in ("__pycache__", "snapshots", "snapshot.pending", "rollback.previous", ".git")
             )
+            for subdir in dirnames:
+                _snapshot.reject_link(os.path.join(dirpath, subdir))
             for fn in sorted(filenames):
                 if fn in _EXCLUDED_NAMES:
                     continue
@@ -107,6 +111,7 @@ def _collect_archive_files(root: str, include_release: bool = False) -> list[str
                 if ext in _EXCLUDED_EXTS:
                     continue
                 full = os.path.join(dirpath, fn)
+                _snapshot.reject_link(full)
                 rel = os.path.relpath(full, root).replace(os.sep, "/")
                 selected.append(rel)
 
@@ -307,6 +312,7 @@ def import_open_archive(
                     raise ValueError(
                         f"Checksum mismatch for {name}: expected {exp[:12]}, got {actual[:12]}"
                     )
+            _snapshot.check_member(dest_root, name)
             verified_payloads.append((name, data))
 
     restored_files: list[str] = []

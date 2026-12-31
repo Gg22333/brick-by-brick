@@ -8,46 +8,10 @@ portable audit report for post-mortem debugging or CI regression checks.
 
 from __future__ import annotations
 
-import hashlib
-import json
 import os
 from typing import Any
 
 from ledger_runtime import GENESIS_HASH, LedgerRuntime, win_safe_replace
-
-
-def _compute_event_hash(ev: dict[str, Any]) -> str:
-    """Recompute the canonical SHA-256 event hash matching LedgerRuntime."""
-    # Support both v2.x payloads that hash canonical fields
-    canonical = {
-        "seq": ev.get("seq"),
-        "ts": ev.get("ts"),
-        "event_type": ev.get("event_type"),
-        "brick_id": ev.get("brick_id"),
-        "state_from": ev.get("state_from"),
-        "state_to": ev.get("state_to"),
-        "prev_hash": ev.get("prev_hash"),
-        "payload": ev.get("payload", {}),
-        "idempotency_key": ev.get("idempotency_key", ""),
-    }
-    raw = json.dumps(canonical, sort_keys=True, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
-    return hashlib.sha256(raw).hexdigest()
-
-
-def _load_events_raw(events_path: str) -> list[dict[str, Any]]:
-    if not os.path.isfile(events_path):
-        return []
-    events: list[dict[str, Any]] = []
-    with open(events_path, "r", encoding="utf-8") as f:
-        for line_no, raw in enumerate(f, start=1):
-            s = raw.strip()
-            if not s:
-                continue
-            try:
-                events.append(json.loads(s))
-            except json.JSONDecodeError as exc:
-                raise ValueError(f"Corrupt JSON at line {line_no} in {events_path}: {exc}") from exc
-    return events
 
 
 def replay_ledger(
@@ -57,9 +21,11 @@ def replay_ledger(
 ) -> dict[str, Any]:
     """Deterministically replay `.b2b/events.jsonl` offline up to `up_to_seq`."""
     root = os.path.abspath(project_root)
-    rt = LedgerRuntime(root, auto_reconcile=False)
-    chain_ok, total_verified, chain_reason = rt.verify_chain()
-    events = _load_events_raw(rt.events_path)
+    rt = LedgerRuntime(root, read_only=True)
+    events = []
+    chain_ok, total_verified, chain_reason = rt._scan_chain(events.append)
+    if not chain_ok:
+        events.clear()
 
     brick_states: dict[str, str] = {}
     timeline: list[dict[str, Any]] = []
@@ -127,21 +93,8 @@ def compare_replay_with_state(project_root: str) -> dict[str, Any]:
     """Compare full offline replay against LedgerRuntime's live SQLite projection."""
     root = os.path.abspath(project_root)
     rep = replay_ledger(root)
-    rt = LedgerRuntime(root, auto_reconcile=True)
-    live_states = rt.get_brick_states() if hasattr(rt, "get_brick_states") else {}
-
-    # Fallback: query SQLite directly if helper name differs
-    if not live_states and os.path.isfile(rt.db_path):
-        con = rt._connect_db()
-        try:
-            rows = con.execute(
-                "SELECT brick_id, state_to FROM events WHERE state_to IS NOT NULL AND state_to != '' ORDER BY seq ASC"
-            ).fetchall()
-            live_states = {}
-            for bid, st_to in rows:
-                live_states[str(bid)] = str(st_to)
-        finally:
-            con.close()
+    parity, live_states = LedgerRuntime(root, read_only=True).inspect_projection(
+        (rep["last_seq"], rep["last_event_hash"]))
 
     mismatches: list[dict[str, Any]] = []
     all_keys = sorted(set(rep["brick_states"].keys()) | set(live_states.keys()))
@@ -152,7 +105,8 @@ def compare_replay_with_state(project_root: str) -> dict[str, Any]:
             mismatches.append({"brick_id": k, "replayed": r_val, "live": l_val})
 
     return {
-        "matches": rep["chain_ok"] and len(mismatches) == 0,
+        "matches": rep["chain_ok"] and parity and len(mismatches) == 0,
+        "projection_consistent": parity,
         "chain_ok": rep["chain_ok"],
         "replayed_events": rep["replayed_events"],
         "brick_count": len(all_keys),

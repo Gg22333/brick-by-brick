@@ -1,14 +1,22 @@
 import hashlib
+import importlib.util
 import json
 import os
 import re
 import shutil
 import tempfile
 import zipfile
-from ledger_runtime import LedgerRuntime
+from ledger_runtime import LedgerRuntime, FileLock
 
-EXCLUDED_NAMES = {"B2B_ORIGIN.md", "B2B_STATE.md", "B2B_INDEX.md", ".b2b.lock", ".DS_Store", "Thumbs.db"}
-EXCLUDED_DIRS = {"__pycache__", ".pytest_cache", "cache", "snapshots", "control", ".b2b"}
+def _snapshot_module():
+    path = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "scripts", "snapshot_ckpt.py")
+    spec = importlib.util.spec_from_file_location("_b2b_snapshot", path)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+_snapshot = _snapshot_module()
 SAFE_BRICK_RE = re.compile(r"^[A-Za-z0-9_-]{1,64}$")
 
 
@@ -27,7 +35,10 @@ def _safe_extract_zip(zip_path, dest_dir):
             member = info.filename
             if member.startswith("/") or member.startswith("\\"):
                 raise ValueError(f"Unsafe absolute path in checkpoint: {member}")
-            target = os.path.realpath(os.path.join(real_dest, member))
+            try:
+                target = _snapshot.check_member(real_dest, member.rstrip("/"))
+            except ValueError as exc:
+                raise ValueError("Zip Slip or invalid checkpoint member") from exc
             if os.path.commonpath([real_dest, target]) != real_dest:
                 raise ValueError(f"Zip Slip path escape in checkpoint: {member}")
             with zf.open(info, "r") as member_fp:
@@ -36,7 +47,27 @@ def _safe_extract_zip(zip_path, dest_dir):
         zf.extractall(real_dest)
 
 
+def _digest(path):
+    digest = hashlib.sha256()
+    with open(path, "rb") as source:
+        for block in iter(lambda: source.read(1024 * 1024), b""):
+            digest.update(block)
+    return digest.hexdigest()
+
+
+def _checkpoint_lock(project_root):
+    return FileLock(os.path.join(project_root, ".b2b", ".checkpoint.lock"), owner_id="checkpoint")
+
+
 def save_brick_checkpoint(project_root, brick_id):
+    with _checkpoint_lock(project_root):
+        if any(os.path.lexists(os.path.join(project_root, ".b2b", marker))
+               for marker in ("snapshot.pending", "rollback.previous")):
+            raise RuntimeError("Unfinished rollback. Run recovery before saving another checkpoint.")
+        return _save_checkpoint(project_root, brick_id)
+
+
+def _save_checkpoint(project_root, brick_id):
     bid = _validate_brick_id(brick_id)
     root = os.path.abspath(project_root)
     release_dir = os.path.join(root, "release")
@@ -44,38 +75,31 @@ def save_brick_checkpoint(project_root, brick_id):
         raise FileNotFoundError(f"Release directory not found: {release_dir}")
 
     ckpt_dir = os.path.join(root, ".b2b", "checkpoints")
+    _snapshot.check_member(root, ".b2b/checkpoints")
     os.makedirs(ckpt_dir, exist_ok=True)
     brick_zip = os.path.join(ckpt_dir, f"ckpt_{bid}.zip")
     latest_zip = os.path.join(ckpt_dir, "ckpt_latest.zip")
-    tmp_zip = f"{brick_zip}.tmp.{os.getpid()}"
-
-    count = 0
-    with zipfile.ZipFile(tmp_zip, "w", compression=zipfile.ZIP_DEFLATED) as zf:
-        for cur_root, dirs, files in os.walk(release_dir):
-            dirs[:] = sorted(d for d in dirs if d not in EXCLUDED_DIRS)
-            for fn in sorted(files):
-                if fn in EXCLUDED_NAMES:
-                    continue
-                full = os.path.join(cur_root, fn)
-                zf.write(full, os.path.relpath(full, release_dir).replace("\\", "/"))
-                count += 1
-
-    with zipfile.ZipFile(tmp_zip, "r") as zf:
-        bad = zf.testzip()
-        if bad is not None:
-            os.remove(tmp_zip)
-            raise ValueError(f"Corrupt checkpoint entry: {bad}")
-
-    os.replace(tmp_zip, brick_zip)
-    tmp_latest = f"{latest_zip}.tmp.{os.getpid()}"
-    shutil.copyfile(brick_zip, tmp_latest)
-    os.replace(tmp_latest, latest_zip)
-
+    _snapshot.reject_link(ckpt_dir)
+    _snapshot.reject_link(latest_zip)
+    if bid.casefold() == "latest":
+        raise ValueError("latest is reserved for the rolling checkpoint")
     rt = LedgerRuntime(root, auto_reconcile=False)
+    rt.reconcile_projection()
+    count = _snapshot.write_archive(release_dir, brick_zip)
+    digest = _digest(brick_zip)
+    fd, tmp_latest = tempfile.mkstemp(dir=ckpt_dir)
+    try:
+        with os.fdopen(fd, "wb") as out, open(brick_zip, "rb") as src:
+            shutil.copyfileobj(src, out)
+        os.replace(tmp_latest, latest_zip)
+    finally:
+        if os.path.exists(tmp_latest):
+            os.unlink(tmp_latest)
+
     rt.append_event(
         "CHECKPOINT_SAVED",
         brick_id=bid,
-        payload={"checkpoint_file": f"ckpt_{bid}.zip", "entries": count},
+        payload={"checkpoint_file": f"ckpt_{bid}.zip", "entries": count, "archive_sha256": digest},
     )
     return {
         "ok": True,
@@ -87,6 +111,11 @@ def save_brick_checkpoint(project_root, brick_id):
 
 
 def recover_project(project_root, expected_origin_sha256=None, apply_rollback=False, target_brick=None):
+    with _checkpoint_lock(project_root):
+        return _recover_locked(project_root, expected_origin_sha256, apply_rollback, target_brick)
+
+
+def _recover_locked(project_root, expected_origin_sha256, apply_rollback, target_brick):
     root = os.path.abspath(project_root)
     b2b = os.path.join(root, ".b2b")
     events_path = os.path.join(b2b, "events.jsonl")
@@ -128,7 +157,30 @@ def recover_project(project_root, expected_origin_sha256=None, apply_rollback=Fa
             "rolled_back": False,
         }
 
-    rt.reconcile_projection()
+    release_dir = os.path.join(root, "release")
+    backup_dir = os.path.join(b2b, "rollback.previous")
+    resumed = False
+    if os.path.lexists(os.path.join(b2b, "snapshot.pending")):
+        return {"mode": "FAIL_CLOSED_MANUAL_RECOVERY", "chain_ok": chain_ok,
+                "rolled_back": False, "rollback_error": "PENDING_FILE_RESTORE_REQUIRES_REVIEW"}
+    if os.path.lexists(backup_dir):
+        _snapshot.reject_link(backup_dir)
+        _snapshot.reject_link(release_dir)
+        if not apply_rollback or os.path.exists(release_dir) or not os.path.isdir(backup_dir):
+            return {"mode": "FAIL_CLOSED_MANUAL_RECOVERY", "rolled_back": False,
+                    "chain_ok": True, "rollback_error": "PENDING_BACKUP_REQUIRES_REVIEW",
+                    "backup_path": backup_dir}
+        os.replace(backup_dir, release_dir)
+        resumed = True
+
+    try:
+        rt.reconcile_projection()
+    except RuntimeError as exc:
+        if not str(exc).startswith("LEDGER_BEHIND_PROJECTION"):
+            raise
+        return {"mode": "FAIL_CLOSED_MANUAL_RECOVERY", "rolled_back": False,
+                "chain_ok": chain_ok, "projection_consistent": False,
+                "rollback_error": str(exc), "restored_previous_release": resumed}
 
     events = []
     if os.path.isfile(events_path):
@@ -157,22 +209,26 @@ def recover_project(project_root, expected_origin_sha256=None, apply_rollback=Fa
 
     rolled_back = False
     rollback_error = None
-    should_rollback = apply_rollback and (needs_rollback or (bid is not None))
+    should_rollback = apply_rollback and not resumed and (needs_rollback or (bid is not None))
     if should_rollback:
         if not os.path.isfile(ckpt_zip):
             rollback_error = f"Checkpoint not found: {os.path.basename(ckpt_zip)}"
         else:
-            release_dir = os.path.join(root, "release")
             stage_dir = tempfile.mkdtemp(prefix=".rb_stage_", dir=root)
-            backup_dir = os.path.join(root, f".rb_backup_{os.getpid()}")
             try:
+                for path in (ckpt_dir, ckpt_zip, release_dir, backup_dir):
+                    _snapshot.reject_link(path)
+                saved = next((e for e in reversed(events) if e.get("event_type") == "CHECKPOINT_SAVED"
+                              and (bid is None or e.get("brick_id") == bid)), None)
+                digest = saved["payload"].get("archive_sha256") if saved else None
+                if digest and _digest(ckpt_zip) != digest:
+                    raise ValueError("Checkpoint digest differs from recorded commit")
                 _safe_extract_zip(ckpt_zip, stage_dir)
                 if os.path.exists(backup_dir):
-                    shutil.rmtree(backup_dir, ignore_errors=True)
+                    raise ValueError("Prior recovery backup requires inspection")
                 if os.path.exists(release_dir):
                     os.replace(release_dir, backup_dir)
                 os.replace(stage_dir, release_dir)
-                shutil.rmtree(backup_dir, ignore_errors=True)
                 rolled_back = True
                 if bid is not None:
                     rt.append_event(
@@ -180,6 +236,8 @@ def recover_project(project_root, expected_origin_sha256=None, apply_rollback=Fa
                         brick_id=bid,
                         payload={"checkpoint_file": os.path.basename(ckpt_zip)},
                     )
+                if os.path.isdir(backup_dir):
+                    shutil.rmtree(backup_dir)
             except Exception as e:
                 rollback_error = str(e)
                 if os.path.exists(backup_dir) and not os.path.exists(release_dir):
@@ -187,7 +245,10 @@ def recover_project(project_root, expected_origin_sha256=None, apply_rollback=Fa
                 shutil.rmtree(stage_dir, ignore_errors=True)
 
     return {
-        "mode": "TIME_TRAVEL_RECOVERY" if (bid is not None and rolled_back) else "NORMAL_RECOVERY",
+        "mode": ("FAIL_CLOSED_MANUAL_RECOVERY" if rollback_error else
+                 "RESTORED_PREVIOUS_RELEASE" if resumed else
+                 "TIME_TRAVEL_RECOVERY" if bid is not None and rolled_back else "NORMAL_RECOVERY"),
+        "restored_previous_release": resumed,
         "steps_executed": [
             "1_detect_interrupt",
             "2_load_checkpoint",
@@ -195,7 +256,7 @@ def recover_project(project_root, expected_origin_sha256=None, apply_rollback=Fa
             "4_verify_chain_and_origin",
             "5_classify_bricks",
             "6_staged_atomic_rollback",
-            "7_ready_for_adapter_handoff",
+            "7_review_required" if rollback_error else "7_ready_for_adapter_handoff",
         ],
         "origin_ok": origin_ok,
         "origin_sha256": actual_origin_hash,

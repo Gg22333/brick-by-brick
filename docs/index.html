@@ -3,9 +3,9 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>brick-by-brick v5.0.0 · Night Gallery Edition — 零依赖长任务执行内核</title>
+  <title>brick-by-brick v5.2.2 · Night Gallery Edition — 零依赖长任务执行内核</title>
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2032%2032%22%3E%3Crect%20width%3D%2232%22%20height%3D%2232%22%20rx%3D%227%22%20fill%3D%22%23131824%22/%3E%3Crect%20x%3D%224%22%20y%3D%225%22%20width%3D%2211%22%20height%3D%226%22%20rx%3D%221.6%22%20fill%3D%22%23eef2f9%22/%3E%3Crect%20x%3D%2217%22%20y%3D%225%22%20width%3D%2211%22%20height%3D%226%22%20rx%3D%221.6%22%20fill%3D%22%23f59e0b%22/%3E%3Crect%20x%3D%224%22%20y%3D%2213%22%20width%3D%226%22%20height%3D%226%22%20rx%3D%221.6%22%20fill%3D%22%23ea580c%22/%3E%3Crect%20x%3D%2212%22%20y%3D%2213%22%20width%3D%2210%22%20height%3D%226%22%20rx%3D%221.6%22%20fill%3D%22%23eef2f9%22/%3E%3Crect%20x%3D%2224%22%20y%3D%2213%22%20width%3D%224%22%20height%3D%226%22%20rx%3D%221.4%22%20fill%3D%22%23f59e0b%22/%3E%3Crect%20x%3D%224%22%20y%3D%2221%22%20width%3D%2212%22%20height%3D%226%22%20rx%3D%221.6%22%20fill%3D%22%23f59e0b%22/%3E%3Crect%20x%3D%2218%22%20y%3D%2221%22%20width%3D%2210%22%20height%3D%226%22%20rx%3D%221.6%22%20fill%3D%22%23eef2f9%22/%3E%3C/svg%3E" />
-  <meta name="description" content="brick-by-brick v5.0.0 独立项目展厅页（Night Gallery 风格）：轻核零依赖 + 重能力分块插拔的 AI 长任务持久化执行内核，112/112 严格单测、4 维离线基准 0.9788、成本 -73.0%。" />
+  <meta name="description" content="brick-by-brick v5.2.2 独立项目展厅页（Night Gallery 风格）：轻核零依赖 + 重能力分块插拔的 AI 长任务持久化执行内核，181/181 严格单测、4 维离线基准 0.9788、成本 -73.0%。" />
   <style>
     :root {
       --bg: #080b13;
@@ -763,18 +763,75 @@
       .hero-frame { padding: 24px 20px; }
     }
 
-    @media (max-width: 520px) {
-      .topbar { padding: 0 12px; gap: 8px; }
-      .brand { gap: 7px; font-size: 13px; min-width: 0; flex: 0 1 auto; overflow: hidden; }
-      .brand > span:nth-child(2) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-      .brand-mark { width: 26px; height: 26px; flex: 0 0 auto; }
-      .ver-tag { font-size: 10px; padding: 2px 6px; flex: 0 0 auto; }
-      .nav-tools { gap: 5px; flex: 0 0 auto; }
-      .icon-btn { height: 30px; padding: 0 8px; font-size: 11px; }
+    .install-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 16px;
     }
-
-    @media (max-width: 380px) {
-      .stats-grid { grid-template-columns: 1fr; }
+    .install-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      transition: border-color 0.2s ease, transform 0.2s ease;
+    }
+    .install-card:hover {
+      border-color: var(--border-strong);
+      transform: translateY(-2px);
+    }
+    .install-card.featured {
+      border-color: var(--border-strong);
+      background: linear-gradient(160deg, var(--accent-soft), var(--surface) 60%);
+    }
+    .install-badge {
+      display: inline-flex;
+      align-self: flex-start;
+      padding: 3px 9px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 600;
+      letter-spacing: 0.02em;
+      background: var(--accent-soft);
+      color: var(--accent);
+      border: 1px solid var(--border-strong);
+    }
+    .install-badge.mint {
+      background: var(--mint-soft);
+      color: var(--mint);
+      border-color: rgba(52, 211, 153, 0.32);
+    }
+    .install-badge.ice {
+      background: var(--ice-soft);
+      color: var(--ice);
+      border-color: rgba(125, 211, 252, 0.32);
+    }
+    .install-card h3 {
+      margin: 2px 0 0;
+      font-size: 17px;
+      line-height: 1.35;
+    }
+    .install-card p {
+      margin: 0;
+      color: var(--text-soft);
+      font-size: 13.5px;
+      line-height: 1.6;
+    }
+    .install-meta {
+      margin-top: auto;
+      padding-top: 10px;
+      border-top: 1px dashed var(--border);
+      font-family: var(--mono);
+      font-size: 12px;
+      color: var(--muted);
+      word-break: break-all;
+    }
+    @media (max-width: 900px) {
+      .install-grid {
+        grid-template-columns: 1fr;
+      }
     }
   </style>
 </head>
@@ -784,9 +841,10 @@
       <a class="brand" href="#top">
         <span class="brand-mark" aria-hidden="true"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><rect width="32" height="32" rx="7" fill="#131824"/><rect x="4" y="5" width="11" height="6" rx="1.6" fill="#eef2f9"/><rect x="17" y="5" width="11" height="6" rx="1.6" fill="#f59e0b"/><rect x="4" y="13" width="6" height="6" rx="1.6" fill="#ea580c"/><rect x="12" y="13" width="10" height="6" rx="1.6" fill="#eef2f9"/><rect x="24" y="13" width="4" height="6" rx="1.4" fill="#f59e0b"/><rect x="4" y="21" width="12" height="6" rx="1.6" fill="#f59e0b"/><rect x="18" y="21" width="10" height="6" rx="1.6" fill="#eef2f9"/></svg></span>
         <span>brick-by-brick</span>
-        <span class="ver-tag">v5.0.0</span>
+        <span class="ver-tag">v5.2.2 · Linux</span>
       </a>
       <nav class="nav-links" aria-label="主导航">
+        <a href="#install" data-i18n="nav_install">按需安装</a>
         <a href="#benchmarks" data-i18n="nav_bench">实测基准</a>
         <a href="#modular" data-i18n="nav_mod">轻重组合</a>
         <a href="#milestones" data-i18n="nav_ms">版本演进</a>
@@ -804,8 +862,8 @@
     <div class="now-strip">
       <div class="now-left">
         <span class="pulse-dot" aria-hidden="true"></span>
-        <span data-i18n="now_text">当前展品：<strong>brick-by-brick v5.0.0</strong>（认知地平线与三大正交门面 · 全量封版）</span>
-        <span class="now-meta">112/112 PASS · 39 MCP Tools · 0 Deps</span>
+        <span data-i18n="now_text">当前展品：<strong>brick-by-brick v5.2.2</strong>（Linux 单机稳定版）</span>
+        <span class="now-meta">181/181 PASS · 44 MCP Tools · 0 Deps</span>
       </div>
       <a class="ext-link" href="https://github.com/Gg22333/brick-by-brick" target="_blank" rel="noopener noreferrer">GitHub 仓库 ↗</a>
     </div>
@@ -816,25 +874,25 @@
           <span class="kicker" data-i18n="hero_kicker">零外部依赖 · Python 3.10+ Stdlib + Markdown</span>
           <h1 data-i18n="hero_title">让 AI 长任务<span class="accent-grad">稳如砖石</span>：<br />轻核零依赖，重能力按需插拔</h1>
           <p class="hero-desc" data-i18n="hero_desc">
-            brick-by-brick v5.0.0 将防漂移哈希链账本、Mode C 双时态记忆、Goal-Horizon 目标自扩展、Swarm/PID 稳态调控、Git Merge Driver、免疫抗体库与 v5.0 EVOI 认知假设、因果二分统一在同一套零依赖内核上——缺依赖 100% 自动回退 Lite。
+            brick-by-brick v5.2.2 将防漂移哈希链账本、Mode C 双时态记忆、Goal-Horizon 目标自扩展、Swarm/PID 稳态调控、Git Merge Driver、免疫抗体库与 v5.0 EVOI 认知假设、因果二分统一在同一套零依赖内核上——缺依赖 100% 自动回退 Lite。
           </p>
           <div class="cta-row">
             <button id="copyBenchBtn" class="btn btn-primary" type="button" data-i18n="cta_bench">复制 v5.0 基准命令</button>
-            <a href="#modular" class="btn btn-outline" data-i18n="cta_mod">定制 Lite / Heavy 组合</a>
+            <a href="#install" class="btn btn-outline" data-i18n="cta_install">按需选装（插件 / 纯 Skill）</a>
             <a href="https://github.com/Gg22333/brick-by-brick/releases" target="_blank" rel="noopener noreferrer" class="btn btn-outline" data-i18n="cta_rel">查看 Releases ↗</a>
           </div>
         </div>
 
-        <div class="terminal" aria-label="v5.0.0 Benchmark Preview">
+        <div class="terminal" aria-label="v5.2.2 Benchmark Preview">
           <div class="term-head">
             <div class="term-dots"><span></span><span></span><span></span></div>
-            <span>benchmarks/run_suite.py · v5.0.0</span>
+            <span>benchmarks/run_suite.py · v5.2.2</span>
           </div>
           <pre class="term-body"><span class="c-cmd">$ python3 benchmarks/run_suite.py</span>
-=== BRICK-BY-BRICK v5.0.0 DETERMINISTIC SUITE ===
+=== BRICK-BY-BRICK v5.2.2 DETERMINISTIC SUITE ===
 {
-  <span class="c-key">"strict_unit_tests"</span>: "112 / 112 PASS",
-  <span class="c-key">"runtime_ms"</span>: 38.21,
+  <span class="c-key">"strict_unit_tests"</span>: "181 / 181 PASS",
+  <span class="c-key">"runtime_ms"</span>: 52.98,
   <span class="c-key">"composite_raw"</span>: 0.205,
   <span class="c-key">"composite_b2b_lite"</span>: <span class="c-ok">0.9663</span>,
   <span class="c-key">"composite_b2b_pro"</span>: <span class="c-ok">0.9788</span>,
@@ -847,11 +905,11 @@
 
       <div class="stats-grid">
         <div class="stat-tile">
-          <div class="stat-num">112 / 112</div>
+          <div class="stat-num">181 / 181</div>
           <div class="stat-lbl" data-i18n="s_tests">严格单测通过（-W error::ResourceWarning）</div>
         </div>
         <div class="stat-tile">
-          <div class="stat-num">39 Tools</div>
+          <div class="stat-num">44 Tools</div>
           <div class="stat-lbl" data-i18n="s_mcp">零依赖 stdio MCP Server 工具集</div>
         </div>
         <div class="stat-tile">
@@ -865,12 +923,41 @@
       </div>
     </section>
 
+    <section id="install" class="block">
+      <div class="sec-head">
+        <div>
+          <h2 data-i18n="i_title">按需分层安装：完整插件，或只装 Skill</h2>
+          <p class="sec-sub" data-i18n="i_sub">本体是零依赖长任务执行内核——桌面端一键装完整插件（Skill + 44 工具本地 MCP），网页端可只装纯 Skill，零断层升级。</p>
+        </div>
+      </div>
+      <div class="install-grid">
+        <article class="install-card featured">
+          <span class="install-badge" data-i18n="i_b1">推荐 · Codex / Claude Code</span>
+          <h3 data-i18n="i_t1">1. 完整桌面插件（Mode A）</h3>
+          <p data-i18n="i_d1">一次打包 Skill 协议层（含 14 份参考）与 44 工具零依赖本地 MCP Server，内置 <code>.codex-plugin</code>、<code>.claude-plugin</code> 与 <code>.mcp.json</code>，直接拖入客户端“创建插件”即可。</p>
+          <div class="install-meta">brick-by-brick-v5.2.2-plugin.zip</div>
+        </article>
+        <article class="install-card">
+          <span class="install-badge mint" data-i18n="i_b2">零代码 · 网页端通用</span>
+          <h3 data-i18n="i_t2">2. 仅安装 Skill（Mode B）</h3>
+          <p data-i18n="i_d2">只需导入 <code>SKILL.md</code> 与 <code>references/</code>，不依赖 Python 与本地终端。适合 ChatGPT / Gemini / Claude 网页端，直接启用 <code>B2B_ORIGIN.md</code> 与 <code>RECALL:AUDIT</code> 防漂移纪律。</p>
+          <div class="install-meta">brick-by-brick-v5.2.2-skill.zip · SKILL.md</div>
+        </article>
+        <article class="install-card">
+          <span class="install-badge ice" data-i18n="i_b3">开发者 · CLI / CI</span>
+          <h3 data-i18n="i_t3">3. 源码与 CLI 运行包</h3>
+          <p data-i18n="i_d3">包含完整 181 项严格单测、4 维离线基准、Git Merge Driver 与可插拔 Heavy 插件。支持 <code>uvx</code>、<code>pip install -e .</code> 与自定义 MCP 路径配置。</p>
+          <div class="install-meta">brick-by-brick-v5.2.2-runtime.zip</div>
+        </article>
+      </div>
+    </section>
+
     <section id="benchmarks" class="block">
       <div class="sec-head">
         <div>
           <div class="sec-eyebrow">Deterministic Verification</div>
-          <h2 data-i18n="b_title">v5.0.0 离线 4 维基准与 5 行消融准入门</h2>
-          <p class="sec-sub" data-i18n="b_sub">纯 Python 标准库 38.21 ms 离线可复现评测，每项核心机制必须通过消融校验才允许保留在核心中。</p>
+          <h2 data-i18n="b_title">v5.2.2 离线 4 维基准与 5 行消融准入门</h2>
+          <p class="sec-sub" data-i18n="b_sub">纯 Python 标准库离线可复现评测（本次 52.98 ms，耗时因环境而异），每项核心机制必须通过消融校验才允许保留在核心中。</p>
         </div>
       </div>
 
@@ -1008,13 +1095,13 @@
       <div class="sec-head">
         <div>
           <div class="sec-eyebrow">Architecture Evolution</div>
-          <h2 data-i18n="ms_title">v2.7.0 → v5.0.0 全版本能力展厅</h2>
+          <h2 data-i18n="ms_title">v2.7.0 → v5.2.2 全版本能力展厅</h2>
           <p class="sec-sub" data-i18n="ms_sub">点击版本标签浏览从底层防线到 v5.0 认知地平线的全部落地模块。</p>
         </div>
       </div>
 
       <div class="tab-row" role="tablist" aria-label="版本里程碑">
-        <button class="chip-btn active" role="tab" aria-selected="true" data-tab="v500" type="button">v5.0.0 认知地平线</button>
+        <button class="chip-btn active" role="tab" aria-selected="true" data-tab="v500" type="button">v5.2.2 认知地平线</button>
         <button class="chip-btn" role="tab" aria-selected="false" data-tab="v400" type="button">v4.0.0 协作与免疫</button>
         <button class="chip-btn" role="tab" aria-selected="false" data-tab="v350" type="button">v3.5.0 Swarm/PID</button>
         <button class="chip-btn" role="tab" aria-selected="false" data-tab="v340" type="button">v3.4.0 重插件与压缩</button>
@@ -1218,7 +1305,7 @@
     <footer class="creator-card">
       <div class="creator-info">
         <h3>关于作者 · zezeze</h3>
-        <p>brick-by-brick v5.0.0 · MIT License · Pure Python 3.10+ Stdlib + Markdown · 按 Ctrl+K 快速跳转</p>
+        <p>brick-by-brick v5.2.2 · MIT License · Pure Python 3.10+ Stdlib + Markdown · 按 Ctrl+K 快速跳转</p>
       </div>
       <div class="creator-links">
         <a class="social-btn" href="https://zezeze.bbroot.com/" target="_blank" rel="noopener noreferrer">🌌 创作基地 ↗</a>
@@ -1317,29 +1404,41 @@
       ];
 
       const I18N_EN = {
+        nav_install: "Install",
         nav_bench: "Benchmarks",
         nav_mod: "Lite/Heavy",
         nav_ms: "Evolution",
         nav_rec: "Recipes",
-        now_text: "Featured Exhibit: <strong>brick-by-brick v5.0.0</strong> (Cognitive Horizon & Orthogonal Core)",
+        now_text: "Featured Exhibit: <strong>brick-by-brick v5.2.2</strong> (Linux local stable)",
         hero_kicker: "Zero External Deps · Python 3.10+ Stdlib + Markdown",
         hero_title: 'Keep Long AI Tasks <span class="accent-grad">Rock-Solid</span>:<br />Zero-Dep Core, Pluggable Power',
-        hero_desc: "brick-by-brick v5.0.0 unifies drift-proof ledgers, Mode C bi-temporal memory, Goal-Horizon self-extension, Swarm/PID homeostasis, Git Merge Driver, adaptive immune antibodies, EVOI hypotheses, causal bisect, and orthogonal core facades—with 100% automatic Lite fallback.",
+        hero_desc: "brick-by-brick v5.2.2 unifies drift-proof ledgers, Mode C bi-temporal memory, Goal-Horizon self-extension, Swarm/PID homeostasis, Git Merge Driver, adaptive immune antibodies, EVOI hypotheses, causal bisect, and orthogonal core facades—with 100% automatic Lite fallback.",
         cta_bench: "Copy v5.0 Benchmark Cmd",
-        cta_mod: "Customize Lite / Heavy",
+        cta_install: "Choose Plugin or Skill Only",
+        i_title: "Modular Installation: Full Plugin or Skill Only",
+        i_sub: "One zero-dependency execution kernel, three adoption tiers—drop in the full desktop plugin (Skill + 44-tool local MCP) or start zero-code with Skill Only.",
+        i_b1: "Recommended · Codex / Claude Code",
+        i_t1: "1. Complete Desktop Plugin (Mode A)",
+        i_d1: "Bundles the Skill protocol (14 references) plus the 44-tool zero-dep local MCP server with <code>.codex-plugin</code>, <code>.claude-plugin</code>, and <code>.mcp.json</code>—drag and drop directly into Create Plugin.",
+        i_b2: "Zero-Code · Web Chats",
+        i_t2: "2. Skill Only (Mode B)",
+        i_d2: "Load only <code>SKILL.md</code> and <code>references/</code> with zero Python or terminal setup. Works in web chats (Gemini / ChatGPT / Claude) with full <code>B2B_ORIGIN.md</code> and <code>RECALL:AUDIT</code> discipline.",
+        i_b3: "Developers · CLI / CI",
+        i_t3: "3. Source & CLI Runtime",
+        i_d3: "Full repository with 181 strict tests, 4D offline benchmarks, Git Merge Driver, and optional Heavy plugins. Supports <code>uvx</code>, <code>pip install -e .</code>, and custom MCP configs.",
         cta_rel: "View Releases ↗",
         s_tests: "Strict Unit Tests (-W error::ResourceWarning)",
         s_mcp: "Zero-Dep stdio MCP Server Tools",
         s_deps: "dependencies = [] · Zero Background Daemons",
         s_bench: "4D Offline Benchmark Score (-73.0% Cost)",
-        b_title: "v5.0.0 4D Benchmark & 5-Row Ablation Gate",
-        b_sub: "Pure-stdlib deterministic suite (38.21 ms): every core mechanism must clear the anti-bloat ablation admission gate.",
+        b_title: "v5.2.2 4D Benchmark & 5-Row Ablation Gate",
+        b_sub: "Pure-stdlib deterministic suite (observed 52.98 ms; timing varies): every core mechanism must clear the anti-bloat ablation admission gate.",
         b_t1: "Four-Dimensional Comparison (Raw vs B2B Lite vs B2B Pro)",
         b_t2: "Five-Row Ablation Matrix (Anti-Bloat Admission Gate)",
         m_title: "Composable Lite / Heavy Profile Builder",
         m_sub: "Toggle any of the 6 subsystems between Lite and Heavy, or lock deterministic mode via B2B_PROFILE=lite / --no-adaptive.",
         btn_copy: "Copy JSON",
-        ms_title: "v2.7.0 → v5.0.0 Full Capability Gallery",
+        ms_title: "v2.7.0 → v5.2.2 Full Capability Gallery",
         ms_sub: "Explore every milestone from security guardrails to the v5.0 Cognitive Horizon and Orthogonal Core.",
         r_title: "5 Built-In Scenario Recipes",
         r_sub: "Scaffold B2B_ORIGIN.md, .b2b/plan.json, profile config, and ledger in one command."

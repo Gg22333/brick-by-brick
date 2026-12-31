@@ -38,7 +38,13 @@ class TestContext(unittest.TestCase):
             with open(f1, "w", encoding="utf-8") as f:
                 f.write("OK = True\n")
             ev1 = verify_brick(d, "T01", ["mod1.py"])
+            rt.transition("T01", "READY", "RUNNING")
+            rt.transition("T01", "RUNNING", "VERIFYING")
+            rt.transition("T01", "VERIFYING", "COMMIT_ALLOWED")
             rt.transition("T01", "COMMIT_ALLOWED", "COMMITTED", payload={"evidence_id": ev1["evidence_id"]})
+            rt.transition("T99", "READY", "RUNNING")
+            rt.transition("T99", "RUNNING", "VERIFYING")
+            rt.transition("T99", "VERIFYING", "COMMIT_ALLOWED")
             rt.transition("T99", "COMMIT_ALLOWED", "COMMITTED")
 
             ho = build_handoff_package(d, "T02", dep_bricks=["T01"], max_chars=300)

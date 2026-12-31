@@ -115,6 +115,7 @@ class HybridMemoryBackend(MemoryBackend):
         expand_1hop: bool = True,
         current_turn: int | None = None,
         min_score: float = 0.25,
+        record_access: bool = True,
     ) -> dict[str, Any]:
         base = self.lite.retrieve(
             recent_messages,
@@ -124,6 +125,7 @@ class HybridMemoryBackend(MemoryBackend):
             expand_1hop=expand_1hop,
             current_turn=current_turn,
             min_score=min_score,
+            record_access=record_access,
         )
         query_text = " ".join(recent_messages[-max(1, scan_depth) :])
         q_fp = text_to_binary_fingerprint(query_text, bits=256)

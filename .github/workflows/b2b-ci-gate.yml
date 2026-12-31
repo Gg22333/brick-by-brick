@@ -12,6 +12,8 @@ jobs:
   b2b-quality-gate:
     name: brick-by-brick CI Quality Gate
     runs-on: ubuntu-latest
+    env:
+      PYTHONDONTWRITEBYTECODE: "1"
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4

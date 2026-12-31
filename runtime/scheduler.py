@@ -37,7 +37,7 @@ from ledger_runtime import LedgerRuntime, win_safe_replace
 from recovery_engine import recover_project, save_brick_checkpoint
 from routing_advisor import recommend_brick_model_tier
 from semantic_contract import detect_semantic_conflicts
-from verify_gate import _compute_input_hash, _matches_owned_path, _safe_resolve
+from verify_gate import verifier_environment, _compute_input_hash, _matches_owned_path, _safe_resolve
 
 PLAN_FILENAME = "plan.json"
 PROJECTED_STATE_FILENAME = "B2B_STATE.projected.md"
@@ -477,6 +477,11 @@ def plan_next(
     prune_cached: bool = True,
     check_horizon: bool = True,
     no_adaptive: bool = False,
+    memory_root: str | None = None,
+    task_id: str | None = None,
+    task_token: str | None = None,
+    memory_namespace: str = "global",
+    require_task_token: bool = False,
 ) -> dict[str, Any]:
     """Select the next brick (mode='single') or conflict-free parallel wave (mode='wave')."""
     root = os.path.abspath(project_root)
@@ -520,7 +525,16 @@ def plan_next(
             is_merge_wave=(eff_mode == "wave" and limit > 1),
         )
         if auto_handoff:
-            ho = build_handoff_package(root, cand["id"], dep_bricks=cand.get("deps") or None)
+            ho = build_handoff_package(
+                root,
+                cand["id"],
+                dep_bricks=cand.get("deps") or None,
+                memory_root=memory_root,
+                task_id=task_id,
+                memory_namespace=memory_namespace,
+                task_token=task_token,
+                require_task_token=require_task_token,
+            )
             entry["handoff_path"] = ho["handoff_path"]
         selected.append(entry)
 
@@ -574,52 +588,58 @@ def claim_brick(
     if ttl_sec <= 0:
         raise ValueError("ttl_sec must be positive")
     root = os.path.abspath(project_root)
-    now = time.time() if now_ts is None else now_ts
-    plan_obj = load_plan(root, plan=plan)
-    by_id = _validate_dag(plan_obj.get("bricks") or [])
-    if brick_id not in by_id:
-        raise ValueError(f"Unknown brick_id: {brick_id}")
-    brick = by_id[brick_id]
+    if not isinstance(worker_id, str) or not worker_id.strip():
+        raise ValueError("A worker ID is required")
+    rt = LedgerRuntime(root, auto_reconcile=False)
+    with rt._lock():
+        now = time.time() if now_ts is None else now_ts
+        plan_obj = load_plan(root, plan=plan)
+        by_id = _validate_dag(plan_obj.get("bricks") or [])
+        if brick_id not in by_id:
+            raise ValueError(f"Unknown brick_id: {brick_id}")
+        brick = by_id[brick_id]
 
-    rt = LedgerRuntime(root)
-    events = _read_events(rt.events_path)
-    _states, _retries, active_leases = _extract_ledger_brick_states(events, now_ts=now)
+        events = _read_events(rt.events_path)
+        _states, _retries, active_leases = _extract_ledger_brick_states(events, now_ts=now)
+        if _states.get(brick_id) in _DONE_STATES | _BLOCKED_STATES:
+            return {"granted": False, "brick_id": brick_id, "worker_id": worker_id,
+                    "reason": "BRICK_NOT_CLAIMABLE", "state": _states[brick_id]}
 
-    # Check existing active lease on same brick or overlapping owned_paths
-    for l_bid, lease in active_leases.items():
-        if lease["worker_id"] == worker_id and l_bid == brick_id:
-            continue  # renewal by same worker is allowed
-        if l_bid == brick_id or brick_paths_conflict(brick, lease):
-            return {
-                "granted": False,
-                "brick_id": brick_id,
+        # Check existing active lease on same brick or overlapping owned_paths
+        for l_bid, lease in active_leases.items():
+            if lease["worker_id"] == worker_id and l_bid == brick_id:
+                continue  # renewal by same worker is allowed
+            if l_bid == brick_id or brick_paths_conflict(brick, lease):
+                return {
+                    "granted": False,
+                    "brick_id": brick_id,
+                    "worker_id": worker_id,
+                    "conflict_brick": l_bid,
+                    "held_by": lease["worker_id"],
+                    "held_paths": lease["owned_paths"],
+                    "expires_at": lease["expires_at"],
+                }
+
+        expires_at = round(now + ttl_sec, 3)
+        rec = rt._append_locked(
+            "BRICK_CLAIMED",
+            brick_id=brick_id,
+            payload={
                 "worker_id": worker_id,
-                "conflict_brick": l_bid,
-                "held_by": lease["worker_id"],
-                "held_paths": lease["owned_paths"],
-                "expires_at": lease["expires_at"],
-            }
-
-    expires_at = round(now + ttl_sec, 3)
-    rec = rt.append_event(
-        "BRICK_CLAIMED",
-        brick_id=brick_id,
-        payload={
+                "owned_paths": brick.get("owned_paths") or [],
+                "access": brick.get("access", "rw"),
+                "ttl_sec": ttl_sec,
+                "expires_at": expires_at,
+            },
+        )
+        return {
+            "granted": True,
+            "brick_id": brick_id,
             "worker_id": worker_id,
             "owned_paths": brick.get("owned_paths") or [],
-            "access": brick.get("access", "rw"),
-            "ttl_sec": ttl_sec,
             "expires_at": expires_at,
-        },
-    )
-    return {
-        "granted": True,
-        "brick_id": brick_id,
-        "worker_id": worker_id,
-        "owned_paths": brick.get("owned_paths") or [],
-        "expires_at": expires_at,
-        "event_seq": rec["seq"],
-    }
+            "event_seq": rec["seq"],
+        }
 
 
 def merge_wave(
@@ -727,7 +747,11 @@ def merge_wave(
                 argv = integration_cmd
                 use_shell = True
         if argv is not None:
-            proc = subprocess.run(argv, shell=use_shell, cwd=root, capture_output=True, text=True, timeout=120)
+            try:
+                proc = subprocess.run(argv, shell=use_shell, cwd=root, env=verifier_environment(),
+                                      capture_output=True, text=True, timeout=120)
+            except (OSError, subprocess.TimeoutExpired) as exc:
+                proc = subprocess.CompletedProcess(argv, -1, "", type(exc).__name__)
             out = (proc.stdout + proc.stderr).strip()[-1000:]
             ok_cmd = proc.returncode == 0
             checks["integration_cmd"] = {"ok": ok_cmd, "returncode": proc.returncode, "output": out}
@@ -745,6 +769,7 @@ def merge_wave(
             proc = subprocess.run(
                 [sys.executable, "-B", pre_end_script, scan_target],
                 cwd=root,
+                env=verifier_environment(),
                 capture_output=True,
                 text=True,
                 timeout=60,
@@ -1073,11 +1098,12 @@ def delta_replan_on_amend(
         st = cur_states.get(bid, "READY")
         if bid in affected:
             if st != "READY":
-                rt.append_event(
+                rt._append_record(
                     "STATE_TRANSITION",
                     brick_id=bid,
                     state_from=st,
                     state_to="READY",
+                    management="replan",
                     payload={"delta_replan_invalidated": True, "reason": reason or "ORIGIN_AMEND"},
                 )
             invalidated.append(bid)

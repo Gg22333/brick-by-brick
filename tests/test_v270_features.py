@@ -244,7 +244,10 @@ class TestV270Features(unittest.TestCase):
             )
             rt = LedgerRuntime(tmp)
             for bid in ("T01", "T02", "T03", "T04"):
-                rt.append_event("STATE_TRANSITION", brick_id=bid, state_from="READY", state_to="COMMITTED")
+                rt.transition(bid, "READY", "RUNNING")
+                rt.transition(bid, "RUNNING", "VERIFYING")
+                rt.transition(bid, "VERIFYING", "COMMIT_ALLOWED")
+                rt.transition(bid, "COMMIT_ALLOWED", "COMMITTED")
 
             delta = delta_replan_on_amend(
                 tmp,

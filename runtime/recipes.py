@@ -262,10 +262,11 @@ def apply_recipe(
 
     profile_res = save_profile_config(root, profile=recipe["profile"])
     rt = LedgerRuntime(root, auto_reconcile=True)
-    ev = rt.append_event(
+    ev = rt._append_record(
         "RECIPE_APPLIED",
         brick_id="GLOBAL",
         state_to="ORIGIN_FROZEN",
+        management="recipe",
         payload={
             "recipe": recipe["name"],
             "profile": recipe["profile"],

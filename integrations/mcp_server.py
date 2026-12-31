@@ -2,7 +2,7 @@
 """Zero-dependency MCP (Model Context Protocol) stdio server for brick-by-brick Track B.
 
 Implements JSON-RPC 2.0 over newline-delimited stdio using Python 3 stdlib only.
-Exposes 39 tools across the 5-layer Long-Horizon & Large-I/O Execution Scheduler:
+Exposes 44 tools across the 5-layer Long-Horizon & Large-I/O Execution Scheduler:
 project initializer, ledger, DAG scheduler (single/wave, circuit-breaker fallback,
 cache pruning, dynamic brick splitting), TTL leases, wave merge gate, mechanical state
 projection, offline HTML dashboard exporter, risk-tiered GATE_POLICY, anti-tamper &
@@ -15,6 +15,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import re
 import sys
 from typing import Any
 
@@ -34,6 +35,12 @@ from io_chunker import (  # noqa: E402
 )
 from ledger_runtime import LedgerRuntime  # noqa: E402
 from memory_engine import StdlibMemoryBackend
+from memory_separation import (
+    GlobalMemoryStore,
+    MemoryGateway,
+    MemoryVerificationAuthority,
+    TaskWorkspace,
+)
 from routing_advisor import recommend_brick_model_tier
 from semantic_contract import capture_contract_baseline, detect_semantic_conflicts
 from snapshot_backend import evaluate_optimistic_policy, get_snapshot_backend
@@ -58,7 +65,7 @@ from scheduler import (  # noqa: E402
 from verify_gate import verify_brick  # noqa: E402
 
 SERVER_NAME = "brick-by-brick-mcp"
-SERVER_VERSION = "5.0.0"
+SERVER_VERSION = "5.2.2"
 PROTOCOL_VERSION = "2024-11-05"
 
 TOOLS: list[dict[str, Any]] = [
@@ -134,13 +141,12 @@ TOOLS: list[dict[str, Any]] = [
                 "brick_id": {"type": "string"},
                 "files": {"type": "array", "items": {"type": "string"}},
                 "forbid_regex": {"type": "string"},
-                "check_cmd": {"type": "string"},
-                "allow_shell": {"type": "boolean", "default": False},
+                "verifier_id": {"type": "string", "description": "Server-registered check ID"},
                 "origin_sha256": {"type": "string"},
                 "no_cache": {"type": "boolean", "default": False},
                 "owned_paths": {"type": "array", "items": {"type": "string"}},
                 "protected_hashes": {"type": "object"},
-                "external_verifiers": {"type": "array", "items": {"type": "object"}},
+                "external_verifiers": {"type": "array", "items": {"type": "string"}, "uniqueItems": True},
             },
             "required": ["project_root", "brick_id", "files"],
         },
@@ -178,6 +184,10 @@ TOOLS: list[dict[str, Any]] = [
                 "next_brick_id": {"type": "string"},
                 "dep_bricks": {"type": "array", "items": {"type": "string"}},
                 "max_chars": {"type": "integer", "default": 4000},
+                "memory_root": {"type": "string"},
+                "task_id": {"type": "string"},
+                "task_token": {"type": "string"},
+                "memory_namespace": {"type": "string", "default": "global"},
             },
             "required": ["project_root", "next_brick_id"],
         },
@@ -193,6 +203,10 @@ TOOLS: list[dict[str, Any]] = [
                 "max_parallel": {"type": "integer"},
                 "auto_handoff": {"type": "boolean", "default": False},
                 "prune_cached": {"type": "boolean", "default": True},
+                "memory_root": {"type": "string"},
+                "task_id": {"type": "string"},
+                "task_token": {"type": "string"},
+                "memory_namespace": {"type": "string", "default": "global"},
             },
             "required": ["project_root"],
         },
@@ -233,8 +247,7 @@ TOOLS: list[dict[str, Any]] = [
                 "project_root": {"type": "string"},
                 "wave_id": {"type": "string"},
                 "brick_ids": {"type": "array", "items": {"type": "string"}},
-                "integration_cmd": {"type": ["string", "array"]},
-                "allow_shell": {"type": "boolean", "default": False},
+                "integration_id": {"type": "string", "description": "Server-registered check ID"},
                 "origin_sha256": {"type": "string"},
                 "rollback_to_brick": {"type": "string"},
                 "run_pre_end_check": {"type": "boolean", "default": False},
@@ -642,6 +655,85 @@ TOOLS: list[dict[str, Any]] = [
             "required": ["project_root"],
         },
     },
+    {
+        "name": "b2b_memory_stage",
+        "description": "Stage an UNVERIFIED candidate fact into an isolated TaskWorkspace (requires server-issued task_token).",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "memory_root": {"type": "string"},
+                "tasks_root": {"type": "string"},
+                "task_id": {"type": "string"},
+                "task_token": {"type": "string"},
+                "subject": {"type": "string"},
+                "predicate": {"type": "string"},
+                "value": {"type": "string"},
+                "target_namespace": {"type": "string", "default": "global"},
+                "tier": {"type": "string", "enum": ["CONFIRMED", "INFERRED", "HYPOTHETICAL"], "default": "INFERRED"},
+                "keywords": {"type": "array", "items": {"type": "string"}},
+                "tags": {"type": "array", "items": {"type": "string"}},
+            },
+            "required": ["memory_root", "tasks_root", "task_id", "task_token", "subject", "predicate", "value"],
+        },
+    },
+    {
+        "name": "b2b_memory_verify_candidate",
+        "description": "Run independent claim-bound Verify Gate on evidence_files (no shell execution) and sign an authority HMAC-SHA256 receipt.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "memory_root": {"type": "string"},
+                "tasks_root": {"type": "string"},
+                "task_id": {"type": "string"},
+                "task_token": {"type": "string"},
+                "candidate_id": {"type": "string"},
+                "evidence_files": {"type": "array", "items": {"type": "string"}},
+                "brick_id": {"type": "string", "default": "T01"},
+                "forbid_regex": {"type": "string"},
+            },
+            "required": ["memory_root", "tasks_root", "task_id", "task_token", "candidate_id", "evidence_files"],
+        },
+    },
+    {
+        "name": "b2b_memory_promote",
+        "description": "Promote authority-verified candidates using server-side Fail-Closed ACL & task_token verification.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "memory_root": {"type": "string"},
+                "tasks_root": {"type": "string"},
+                "task_id": {"type": "string"},
+                "task_token": {"type": "string"},
+            },
+            "required": ["memory_root", "tasks_root", "task_id", "task_token"],
+        },
+    },
+    {
+        "name": "b2b_memory_gateway_read",
+        "description": "Read tamper-verified shared GlobalMemoryStore facts strictly within server-side ACL & task_token verification.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "memory_root": {"type": "string"},
+                "task_id": {"type": "string"},
+                "task_token": {"type": "string"},
+                "namespace": {"type": "string", "default": "global"},
+                "recent_messages": {"type": "array", "items": {"type": "string"}},
+                "max_items": {"type": "integer"},
+                "max_chars": {"type": "integer"},
+            },
+            "required": ["memory_root", "task_id", "task_token", "recent_messages"],
+        },
+    },
+    {
+        "name": "b2b_memory_audit",
+        "description": "Run crash-proof WAL recovery, verify 256-bit SHA-256 promotion audit chain, and list isolated namespaces.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {"memory_root": {"type": "string"}},
+            "required": ["memory_root"],
+        },
+    },
 ]
 
 
@@ -661,17 +753,19 @@ def _tool_status(args: dict[str, Any]) -> dict[str, Any]:
     root = args["project_root"]
     events_path = os.path.join(root, ".b2b", "events.jsonl")
     if not os.path.exists(events_path):
+        db_exists = os.path.isfile(os.path.join(root, ".b2b", "runtime.db"))
+        parity = LedgerRuntime(root, read_only=True).projection_consistent() if db_exists else True
         return {
             "initialized": False,
             "project_root": os.path.abspath(root),
             "event_count": 0,
             "chain_ok": True,
-            "projection_consistent": True,
+            "projection_consistent": parity,
             "latest_event": None,
         }
-    rt = LedgerRuntime(root, auto_reconcile=False)
+    rt = LedgerRuntime(root, read_only=True)
     chain_ok, _verified_count, chain_err = rt.verify_chain()
-    events = _read_events_jsonl(rt.events_path)
+    events = _read_events_jsonl(rt.events_path) if chain_ok else []
     proj_ok = rt.projection_consistent() if chain_ok else False
     latest = events[-1] if events else None
     return {
@@ -685,7 +779,78 @@ def _tool_status(args: dict[str, Any]) -> dict[str, Any]:
     }
 
 
+def _resolve_verifiers(args, primary):
+    """Only operator-defined, project-pinned argument vectors may reach subprocesses."""
+    if args.get("allow_shell"):
+        raise ValueError("ACCESS_DENIED_SHELL_DISABLED_IN_MCP")
+    if args.get("check_cmd") is not None or args.get("integration_cmd") is not None:
+        raise ValueError("ACCESS_DENIED_CMD_NOT_ALLOWLISTED")
+    name = args.get(primary)
+    external = args.get("external_verifiers", [])
+    if not isinstance(external, list) or (primary == "integration_id" and external):
+        raise ValueError("ACCESS_DENIED_INVALID_VERIFIER_LIST")
+    if name is None and not external:
+        return None, []
+    root = os.environ.get("B2B_PROJECT_ROOT")
+    if not root or os.path.realpath(root) != os.path.realpath(args["project_root"]):
+        raise ValueError("ACCESS_DENIED_VERIFIER_ROOT")
+    try:
+        registry = json.loads(os.environ.get("B2B_MCP_VERIFIERS_JSON", "{}"))
+    except ValueError:
+        raise ValueError("ACCESS_DENIED_INVALID_REGISTRY") from None
+
+    def resolve(key):
+        if not isinstance(key, str) or not re.fullmatch(r"[A-Za-z0-9_.-]{1,64}", key):
+            raise ValueError("ACCESS_DENIED_INVALID_VERIFIER_ID")
+        argv = registry.get(key) if isinstance(registry, dict) else None
+        if not isinstance(argv, list) or not argv or not all(isinstance(a, str) and
+                "\x00" not in a for a in argv) or not os.path.isabs(argv[0]):
+            raise ValueError("ACCESS_DENIED_UNREGISTERED_VERIFIER")
+        return list(argv)
+
+    main = resolve(name) if name is not None else None
+    specs = []
+    for key in external:
+        argv = resolve(key)
+        if any(v["name"] == key for v in specs):
+            raise ValueError("ACCESS_DENIED_DUPLICATE_VERIFIER")
+        specs.append({"name": key, "cmd": argv, "allow_shell": False})
+    return main, specs
+
+
+def _resolve_mcp_root(env_var: str, arg_val: str | None) -> tuple[str | None, str | None]:
+    """[v5.1.4 P2] Resolve server-pinned root; if B2B_MCP_STRICT_ROOTS=1, reject unpinned or mismatched roots."""
+    env_val = os.environ.get(env_var)
+    strict = os.environ.get("B2B_MCP_STRICT_ROOTS") == "1"
+    if strict:
+        if not env_val:
+            return None, f"ACCESS_DENIED_STRICT_ROOT_NOT_CONFIGURED: {env_var} must be set"
+        if arg_val and os.path.realpath(arg_val) != os.path.realpath(env_val):
+            return None, f"ACCESS_DENIED_STRICT_ROOT_MISMATCH: caller path does not match {env_var}"
+        return env_val, None
+    return (env_val or arg_val), None
+
+
+
+def _resolve_bounded_path(root: str, raw_path: str | None, label: str) -> str | None:
+    """[v5.2.2 P1] Resolve an optional path strictly inside `root` (cross-platform drive & symlink safe)."""
+    if not raw_path:
+        return None
+    root_real = os.path.realpath(os.path.abspath(root))
+    cand = raw_path if os.path.isabs(raw_path) else os.path.join(root_real, raw_path)
+    cand_real = os.path.realpath(os.path.abspath(cand))
+    if os.path.splitdrive(root_real)[0].lower() != os.path.splitdrive(cand_real)[0].lower():
+        raise ValueError(f"Path escapes project root ({label}): {raw_path}")
+    if os.path.commonpath((root_real, cand_real)) != root_real:
+        raise ValueError(f"Path escapes project root ({label}): {raw_path}")
+    return cand_real
+
+
 def dispatch_tool(name: str, args: dict[str, Any]) -> dict[str, Any]:
+    if name in ("b2b_verify", "b2b_merge_wave") and os.getenv("B2B_MCP_STRICT_ROOTS") == "1":
+        _, err = _resolve_mcp_root("B2B_PROJECT_ROOT", args.get("project_root"))
+        if err:
+            return {"merged": False, "commit_allowed": False, "verdict": "REJECTED", "reason": err}
     if name == "b2b_init":
         return init_project(
             args["project_root"],
@@ -796,9 +961,10 @@ def dispatch_tool(name: str, args: dict[str, Any]) -> dict[str, Any]:
             budget_ratio=float(args.get("budget_ratio", 0.0)),
         )
     if name == "b2b_archive_export":
+        safe_zip_out = _resolve_bounded_path(args["project_root"], args.get("output_zip_path"), "output_zip_path")
         return export_open_archive(
             args["project_root"],
-            args.get("output_zip_path"),
+            safe_zip_out,
             source_host=args.get("source_host", "generic"),
             redact=bool(args.get("redact", True)),
             include_release=bool(args.get("include_release", False)),
@@ -820,6 +986,8 @@ def dispatch_tool(name: str, args: dict[str, Any]) -> dict[str, Any]:
             dry_run=bool(args.get("dry_run", False)),
         )
     if name == "b2b_replay":
+        if args.get("compare_live") and (args.get("write_report") or args.get("up_to_seq") is not None):
+            raise ValueError("compare_live requires full replay without write_report")
         if bool(args.get("write_report", False)):
             return export_replay_report(args["project_root"], up_to_seq=args.get("up_to_seq"))
         if bool(args.get("compare_live", False)):
@@ -886,19 +1054,29 @@ def dispatch_tool(name: str, args: dict[str, Any]) -> dict[str, Any]:
         )
     if name == "b2b_verify":
         no_cache = bool(args.get("no_cache", False))
+        try:
+            req_cmd, external = _resolve_verifiers(args, "verifier_id")
+        except ValueError as exc:
+            cmd_err = str(exc)
+            return {
+                "brick_id": args["brick_id"],
+                "verdict": "REJECTED",
+                "commit_allowed": False,
+                "reason": cmd_err,
+            }
         return verify_brick(
             args["project_root"],
             args["brick_id"],
             args["files"],
             forbid_regex=args.get("forbid_regex"),
-            check_cmd=args.get("check_cmd"),
-            allow_shell=bool(args.get("allow_shell", False)),
+            check_cmd=req_cmd,
+            allow_shell=False,
             origin_sha256=args.get("origin_sha256"),
             use_cache=not no_cache,
             force=no_cache,
             protected_hashes=args.get("protected_hashes"),
             owned_paths=args.get("owned_paths"),
-            external_verifiers=args.get("external_verifiers"),
+            external_verifiers=external,
             test_baseline=args.get("test_baseline"),
             doc_rules=args.get("doc_rules"),
         )
@@ -912,19 +1090,35 @@ def dispatch_tool(name: str, args: dict[str, Any]) -> dict[str, Any]:
             target_brick=args.get("target_brick"),
         )
     if name == "b2b_handoff":
+        eff_mem_root, err = _resolve_mcp_root("B2B_MEMORY_ROOT", args.get("memory_root"))
+        if err:
+            return {"allowed": False, "reason": err}
         return build_handoff_package(
             args["project_root"],
             args["next_brick_id"],
             dep_bricks=args.get("dep_bricks"),
             max_chars=int(args.get("max_chars", 4000)),
+            memory_root=eff_mem_root,
+            task_id=args.get("task_id"),
+            memory_namespace=args.get("memory_namespace", "global"),
+            task_token=args.get("task_token"),
+            require_task_token=bool(eff_mem_root and args.get("task_id")),
         )
     if name == "b2b_plan_next":
+        eff_mem_root, err = _resolve_mcp_root("B2B_MEMORY_ROOT", args.get("memory_root"))
+        if err:
+            return {"allowed": False, "reason": err}
         return plan_next(
             args["project_root"],
             mode=args.get("mode"),
             max_parallel=args.get("max_parallel"),
             auto_handoff=bool(args.get("auto_handoff", False)),
             prune_cached=bool(args.get("prune_cached", True)),
+            memory_root=eff_mem_root,
+            task_id=args.get("task_id"),
+            task_token=args.get("task_token"),
+            memory_namespace=args.get("memory_namespace", "global"),
+            require_task_token=bool(eff_mem_root and args.get("task_id")),
         )
     if name == "b2b_replan_split":
         return replan_split_brick(
@@ -940,12 +1134,21 @@ def dispatch_tool(name: str, args: dict[str, Any]) -> dict[str, Any]:
             ttl_sec=int(args.get("ttl_sec", 1800)),
         )
     if name == "b2b_merge_wave":
+        try:
+            req_cmd, external = _resolve_verifiers(args, "integration_id")
+        except ValueError as exc:
+            cmd_err = str(exc)
+            return {
+                "wave_id": args["wave_id"],
+                "merged": False,
+                "reason": cmd_err,
+            }
         return merge_wave(
             args["project_root"],
             args["wave_id"],
             args["brick_ids"],
-            integration_cmd=args.get("integration_cmd"),
-            allow_shell=bool(args.get("allow_shell", False)),
+            integration_cmd=req_cmd,
+            allow_shell=False,
             origin_sha256=args.get("origin_sha256"),
             rollback_to_brick=args.get("rollback_to_brick"),
             run_pre_end_check=bool(args.get("run_pre_end_check", False)),
@@ -953,9 +1156,10 @@ def dispatch_tool(name: str, args: dict[str, Any]) -> dict[str, Any]:
     if name == "b2b_project_state":
         return project_state_markdown(args["project_root"])
     if name == "b2b_export_dashboard":
+        safe_dash_out = _resolve_bounded_path(args["project_root"], args.get("output_path"), "output_path")
         return export_dashboard(
             args["project_root"],
-            output_path=args.get("output_path"),
+            output_path=safe_dash_out,
             title=args.get("title"),
         )
     if name == "b2b_io_slice":
@@ -997,6 +1201,79 @@ def dispatch_tool(name: str, args: dict[str, Any]) -> dict[str, Any]:
             planned_cost_usd=float(args.get("planned_cost_usd", 0.0)),
             max_cost_usd=args.get("max_cost_usd"),
         )
+    if name == "b2b_memory_stage":
+        mem_root, err = _resolve_mcp_root("B2B_MEMORY_ROOT", args.get("memory_root"))
+        if err or not mem_root:
+            return {"staged": False, "allowed": False, "reason": err or "MISSING_MEMORY_ROOT"}
+        tasks_root, err = _resolve_mcp_root("B2B_TASKS_ROOT", args.get("tasks_root"))
+        if err or not tasks_root:
+            return {"staged": False, "allowed": False, "reason": err or "MISSING_TASKS_ROOT"}
+        store = GlobalMemoryStore(mem_root)
+        if not store.verify_task_token(args["task_id"], args.get("task_token")):
+            return {"staged": False, "allowed": False, "reason": "ACCESS_DENIED_INVALID_TASK_TOKEN", "task_id": args["task_id"]}
+        tw = TaskWorkspace(tasks_root, args["task_id"])
+        return tw.stage_candidate(
+            subject=args["subject"],
+            predicate=args["predicate"],
+            value=args["value"],
+            target_namespace=args.get("target_namespace", "global"),
+            tier=args.get("tier", "INFERRED"),
+            keywords=args.get("keywords"),
+            tags=args.get("tags"),
+        )
+    if name == "b2b_memory_verify_candidate":
+        mem_root, err = _resolve_mcp_root("B2B_MEMORY_ROOT", args.get("memory_root"))
+        if err or not mem_root:
+            return {"attested": False, "reason": err or "MISSING_MEMORY_ROOT"}
+        tasks_root, err = _resolve_mcp_root("B2B_TASKS_ROOT", args.get("tasks_root"))
+        if err or not tasks_root:
+            return {"attested": False, "reason": err or "MISSING_TASKS_ROOT"}
+        store = GlobalMemoryStore(mem_root)
+        auth = MemoryVerificationAuthority(store)
+        tw = TaskWorkspace(tasks_root, args["task_id"])
+        return auth.verify_and_attest(
+            tw,
+            args["candidate_id"],
+            evidence_files=list(args["evidence_files"]),
+            brick_id=args.get("brick_id", "T01"),
+            forbid_regex=args.get("forbid_regex"),
+            require_claim_evidence_match=True,
+            task_token=args.get("task_token"),
+            require_task_token=True,
+        )
+    if name == "b2b_memory_promote":
+        mem_root, err = _resolve_mcp_root("B2B_MEMORY_ROOT", args.get("memory_root"))
+        if err or not mem_root:
+            return {"allowed": False, "promoted": [], "rejected": [], "reason": err or "MISSING_MEMORY_ROOT"}
+        tasks_root, err = _resolve_mcp_root("B2B_TASKS_ROOT", args.get("tasks_root"))
+        if err or not tasks_root:
+            return {"allowed": False, "promoted": [], "rejected": [], "reason": err or "MISSING_TASKS_ROOT"}
+        store = GlobalMemoryStore(mem_root)
+        gw = MemoryGateway(store)
+        tw = TaskWorkspace(tasks_root, args["task_id"])
+        return gw.promote_verified_candidates(tw, task_token=args.get("task_token"), require_task_token=True)
+    if name == "b2b_memory_gateway_read":
+        mem_root, err = _resolve_mcp_root("B2B_MEMORY_ROOT", args.get("memory_root"))
+        if err or not mem_root:
+            return {"allowed": False, "items": [], "reason": err or "MISSING_MEMORY_ROOT"}
+        store = GlobalMemoryStore(mem_root, read_only=True)
+        gw = MemoryGateway(store)
+        return gw.read_for_task(
+            args["task_id"],
+            namespace=args.get("namespace", "global"),
+            recent_messages=list(args["recent_messages"]),
+            max_items=args.get("max_items"),
+            max_chars=args.get("max_chars"),
+            task_token=args.get("task_token"),
+            require_task_token=True,
+        )
+    if name == "b2b_memory_audit":
+        mem_root, err = _resolve_mcp_root("B2B_MEMORY_ROOT", args.get("memory_root"))
+        if err or not mem_root:
+            return {"ok": False, "reason": err or "MISSING_MEMORY_ROOT"}
+        apply_rec = bool(args.get("apply_recovery", False))
+        store = GlobalMemoryStore(mem_root, read_only=not apply_rec)
+        return store.audit_status(apply_recovery=apply_rec)
     raise KeyError(f"Unknown tool: {name}")
 
 
@@ -1059,6 +1336,12 @@ def handle_request(req: dict[str, Any]) -> dict[str, Any] | None:
 
 
 def serve_stdio(stdin=None, stdout=None) -> int:
+    if os.environ.get("B2B_MCP_STRICT_ROOTS") == "1":
+        from memory_separation import check_authority_config
+        root = os.environ.get("B2B_MEMORY_ROOT")
+        if not root:
+            raise ValueError("Strict mode requires B2B_MEMORY_ROOT")
+        check_authority_config(root)
     in_stream = stdin if stdin is not None else sys.stdin
     out_stream = stdout if stdout is not None else sys.stdout
     for raw_line in in_stream:

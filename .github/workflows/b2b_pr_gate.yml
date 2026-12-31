@@ -16,6 +16,9 @@ on:
   pull_request:
     branches: [main]
 
+permissions:
+  contents: read
+
 jobs:
   b2b-ledger-audit:
     name: Verify B2B Ledger Chain & Cleanliness
@@ -31,27 +34,31 @@ jobs:
         with:
           python-version: "3.12"
 
-      - name: Audit .b2b/ ledger hash chain & ORIGIN_SHA256 (if active)
+      - name: Audit .b2b/ ledger hash chain (if active)
+        env:
+          B2B_GATE_PROJECT_ROOT: ${{ inputs.project-root || '.' }}
         run: |
           python -B - << 'EOF'
           import os, sys
-          root = os.path.abspath("${{ inputs.project-root || '.' }}")
+          root = os.path.abspath(os.environ["B2B_GATE_PROJECT_ROOT"])
           events = os.path.join(root, ".b2b", "events.jsonl")
           if not os.path.isfile(events):
               print("B2B_PR_GATE: SKIP (no .b2b/events.jsonl in repo)")
               sys.exit(0)
           sys.path.insert(0, os.path.join(root, "runtime"))
           from ledger_runtime import LedgerRuntime
-          rt = LedgerRuntime(root, auto_reconcile=False)
+          rt = LedgerRuntime(root, read_only=True)
           ok, count, reason = rt.verify_chain()
           print(f"B2B_PR_GATE: chain_ok={ok} events={count} reason={reason}")
           sys.exit(0 if ok else 2)
           EOF
 
       - name: Check release directory cleanliness (if present)
+        env:
+          B2B_GATE_RELEASE_DIR: ${{ inputs.release-dir || 'release' }}
         run: |
-          if [ -d "${{ inputs.release-dir || 'release' }}" ] && [ -f "scripts/pre_end_check.py" ]; then
-            python -B scripts/pre_end_check.py "${{ inputs.release-dir || 'release' }}"
+          if [ -d "$B2B_GATE_RELEASE_DIR" ] && [ -f "scripts/pre_end_check.py" ]; then
+            python -B scripts/pre_end_check.py "$B2B_GATE_RELEASE_DIR"
           else
             echo "B2B_PR_GATE: release/ pre_end_check skipped (not present)"
           fi

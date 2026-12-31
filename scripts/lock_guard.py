@@ -4,11 +4,13 @@
 Guarantees:
   - Atomic creation via O_CREAT | O_EXCL | O_WRONLY (0o600)
   - Cross-platform PID liveness check (POSIX os.kill + Windows Kernel32 OpenProcess)
-  - mtime expiry stale-lock atomic takeover
+  - Process-bound runtime locks and time-bound CLI leases
   - Owner, token, and inode/dev verified release with Windows-safe retry rename-then-unlink
 """
 
 import argparse
+import math
+from contextlib import contextmanager
 import ctypes
 import json
 import os
@@ -74,6 +76,9 @@ def _pid_alive_windows(pid):
     STILL_ACTIVE = 259
     ERROR_ACCESS_DENIED = 5
     kernel32 = ctypes.windll.kernel32
+    kernel32.OpenProcess.restype = ctypes.c_void_p
+    kernel32.GetExitCodeProcess.argtypes = [ctypes.c_void_p, ctypes.POINTER(ctypes.c_ulong)]
+    kernel32.CloseHandle.argtypes = [ctypes.c_void_p]
     handle = kernel32.OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, False, int(pid))
     if not handle:
         err = kernel32.GetLastError()
@@ -106,71 +111,118 @@ def _pid_alive(pid):
         return False
 
 
-def acquire_lock(lock_path, owner_id="b2b", stale_sec=3600.0, timeout_sec=0.0, poll_interval=0.01):
-    abs_lock = os.path.abspath(lock_path)
-    lock_dir = os.path.dirname(abs_lock)
-    os.makedirs(lock_dir, exist_ok=True)
-    token = uuid.uuid4().hex
-    pid = os.getpid()
-    deadline = time.monotonic() + max(0.0, float(timeout_sec))
-
-    while True:
-        ts = time.time()
-        payload = json.dumps({
-            "owner": owner_id,
-            "token": token,
-            "pid": pid,
-            "ts": ts,
-        }).encode("utf-8")
+@contextmanager
+def _metadata_guard(directory):
+    """Serialize create, stale takeover and release on a stable OS lock object (POSIX + Windows)."""
+    if os.name == "nt":
+        import errno
+        import msvcrt
+        fd = os.open(os.path.join(directory, ".b2b.metadata.lock"), os.O_CREAT | os.O_RDWR, 0o600)
+        locked = False
         try:
-            fd = os.open(abs_lock, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600)
+            if os.fstat(fd).st_size == 0:
+                os.write(fd, b"\0")
+            os.lseek(fd, 0, os.SEEK_SET)
             try:
-                os.write(fd, payload)
-                st = os.fstat(fd)
-            finally:
-                os.close(fd)
-            return True, {
-                "owner": owner_id,
-                "token": token,
-                "pid": pid,
-                "ts": ts,
-                "dev": st.st_dev,
-                "inode": st.st_ino,
-            }
-        except FileExistsError:
-            meta, st = _read_meta_and_stat(abs_lock)
-            if meta is None:
-                continue
-            holder_pid = meta.get("pid")
-            dead_pid = (holder_pid is not None) and (not _pid_alive(holder_pid))
-            expired = (st is not None) and ((time.time() - st.st_mtime) > stale_sec)
-            if dead_pid or expired:
-                stale_tmp = os.path.join(lock_dir, f".stale.{pid}.{uuid.uuid4().hex}.lock")
+                msvcrt.locking(fd, msvcrt.LK_NBLCK, 1)
+                locked = True
+            except OSError as exc:
+                if exc.errno in (errno.EACCES, errno.EAGAIN, errno.EDEADLK):
+                    yield False
+                    return
+                raise
+            yield True
+        finally:
+            if locked:
                 try:
-                    if st is not None:
-                        cur_st = os.stat(abs_lock)
-                        if cur_st.st_ino != st.st_ino or cur_st.st_dev != st.st_dev:
-                            continue
-                    win_safe_replace(abs_lock, stale_tmp)
-                    try:
-                        win_safe_unlink(stale_tmp)
-                    except OSError:
-                        pass
-                    continue
-                except FileNotFoundError:
-                    continue
+                    os.lseek(fd, 0, os.SEEK_SET)
+                    msvcrt.locking(fd, msvcrt.LK_UNLCK, 1)
                 except OSError:
                     pass
-            if timeout_sec <= 0 or time.monotonic() >= deadline:
-                return False, None
-            time.sleep(poll_interval)
-        except PermissionError:
-            if timeout_sec <= 0 or time.monotonic() >= deadline:
-                return False, None
-            time.sleep(poll_interval)
+            os.close(fd)
+        return
+    import fcntl
+    fd = os.open(directory, os.O_RDONLY | getattr(os, "O_DIRECTORY", 0))
+    try:
+        try:
+            fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except (BlockingIOError, PermissionError):
+            yield False
+        else:
+            yield True
+    finally:
+        os.close(fd)
+
+
+def _try_acquire(path, owner, ttl, bound):
+    meta, st = _read_meta_and_stat(path)
+    if meta is not None:
+        if not isinstance(meta, dict) or st is None:
+            return None
+        holder = meta.get("pid")
+        if meta.get("process_bound", True) and holder is not None:
+            reclaim = not _pid_alive(holder)
+        else:
+            # A competitor cannot shorten a lease by asking for a smaller TTL.
+            expires = meta.get("expires_at", st.st_mtime + ttl)
+            reclaim = isinstance(expires, (int, float)) and time.time() >= expires
+        if not reclaim:
+            return None
+        win_safe_unlink(path)
+    now = time.time()
+    info = dict(owner=owner, token=uuid.uuid4().hex, pid=os.getpid(),
+                ts=now, process_bound=bound)
+    if not bound:
+        info["expires_at"] = now + ttl
+    try:
+        fd = os.open(path, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600)
+    except FileExistsError:
+        return None
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as stream:
+            json.dump(info, stream)
+            stream.flush()
+            st = os.fstat(stream.fileno())
+    except BaseException:
+        win_safe_unlink(path)
+        raise
+    return dict(info, dev=st.st_dev, inode=st.st_ino)
+
+
+def acquire_lock(lock_path, owner_id="b2b", stale_sec=3600.0, timeout_sec=0.0, poll_interval=0.01, process_bound=True):
+    path = os.path.abspath(lock_path)
+    directory = os.path.dirname(path)
+    os.makedirs(directory, exist_ok=True)
+    ttl = float(stale_sec)
+    if not math.isfinite(ttl) or ttl < 0:
+        raise ValueError("Invalid lease lifetime")
+    deadline = time.monotonic() + max(0.0, float(timeout_sec))
+    while True:
+        with _metadata_guard(directory) as held:
+            if held:
+                info = _try_acquire(path, owner_id, ttl, process_bound)
+                if info:
+                    return True, info
+        if time.monotonic() >= deadline:
+            return False, None
+        time.sleep(poll_interval)
 
 
 def release_lock(lock_path, owner_id=None, token=None, expected_inode=None, expected_dev=None):
+    directory = os.path.dirname(os.path.abspath(lock_path))
+    if not os.path.isdir(directory):
+        return "ABSENT", ""
+    deadline = time.monotonic() + 10
+    while True:
+        with _metadata_guard(directory) as held:
+            if held:
+                return _release_locked(lock_path, owner_id, token, expected_inode, expected_dev)
+        if time.monotonic() >= deadline:
+            raise TimeoutError("Timed out waiting to release lock")
+        time.sleep(0.01)
+
+
+def _release_locked(lock_path, owner_id=None, token=None, expected_inode=None, expected_dev=None):
     abs_lock = os.path.abspath(lock_path)
     lock_dir = os.path.dirname(abs_lock)
     meta, st = _read_meta_and_stat(abs_lock)
@@ -178,7 +230,7 @@ def release_lock(lock_path, owner_id=None, token=None, expected_inode=None, expe
         return "ABSENT", ""
     if owner_id is not None and meta.get("owner") != owner_id:
         return "OWNER_MISMATCH", f"expected={meta.get('owner')} got={owner_id}"
-    if token is not None and meta.get("token") != token:
+    if not token or meta.get("token") != token:
         return "TOKEN_MISMATCH", lock_path
     if expected_inode is not None and st is not None and st.st_ino != expected_inode:
         return "INODE_MISMATCH", lock_path
@@ -224,6 +276,7 @@ class FileLock:
         )
         if not ok:
             raise TimeoutError(f"Lock timeout: {self.lock_path}")
+        self.release_status = None
         self.token = info["token"]
         self.inode = info["inode"]
         self.dev = info["dev"]
@@ -233,15 +286,17 @@ class FileLock:
         if self.token is None:
             return
         try:
-            release_lock(
+            status, _ = release_lock(
                 self.lock_path,
                 owner_id=self.owner_id,
                 token=self.token,
                 expected_inode=self.inode,
                 expected_dev=self.dev,
             )
+            self.release_status = status
         except Exception:
-            pass
+            if exc_type is None:
+                raise
         finally:
             self.token = None
             self.inode = None
@@ -249,7 +304,7 @@ class FileLock:
 
 
 def acquire(lock_path, owner_id, stale_sec=3600):
-    ok, info = acquire_lock(lock_path, owner_id=owner_id, stale_sec=stale_sec, timeout_sec=0.0)
+    ok, info = acquire_lock(lock_path, owner_id=owner_id, stale_sec=stale_sec, timeout_sec=0.0, process_bound=False)
     if ok:
         print(f"LOCK_ACQUIRED: {lock_path} owner={owner_id} token={info['token']}")
         return 0

@@ -72,10 +72,12 @@ def run_quickstart() -> dict:
 
         rt = LedgerRuntime(host_a, auto_reconcile=True)
         rt.append_event("BRICK_STARTED", brick_id="T01", state_from="READY", state_to="RUNNING")
+        rt.transition("T01", "RUNNING", "VERIFYING")
+        rt.transition("T01", "VERIFYING", "COMMIT_ALLOWED")
         rt.append_event(
             "BRICK_COMMITTED",
             brick_id="T01",
-            state_from="RUNNING",
+            state_from="COMMIT_ALLOWED",
             state_to="COMMITTED",
             payload={"artifact": "release/index.html"},
         )

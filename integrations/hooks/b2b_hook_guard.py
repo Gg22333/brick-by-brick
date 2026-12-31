@@ -57,9 +57,12 @@ def _extract_target_file(payload: dict) -> str | None:
 
 
 def _normalize_target_rel(project_root: str, target_file: str) -> str:
-    abs_root = os.path.abspath(project_root)
+    real_root = os.path.realpath(os.path.abspath(project_root))
     if os.path.isabs(target_file):
-        rel = os.path.relpath(os.path.abspath(target_file), abs_root)
+        real_target = os.path.realpath(os.path.abspath(target_file))
+        if os.path.splitdrive(real_root)[0].lower() != os.path.splitdrive(real_target)[0].lower():
+            return "../__CROSS_DRIVE_ESCAPE__"
+        rel = os.path.relpath(real_target, real_root)
     else:
         rel = target_file
     rel = rel.replace("\\", "/").strip()

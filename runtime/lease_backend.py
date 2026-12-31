@@ -56,6 +56,7 @@ class LocalFileLeaseBackend(LeaseBackend):
             owner_id=owner_id,
             stale_sec=float(ttl_sec),
             timeout_sec=float(timeout_sec),
+            process_bound=False,
         )
 
     def release(self, resource_key: str, owner_id: str | None = None, token: str | None = None) -> tuple[str, str]:

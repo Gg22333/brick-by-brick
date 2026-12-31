@@ -15,5 +15,3 @@ Describe the proposed rule change or stdlib-only Python 3 script addition.
 - [ ] Zero third-party Python dependencies (stdlib only)
 - [ ] Preserves Mode A (filesystem) and Mode B (chat-only) compatibility
 - [ ] Does not weaken `MANDATORY VISIBLE OUTPUTS` or `B2B_ORIGIN.md` immutability
-
-Please check the [contribution guide](https://github.com/Gg22333/brick-by-brick/blob/main/CONTRIBUTING.md) before opening a pull request.

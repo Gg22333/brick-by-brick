@@ -118,7 +118,7 @@ class TestConcurrency(unittest.TestCase):
 
             rt = LedgerRuntime(d)
             for i in range(5):
-                rt.append_event("STEP", brick_id="T01", state_from="READY", state_to="RUNNING", payload={"step": i})
+                rt.append_event("STEP", brick_id=f"T{i:02}", state_from="READY", state_to="RUNNING", payload={"step": i})
             # Regression check: multi-event projection must stay consistent (not fooled by lexicographical MAX)
             self.assertTrue(rt.projection_consistent())
             self.assertEqual(rt.reconcile_projection(), -1)

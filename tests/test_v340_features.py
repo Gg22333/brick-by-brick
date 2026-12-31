@@ -7,6 +7,7 @@ import os
 import sys
 import tempfile
 import unittest
+from legacy_fixture import legacy_record
 
 _REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 _RUNTIME_DIR = os.path.join(_REPO_ROOT, "runtime")
@@ -88,8 +89,8 @@ class TestV340PluginsAndCompression(unittest.TestCase):
     def test_04_routing_telemetry_and_hysteresis_dwell_time(self) -> None:
         rt = LedgerRuntime(self.root)
         # Seed 50% historical failure rate to trigger telemetry escalation
-        rt.append_event("STATE_TRANSITION", brick_id="T01", state_from="RUNNING", state_to="FAILED")
-        rt.append_event("STATE_TRANSITION", brick_id="T02", state_from="RUNNING", state_to="COMMITTED")
+        legacy_record(rt, "STATE_TRANSITION", brick_id="T01", state_from="RUNNING", state_to="FAILED")
+        legacy_record(rt, "STATE_TRANSITION", brick_id="T02", state_from="RUNNING", state_to="COMMITTED")
 
         adv = TelemetryRoutingAdvisor(self.root, min_dwell_steps=2, failure_escalate_rate=0.35)
         r1 = adv.recommend_tier({"id": "M1", "title": "Complex core", "access": "rw", "risk": "high"})

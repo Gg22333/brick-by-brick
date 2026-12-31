@@ -85,6 +85,7 @@ class MemoryBackend(ABC):
         expand_1hop: bool = True,
         current_turn: int | None = None,
         min_score: float = 0.25,
+        record_access: bool = True,
     ) -> dict[str, Any]:
         """Retrieve relevant active CONFIRMED facts using bounded budget & anti-contradiction rules."""
 
@@ -155,6 +156,8 @@ class StdlibMemoryBackend(MemoryBackend):
         with open(tmp, "w", encoding="utf-8", newline="\n") as f:
             for rec in facts:
                 f.write(json.dumps(rec, ensure_ascii=False) + "\n")
+            f.flush()
+            os.fsync(f.fileno())
         win_safe_replace(tmp, self.facts_path)
 
     def _normalize_subject(self, subject: str) -> str:
@@ -323,6 +326,7 @@ class StdlibMemoryBackend(MemoryBackend):
         expand_1hop: bool = True,
         current_turn: int | None = None,
         min_score: float = 0.25,
+        record_access: bool = True,
     ) -> dict[str, Any]:
         facts = self._load_facts()
         active = [
@@ -403,7 +407,7 @@ class StdlibMemoryBackend(MemoryBackend):
             if grp and grp in used_groups:
                 continue
             line_repr = f"[{f['fact_id']}] {f['subject']}.{f['predicate']} = {f['value']}"
-            if total_chars + len(line_repr) > max_chars:
+            if total_chars + len(line_repr) + 1 > max_chars:
                 continue
             item = dict(f)
             item["_score"] = sc
@@ -437,7 +441,7 @@ class StdlibMemoryBackend(MemoryBackend):
                 if grp and grp in used_groups:
                     continue
                 line_repr = f"[{nf['fact_id']}] {nf['subject']}.{nf['predicate']} = {nf['value']}"
-                if total_chars + len(line_repr) > max_chars:
+                if total_chars + len(line_repr) + 1 > max_chars:
                     continue
                 n_item = dict(nf)
                 n_item["_score"] = 0.0
@@ -449,7 +453,7 @@ class StdlibMemoryBackend(MemoryBackend):
                 total_chars += len(line_repr) + 1
 
         # Refresh ACT-R access metadata for retrieved facts
-        if selected_ids:
+        if record_access and selected_ids:
             for orig in facts:
                 if orig["fact_id"] in selected_ids:
                     orig["access_count"] = int(orig.get("access_count", 0)) + 1

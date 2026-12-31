@@ -208,7 +208,7 @@ code {{ font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 
   <header>
     <div>
       <h1>{safe_title} <span class="badge {'ok' if chain_ok else 'err'}">{'CHAIN OK' if chain_ok else 'CHAIN CORRUPTED'}</span></h1>
-      <div class="muted">brick-by-brick v5.0.0 Offline Dashboard · Generated {html.escape(generated_at)}</div>
+      <div class="muted">brick-by-brick v2.6.0 Offline Dashboard · Generated {html.escape(generated_at)}</div>
     </div>
     <button class="btn" id="themeBtn" type="button">Toggle Theme</button>
   </header>

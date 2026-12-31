@@ -43,7 +43,7 @@ from semantic_contract import capture_contract_baseline, detect_semantic_conflic
 from verify_gate import verify_brick  # noqa: E402
 
 SCHEMA_VERSION = "3.3"
-SUITE_VERSION = "5.0.0"
+SUITE_VERSION = "5.2.2"
 
 
 def bench_dag_and_horizon() -> dict[str, Any]:
@@ -80,7 +80,9 @@ def bench_dag_and_horizon() -> dict[str, Any]:
             prereq_checks += 1
             if selected_ids != [step_bid]:
                 prereq_violations_b2b += 1
-            rt.append_event("STATE_TRANSITION", brick_id=step_bid, state_from="READY", state_to="COMMITTED")
+            for src, dst in (("READY", "RUNNING"), ("RUNNING", "VERIFYING"),
+                             ("VERIFYING", "COMMIT_ALLOWED"), ("COMMIT_ALLOWED", "COMMITTED")):
+                rt.transition(step_bid, src, dst)
 
         # 1b. Premature-victory guard: all 4 bricks done, but core dim 'security' (weight=0.25) has 0.0 coverage
         audit = audit_goal_horizon(root, threshold=0.80, core_dim_min_weight=0.20, record_event=False)

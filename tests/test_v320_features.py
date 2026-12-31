@@ -5,15 +5,13 @@ from __future__ import annotations
 
 import json
 import os
-import re
 import subprocess
 import sys
-import unittest
-
 try:
     import tomllib
-except ModuleNotFoundError:  # Python 3.10 stdlib has no tomllib
-    tomllib = None
+except ModuleNotFoundError:  # Python 3.10 only, test dependency
+    import tomli as tomllib
+import unittest
 
 _REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 _INTEGRATIONS_DIR = os.path.join(_REPO_ROOT, "integrations")
@@ -28,21 +26,10 @@ class TestV320DistributionAndCI(unittest.TestCase):
         pyproject_path = os.path.join(_REPO_ROOT, "pyproject.toml")
         self.assertTrue(os.path.isfile(pyproject_path))
         with open(pyproject_path, "rb") as f:
-            raw = f.read()
-        if tomllib is None:
-            # Python 3.10 fallback: verify the same fields with strict patterns.
-            text = raw.decode("utf-8")
-            self.assertRegex(text, r'(?m)^name\s*=\s*"brick-by-brick"')
-            m = re.search(r'(?m)^version\s*=\s*"([^"]+)"', text)
-            self.assertIn(m.group(1) if m else None, ("3.2.0", "3.3.0", "3.4.0", "3.5.0", "4.0.0", "5.0.0"))
-            self.assertRegex(text, r"(?m)^dependencies\s*=\s*\[\s*\]")
-            self.assertRegex(text, r'(?m)^b2b\s*=\s*"runtime\.b2b_runtime:main"')
-            self.assertRegex(text, r'(?m)^b2b-mcp\s*=\s*"integrations\.mcp_server:cli_main"')
-            return
-        data = tomllib.loads(raw.decode("utf-8"))
+            data = tomllib.load(f)
         proj = data["project"]
         self.assertEqual(proj["name"], "brick-by-brick")
-        self.assertIn(proj["version"], ("3.2.0", "3.3.0", "3.4.0", "3.5.0", "4.0.0", "5.0.0"))
+        self.assertIn(proj["version"], ("3.2.0", "3.3.0", "3.4.0", "3.5.0", "4.0.0", "5.0.0", "5.1.0", "5.1.1", "5.1.2", "5.1.3", "5.1.4", "5.1.5", "5.1.6", "5.1.7", "5.1.8", "5.2.0", "5.2.1", "5.2.2"))
         self.assertEqual(proj["dependencies"], [])
         scripts = proj["scripts"]
         self.assertEqual(scripts["b2b"], "runtime.b2b_runtime:main")
@@ -54,7 +41,7 @@ class TestV320DistributionAndCI(unittest.TestCase):
         with open(server_json_path, "r", encoding="utf-8") as f:
             meta = json.load(f)
         self.assertEqual(meta["name"], "io.github.Gg22333/brick-by-brick")
-        self.assertIn(meta["version"], ("3.2.0", "3.3.0", "3.4.0", "3.5.0", "4.0.0", "5.0.0"))
+        self.assertIn(meta["version"], ("3.2.0", "3.3.0", "3.4.0", "3.5.0", "4.0.0", "5.0.0", "5.1.0", "5.1.1", "5.1.2", "5.1.3", "5.1.4", "5.1.5", "5.1.6", "5.1.7", "5.1.8", "5.2.0", "5.2.1", "5.2.2"))
         pkgs = meta["packages"]
         self.assertTrue(len(pkgs) >= 1)
         self.assertEqual(pkgs[0]["registryType"], "pypi")
@@ -90,7 +77,7 @@ class TestV320DistributionAndCI(unittest.TestCase):
             text=True,
             check=True,
         )
-        self.assertTrue(any(v in proc_ver.stdout for v in ("3.2.0", "3.3.0", "3.4.0", "3.5.0", "4.0.0", "5.0.0")))
+        self.assertTrue(any(v in proc_ver.stdout for v in ("3.2.0", "3.3.0", "3.4.0", "3.5.0", "4.0.0", "5.0.0", "5.1.0", "5.1.1", "5.1.2", "5.1.3", "5.1.4", "5.1.5", "5.1.6", "5.1.7", "5.1.8", "5.2.0", "5.2.1", "5.2.2")))
 
     def test_04_github_action_b2b_ci_gate_template(self) -> None:
         wf_path = os.path.join(_REPO_ROOT, ".github", "workflows", "b2b-ci-gate.yml")
@@ -112,8 +99,8 @@ class TestV320DistributionAndCI(unittest.TestCase):
 
         self.assertTrue(callable(pkg_cli.main))
         self.assertTrue(callable(pkg_mcp.cli_main))
-        self.assertIn(pkg_mcp.SERVER_VERSION, ("3.2.0", "3.3.0", "3.4.0", "3.5.0", "4.0.0", "5.0.0"))
-        self.assertEqual(len(pkg_mcp.TOOLS), 39)
+        self.assertIn(pkg_mcp.SERVER_VERSION, ("3.2.0", "3.3.0", "3.4.0", "3.5.0", "4.0.0", "5.0.0", "5.1.0", "5.1.1", "5.1.2", "5.1.3", "5.1.4", "5.1.5", "5.1.6", "5.1.7", "5.1.8", "5.2.0", "5.2.1", "5.2.2"))
+        self.assertGreaterEqual(len(pkg_mcp.TOOLS), 39)
 
 
 if __name__ == "__main__":

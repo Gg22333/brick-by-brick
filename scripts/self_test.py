@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""One-command self-test for all 5 brick-by-brick v5.0.0 Heavy Armor scripts.
+"""One-command self-test for all 5 brick-by-brick v2.6.0 Heavy Armor scripts.
 
 Runs in an isolated OS temp directory and cleans up automatically.
 Exit 0 if all pass/fail assertions succeed, Exit 1 otherwise.
@@ -30,9 +30,11 @@ def main() -> int:
 
         # 1. lock_guard.py
         assert run_script("lock_guard.py", "check", lock_f).returncode == 0
-        assert run_script("lock_guard.py", "acquire", lock_f, "T01").returncode == 0
+        result = run_script("lock_guard.py", "acquire", lock_f, "T01")
+        assert result.returncode == 0
+        token = result.stdout.strip().split("token=")[1]
         assert run_script("lock_guard.py", "check", lock_f).returncode == 1
-        assert run_script("lock_guard.py", "release", lock_f).returncode == 0
+        assert run_script("lock_guard.py", "release", lock_f, "--owner", "T01", "--token", token).returncode == 0
 
         # 2. pre_end_check.py (pass + leak/HTML fail)
         with open(os.path.join(rel_dir, "index.html"), "w", encoding="utf-8", newline="\n") as f:

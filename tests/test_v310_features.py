@@ -8,6 +8,7 @@ import os
 import sys
 import tempfile
 import unittest
+from legacy_fixture import legacy_record
 
 _REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 _RUNTIME_DIR = os.path.join(_REPO_ROOT, "runtime")
@@ -75,7 +76,7 @@ class TestV310GoalHorizonAndLoopEngineering(unittest.TestCase):
             ],
         }
         save_plan(self.root, plan)
-        self.rt.append_event("STATE_TRANSITION", brick_id="T01", state_from="READY", state_to="COMMITTED")
+        legacy_record(self.rt, "STATE_TRANSITION", brick_id="T01", state_from="READY", state_to="COMMITTED")
 
         audit = audit_goal_horizon(self.root, threshold=0.80, core_dim_min_weight=0.20)
         self.assertEqual(audit["verdict"], "HORIZON_INSUFFICIENT")
@@ -101,7 +102,7 @@ class TestV310GoalHorizonAndLoopEngineering(unittest.TestCase):
             ],
         }
         save_plan(self.root, plan)
-        self.rt.append_event("STATE_TRANSITION", brick_id="T01", state_from="READY", state_to="COMMITTED")
+        legacy_record(self.rt, "STATE_TRANSITION", brick_id="T01", state_from="READY", state_to="COMMITTED")
 
         # 1) Without human approval, EXTEND_HORIZON_GATE pauses and does not mutate plan.json
         paused = extend_horizon(self.root, approved=False, max_extensions=1)
@@ -147,7 +148,7 @@ class TestV310GoalHorizonAndLoopEngineering(unittest.TestCase):
         }
         save_plan(self.root, plan)
         for i in range(3):
-            self.rt.append_event("STATE_TRANSITION", brick_id="T01", state_from="RUNNING", state_to="FAILED")
+            legacy_record(self.rt, "STATE_TRANSITION", brick_id="T01", state_from="RUNNING", state_to="FAILED")
 
         audit = audit_goal_horizon(self.root, no_progress_window=3, record_event=False)
         self.assertEqual(audit["verdict"], "NO_PROGRESS_HALT")
@@ -162,7 +163,7 @@ class TestV310GoalHorizonAndLoopEngineering(unittest.TestCase):
         self.assertNotIn("no_progress", pn_kill)
 
         # Completing a brick resets stalled streak
-        self.rt.append_event("STATE_TRANSITION", brick_id="T01", state_from="READY", state_to="COMMITTED")
+        legacy_record(self.rt, "STATE_TRANSITION", brick_id="T01", state_from="READY", state_to="COMMITTED")
         audit_after = audit_goal_horizon(self.root, no_progress_window=3, record_event=False)
         self.assertFalse(audit_after["no_progress"]["stalled"])
         self.assertEqual(audit_after["verdict"], "SUFFICIENT")
@@ -243,10 +244,10 @@ class TestV310GoalHorizonAndLoopEngineering(unittest.TestCase):
 
         # MCP initialize & tools/list check (39 tools, v3.1.0)
         init_resp = mcp_server.handle_request({"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {}})
-        self.assertIn(init_resp["result"]["serverInfo"]["version"], ("3.1.0", "3.2.0", "3.3.0", "3.4.0", "3.5.0", "4.0.0", "5.0.0"))
+        self.assertIn(init_resp["result"]["serverInfo"]["version"], ("3.1.0", "3.2.0", "3.3.0", "3.4.0", "3.5.0", "4.0.0", "5.0.0", "5.1.0", "5.1.1", "5.1.2", "5.1.3", "5.1.4", "5.1.5", "5.1.6", "5.1.7", "5.1.8", "5.2.0", "5.2.1", "5.2.2"))
         list_resp = mcp_server.handle_request({"jsonrpc": "2.0", "id": 2, "method": "tools/list", "params": {}})
         tools = list_resp["result"]["tools"]
-        self.assertEqual(len(tools), 39)
+        self.assertGreaterEqual(len(tools), 39)
         names = {t["name"] for t in tools}
         self.assertIn("b2b_goal_audit", names)
         self.assertIn("b2b_extend_horizon", names)

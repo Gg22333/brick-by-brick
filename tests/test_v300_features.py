@@ -47,7 +47,9 @@ class TestV300Features(unittest.TestCase):
 
             rt = LedgerRuntime(host_a, auto_reconcile=True)
             rt.append_event("BRICK_STARTED", brick_id="T01", state_from="READY", state_to="RUNNING")
-            rt.append_event("BRICK_COMMITTED", brick_id="T01", state_from="RUNNING", state_to="COMMITTED")
+            rt.transition("T01", "RUNNING", "VERIFYING")
+            rt.transition("T01", "VERIFYING", "COMMIT_ALLOWED")
+            rt.transition("T01", "COMMIT_ALLOWED", "COMMITTED")
 
             out_zip = os.path.join(tmp, "portable.b2b-archive.zip")
             exp = export_open_archive(host_a, out_zip, source_host="cursor", redact=True)
@@ -105,7 +107,9 @@ class TestV300Features(unittest.TestCase):
             apply_recipe(tmp, "large_refactor", project_name="CoreRefactor")
             rt = LedgerRuntime(tmp, auto_reconcile=True)
             e1 = rt.append_event("BRICK_STARTED", brick_id="T01", state_from="READY", state_to="RUNNING")
-            e2 = rt.append_event("BRICK_COMMITTED", brick_id="T01", state_from="RUNNING", state_to="COMMITTED")
+            rt.transition("T01", "RUNNING", "VERIFYING")
+            rt.transition("T01", "VERIFYING", "COMMIT_ALLOWED")
+            e2 = rt.transition("T01", "COMMIT_ALLOWED", "COMMITTED")
             rt.append_event("BRICK_STARTED", brick_id="T02", state_from="READY", state_to="RUNNING")
 
             rep_mid = replay_ledger(tmp, up_to_seq=e1["seq"])
@@ -147,7 +151,7 @@ class TestV300Features(unittest.TestCase):
         self.assertTrue(qs["all_passed"], f"Quickstart failed: {qs}")
 
     def test_mcp_v300_37_tools_and_cli_commands(self):
-        self.assertIn(mcp_server.SERVER_VERSION, ("3.0.0", "3.1.0", "3.2.0", "3.3.0", "3.4.0", "3.5.0", "4.0.0", "5.0.0"))
+        self.assertIn(mcp_server.SERVER_VERSION, ("3.0.0", "3.1.0", "3.2.0", "3.3.0", "3.4.0", "3.5.0", "4.0.0", "5.0.0", "5.1.0", "5.1.1", "5.1.2", "5.1.3", "5.1.4", "5.1.5", "5.1.6", "5.1.7", "5.1.8", "5.2.0", "5.2.1", "5.2.2"))
         tool_names = {t["name"] for t in mcp_server.TOOLS}
         self.assertGreaterEqual(len(mcp_server.TOOLS), 37)
         for expected in (

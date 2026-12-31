@@ -15,10 +15,14 @@ import shutil
 import subprocess
 import time
 import zipfile
+from functools import wraps
+from pathlib import Path
+from uuid import uuid4
 from abc import ABC, abstractmethod
 from typing import Any
 
 from ledger_runtime import LedgerRuntime, win_safe_replace
+from recovery_engine import _snapshot, _checkpoint_lock, _digest
 
 SNAPSHOT_IGNORE_DIRS = {".b2b", ".git", "__pycache__", "node_modules", ".venv", "venv"}
 IRREVERSIBLE_ACTIONS = {
@@ -77,6 +81,79 @@ class SnapshotBackend(ABC):
         """List available snapshot capsules."""
 
 
+def _serialized(method):
+    @wraps(method)
+    def run(self, *args, **kwargs):
+        with _checkpoint_lock(self.root):
+            if any(os.path.lexists(os.path.join(self.root, ".b2b", marker))
+                   for marker in ("rollback.previous", "snapshot.pending")):
+                raise RuntimeError("Unfinished checkpoint recovery")
+            LedgerRuntime(self.root, auto_reconcile=False).reconcile_projection()
+            return method(self, *args, **kwargs)
+    return run
+
+
+def _apply_files(root, names, read_member):
+    """Stage all contents before installing. Keep backups if rollback itself fails."""
+    pending = Path(root) / ".b2b" / "snapshot.pending"
+    if pending.exists():
+        raise RuntimeError(f"Review interrupted snapshot before retrying: {pending}")
+    pending.mkdir()
+    installed = []
+    created_dirs = []
+    prepared = []
+    seen = set()
+    keep = False
+    try:
+        for i, name in enumerate(names):
+            target = Path(_snapshot.check_member(root, name))
+            normalized = os.path.normcase(str(target))
+            if normalized in seen or name.split("/")[0] in (".git", ".b2b"):
+                raise ValueError("Duplicate or reserved snapshot target")
+            seen.add(normalized)
+            if target.exists() and not target.is_file():
+                raise ValueError("Restore target is not a file")
+            staged = pending / f"new-{i}"
+            staged.write_bytes(read_member(name))
+            backup = pending / f"old-{i}" if target.exists() else None
+            if backup:
+                shutil.copy2(target, backup)
+                shutil.copymode(target, staged)
+            prepared.append((target, staged, backup))
+        manifest = [{"path": str(t.relative_to(root)), "backup": b.name if b else None}
+                    for t, _, b in prepared]
+        with (pending / "manifest.json").open("w", encoding="utf-8") as stream:
+            json.dump(manifest, stream, ensure_ascii=False)
+            stream.flush()
+            os.fsync(stream.fileno())
+        for target, staged, backup in prepared:
+            parents = []
+            d = target.parent
+            while not d.exists():
+                parents.append(d)
+                d = d.parent
+            for d in reversed(parents):
+                d.mkdir()
+                created_dirs.append(d)
+            win_safe_replace(staged, target)
+            installed.append((target, backup))
+    except BaseException:
+        keep = True
+        for target, backup in reversed(installed):
+            if backup:
+                win_safe_replace(backup, target)
+            else:
+                target.unlink(missing_ok=True)
+        for d in reversed(created_dirs):
+            d.rmdir()
+        keep = False
+        raise
+    finally:
+        if not keep:
+            shutil.rmtree(pending)
+    return list(names)
+
+
 class ZipSnapshotBackend(SnapshotBackend):
     """Zero-dependency Lite rollback capsule using Zip-Slip-safe staged ZIP archives."""
 
@@ -103,7 +180,7 @@ class ZipSnapshotBackend(SnapshotBackend):
             out: list[str] = []
             real_root = os.path.realpath(self.root)
             for rp in rel_paths:
-                abs_p = os.path.realpath(os.path.join(real_root, rp))
+                abs_p = _snapshot.check_member(real_root, rp)
                 if os.path.commonpath([real_root, abs_p]) != real_root:
                     raise ValueError(f"Snapshot path escapes project root: {rp}")
                 if os.path.isfile(abs_p):
@@ -113,16 +190,20 @@ class ZipSnapshotBackend(SnapshotBackend):
         discovered: list[str] = []
         for dirpath, dirnames, filenames in os.walk(self.root):
             dirnames[:] = sorted(d for d in dirnames if d not in SNAPSHOT_IGNORE_DIRS)
+            for sub in dirnames:
+                _snapshot.reject_link(os.path.join(dirpath, sub))
             for fn in sorted(filenames):
                 if fn.endswith((".pyc", ".pyo")):
                     continue
                 abs_p = os.path.join(dirpath, fn)
+                _snapshot.reject_link(abs_p)
                 discovered.append(os.path.relpath(abs_p, self.root).replace("\\", "/"))
         return discovered
 
+    @_serialized
     def create_snapshot(self, label: str, rel_paths: list[str] | None = None) -> dict[str, Any]:
         safe_label = "".join(c if c.isalnum() or c in ("-", "_") else "_" for c in (label or "snap"))[:32]
-        ts = int(time.time() * 1000)
+        ts = f"{time.time_ns()}-{uuid4().hex[:8]}"
         snap_id = f"SNAP-{safe_label}-{ts}"
         zip_path = os.path.join(self.snap_dir, f"{snap_id}.zip")
         files = self._collect_files(rel_paths)
@@ -131,8 +212,7 @@ class ZipSnapshotBackend(SnapshotBackend):
             for rel in files:
                 zf.write(os.path.join(self.root, rel), arcname=rel)
 
-        with open(zip_path, "rb") as f:
-            sha = hashlib.sha256(f.read()).hexdigest()[:16]
+        sha = _digest(zip_path)
 
         meta = {
             "snapshot_id": snap_id,
@@ -156,6 +236,7 @@ class ZipSnapshotBackend(SnapshotBackend):
         )
         return meta
 
+    @_serialized
     def restore_snapshot(self, snapshot_id: str) -> dict[str, Any]:
         idx = self._load_index()
         entry = next((x for x in idx if x.get("snapshot_id") == snapshot_id), None)
@@ -166,26 +247,16 @@ class ZipSnapshotBackend(SnapshotBackend):
             raise FileNotFoundError(f"Snapshot archive missing: {zip_path}")
 
         real_root = os.path.realpath(self.root)
-        restored_files: list[str] = []
+        expected = entry.get("sha256", "")
+        if len(expected) not in (16, 64) or not _digest(zip_path).startswith(expected):
+            raise ValueError("Snapshot checksum mismatch")
         with zipfile.ZipFile(zip_path, "r") as zf:
             if zf.testzip() is not None:
                 raise RuntimeError(f"Corrupt snapshot archive: {snapshot_id}")
-            # Zip-Slip validation before extracting anything
-            for member in zf.namelist():
-                target = os.path.realpath(os.path.join(real_root, member))
-                if os.path.commonpath([real_root, target]) != real_root:
-                    raise ValueError(f"Zip-Slip blocked in snapshot {snapshot_id}: {member}")
-            for member in zf.namelist():
-                if member.endswith("/"):
-                    continue
-                target = os.path.realpath(os.path.join(real_root, member))
-                os.makedirs(os.path.dirname(target), exist_ok=True)
-                data = zf.read(member)
-                tmp = f"{target}.snap_tmp.{os.getpid()}"
-                with open(tmp, "wb") as f:
-                    f.write(data)
-                win_safe_replace(tmp, target)
-                restored_files.append(member)
+            names = [m for m in zf.namelist() if not m.endswith("/")]
+            if names != entry["files"]:
+                raise ValueError("Snapshot contents differ from index")
+            restored_files = _apply_files(real_root, names, zf.read)
 
         rt = LedgerRuntime(self.root)
         rt.append_event(
@@ -290,9 +361,10 @@ class BaseDeltaSnapshotBackend(SnapshotBackend):
         win_safe_replace(tmp, blob_path)
         return h, True
 
+    @_serialized
     def create_snapshot(self, label: str, rel_paths: list[str] | None = None) -> dict[str, Any]:
         safe_label = "".join(c if c.isalnum() or c in ("-", "_") else "_" for c in (label or "snap"))[:32]
-        ts = int(time.time() * 1000)
+        ts = f"{time.time_ns()}-{uuid4().hex[:8]}"
         idx = self._load_index()
         files = self._collector._collect_files(rel_paths)
 
@@ -357,6 +429,7 @@ class BaseDeltaSnapshotBackend(SnapshotBackend):
         )
         return meta
 
+    @_serialized
     def restore_snapshot(self, snapshot_id: str) -> dict[str, Any]:
         idx = self._load_index()
         entry = next((x for x in idx if x.get("snapshot_id") == snapshot_id), None)
@@ -375,22 +448,16 @@ class BaseDeltaSnapshotBackend(SnapshotBackend):
             target_manifest.update(entry.get("delta_added") or {})
 
         real_root = os.path.realpath(self.root)
-        restored: list[str] = []
-        for rel, h in sorted(target_manifest.items()):
-            target = os.path.realpath(os.path.join(real_root, rel))
-            if os.path.commonpath([real_root, target]) != real_root:
-                raise ValueError(f"Snapshot path escapes root: {rel}")
-            blob_path = os.path.join(self.blobs_dir, h)
-            if not os.path.isfile(blob_path):
-                raise FileNotFoundError(f"Missing blob {h} for {rel}")
-            os.makedirs(os.path.dirname(target), exist_ok=True)
-            with open(blob_path, "rb") as bf:
-                data = bf.read()
-            tmp = f"{target}.delta_tmp.{os.getpid()}"
-            with open(tmp, "wb") as tf:
-                tf.write(data)
-            win_safe_replace(tmp, target)
-            restored.append(rel)
+        def read_blob(rel):
+            h = target_manifest[rel]
+            if not isinstance(h, str) or len(h) != 64 or any(c not in "0123456789abcdef" for c in h):
+                raise ValueError("Invalid snapshot digest")
+            data = Path(_snapshot.check_member(self.blobs_dir, h)).read_bytes()
+            if hashlib.sha256(data).hexdigest() != h:
+                raise ValueError("Snapshot content does not match manifest")
+            return data
+
+        restored = _apply_files(real_root, sorted(target_manifest), read_blob)
 
         rt = LedgerRuntime(self.root)
         rt.append_event(

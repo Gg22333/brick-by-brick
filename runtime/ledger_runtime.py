@@ -4,6 +4,9 @@ import json
 import os
 import sqlite3
 import time
+import tempfile
+import shutil
+from pathlib import Path
 
 
 def _load_lock_guard():
@@ -134,28 +137,34 @@ def _canonical_event_dict(rec):
 
 
 class LedgerRuntime:
-    def __init__(self, project_root, auto_reconcile=True, lock_timeout_sec=30.0, stale_lock_sec=300.0, db_timeout_sec=30.0):
+    def __init__(self, project_root, auto_reconcile=True, lock_timeout_sec=30.0, stale_lock_sec=300.0, db_timeout_sec=30.0, *, read_only=False):
         self.root = os.path.abspath(project_root)
         self.b2b = os.path.join(self.root, ".b2b")
-        for sub in ("events", "contexts", "checkpoints", "evidence"):
-            os.makedirs(os.path.join(self.b2b, sub), exist_ok=True)
-        for sub in ("release", "cache", "artifacts"):
-            os.makedirs(os.path.join(self.root, sub), exist_ok=True)
         self.events_path = os.path.join(self.b2b, "events.jsonl")
         self.db_path = os.path.join(self.b2b, "runtime.db")
         self.ledger_lock = os.path.join(self.b2b, ".ledger.lock")
         self.lock_timeout_sec = float(lock_timeout_sec)
         self.stale_lock_sec = float(stale_lock_sec)
         self.db_timeout_sec = float(db_timeout_sec)
-        # Serialize initial schema/journal-mode setup with ledger writes.
-        # Concurrent PRAGMA journal_mode=WAL can fail immediately with
-        # "database is locked" on a fresh database even with busy_timeout.
+        self.read_only = read_only
+        if read_only:
+            return
+        for sub in ("events", "contexts", "checkpoints", "evidence"):
+            os.makedirs(os.path.join(self.b2b, sub), exist_ok=True)
+        for sub in ("release", "cache", "artifacts"):
+            # Never create an empty release over a pending recovery.
+            if sub == "release" and os.path.lexists(os.path.join(self.b2b, "rollback.previous")):
+                continue
+            os.makedirs(os.path.join(self.root, sub), exist_ok=True)
         with self._lock():
             self._init_db()
         if auto_reconcile:
             self.reconcile_projection()
 
     def _lock(self):
+        if self.read_only:
+            raise PermissionError("read-only ledger")
+
         return FileLock(
             self.ledger_lock,
             owner_id=f"ledger:{os.getpid()}",
@@ -210,35 +219,23 @@ class LedgerRuntime:
         finally:
             con.close()
 
-    def _last_chain_state(self):
-        if not os.path.exists(self.events_path):
-            return 0, GENESIS_HASH
-        last_seq = 0
-        last_hash = GENESIS_HASH
-        with open(self.events_path, "r", encoding="utf-8") as f:
-            for line in f:
-                line = line.strip()
-                if not line:
-                    continue
-                rec = json.loads(line)
-                last_seq = int(rec.get("seq", last_seq + 1))
-                last_hash = rec.get("event_hash", GENESIS_HASH)
-        return last_seq, last_hash
+    def _check_log_length(self, verified_count):
+        """A shorter log may be a lost or truncated source. Preserve the projection."""
+        con = sqlite3.connect(self.db_path, timeout=self.db_timeout_sec)
+        try:
+            tail = con.execute("SELECT COALESCE(MAX(seq),0) FROM events").fetchone()[0]
+            has_bricks = not verified_count and con.execute("SELECT 1 FROM bricks LIMIT 1").fetchone()
+            if tail > verified_count or has_bricks:
+                raise RuntimeError("LEDGER_BEHIND_PROJECTION: preserve both stores and restore the complete events.jsonl")
+        finally:
+            con.close()
 
-    def _find_by_idempotency_key(self, idempotency_key):
-        if not idempotency_key or not os.path.exists(self.events_path):
-            return None
-        with open(self.events_path, "r", encoding="utf-8") as f:
-            for line in f:
-                line = line.strip()
-                if not line:
-                    continue
-                rec = json.loads(line)
-                if rec.get("idempotency_key") == idempotency_key:
-                    return rec
-        return None
+    def append_event(self, event_type, brick_id="GLOBAL", state_from="", state_to="",
+                     payload=None, idempotency_key=None, redact=True):
+        return self._append_record(event_type, brick_id, state_from, state_to,
+                                   payload, idempotency_key, redact)
 
-    def append_event(
+    def _append_record(
         self,
         event_type,
         brick_id="GLOBAL",
@@ -247,63 +244,120 @@ class LedgerRuntime:
         payload=None,
         idempotency_key=None,
         redact=True,
+        *, management=None,
     ):
+        with self._lock():
+            return self._append_locked(event_type, brick_id, state_from, state_to, payload,
+                                       idempotency_key, redact, management=management)
+
+    def _append_locked(self, event_type, brick_id="GLOBAL", state_from="", state_to="",
+                       payload=None, idempotency_key=None, redact=True, *, management=None):
+        """Caller must hold the project ledger lock for the entire operation."""
         payload = payload or {}
         if redact and payload:
             payload, _red_count = redact_obj(payload)
         idem = (idempotency_key or "").strip() if idempotency_key is not None else ""
-        with self._lock():
-            if idem:
-                existing = self._find_by_idempotency_key(idem)
-                if existing is not None:
-                    same_shape = (
-                        existing.get("event_type") == event_type
-                        and existing.get("brick_id") == brick_id
-                        and existing.get("state_from") == state_from
-                        and existing.get("state_to") == state_to
-                        and existing.get("payload", {}) == payload
-                    )
-                    if not same_shape:
-                        raise ValueError(f"Idempotency key conflict for key={idem}")
-                    res = dict(existing)
-                    res["deduplicated"] = True
-                    return res
+        existing = actual = None
+        prev_hash = GENESIS_HASH
 
-            seq, prev_hash = self._last_chain_state()
-            seq += 1
-            ts = time.time()
-            raw_payload = json.dumps(payload, sort_keys=True, ensure_ascii=False)
-            rec = {
-                "seq": seq,
-                "ts": ts,
-                "event_type": event_type,
-                "brick_id": brick_id,
-                "state_from": state_from,
-                "state_to": state_to,
-                "prev_hash": prev_hash,
-                "payload": payload,
-            }
-            if idem:
-                rec["idempotency_key"] = idem
-            canonical = json.dumps(_canonical_event_dict(rec), sort_keys=True, ensure_ascii=False)
-            ev_hash = hashlib.sha256(canonical.encode("utf-8")).hexdigest()
-            rec["event_hash"] = ev_hash
+        def observe(event):
+            nonlocal prev_hash, actual, existing
+            prev_hash = event["event_hash"]
+            if event["brick_id"] == brick_id and event["state_to"]:
+                actual = event["state_to"]
+            if idem and event.get("idempotency_key") == idem:
+                existing = event
 
-            line = json.dumps(rec, ensure_ascii=False)
-            with open(self.events_path, "a", encoding="utf-8", newline="\n") as f:
-                f.write(line + "\n")
-                f.flush()
-                os.fsync(f.fileno())
-            self._project_event(rec, raw_payload)
-            return rec
+        ok, seq, reason = self._scan_chain(observe)
+        if not ok:
+            raise RuntimeError(f"Cannot append to inconsistent ledger at seq={seq}: {reason}")
+        self._check_log_length(seq)
+        if idem:
+            if existing is not None:
+                same_shape = (
+                    existing.get("event_type") == event_type
+                    and existing.get("brick_id") == brick_id
+                    and existing.get("state_from") == state_from
+                    and existing.get("state_to") == state_to
+                    and existing.get("payload", {}) == payload
+                )
+                if not same_shape:
+                    raise ValueError(f"Idempotency key conflict for key={idem}")
+                # A previous append may have persisted the ledger but failed
+                # before projection. Retry must converge both stores.
+                if not self._projection_consistent_unlocked():
+                    self._rebuild_projection_unlocked()
+                res = dict(existing)
+                res["deduplicated"] = True
+                return res
+
+        # Only a matching idempotent replay may return before this check.
+        # The verified log stays authoritative even after a failed projection.
+        if state_to or state_from or event_type == "STATE_TRANSITION":
+            if management == "baseline":
+                valid = brick_id == "T00_BASELINE" and state_to == "COMMITTED" and actual in (None, "COMMITTED")
+            elif management == "recipe":
+                valid = brick_id == "GLOBAL" and state_to == "ORIGIN_FROZEN"
+            elif management == "replan":
+                valid = actual == state_from and state_to == "READY"
+            else:
+                initial = state_from in ("READY", "PROJECT_CREATED")
+                matches = initial if actual is None else state_from == actual
+                if event_type == "HUMAN_GATE_PAUSED" and not state_to:
+                    valid = matches and payload.get("blocked_target_state") in ALLOWED_TRANSITIONS.get(state_from, ())
+                elif not state_from and state_to == "READY" and actual is None:
+                    valid = True
+                else:
+                    valid = matches and state_to in ALLOWED_TRANSITIONS.get(state_from, ())
+            if not valid:
+                raise ValueError(f"State conflict for {brick_id}: stored={actual}, requested={state_from}->{state_to}")
+
+        seq += 1
+        ts = time.time()
+        raw_payload = json.dumps(payload, sort_keys=True, ensure_ascii=False)
+        rec = {
+            "seq": seq,
+            "ts": ts,
+            "event_type": event_type,
+            "brick_id": brick_id,
+            "state_from": state_from,
+            "state_to": state_to,
+            "prev_hash": prev_hash,
+            "payload": payload,
+        }
+        if idem:
+            rec["idempotency_key"] = idem
+        canonical = json.dumps(_canonical_event_dict(rec), sort_keys=True, ensure_ascii=False)
+        ev_hash = hashlib.sha256(canonical.encode("utf-8")).hexdigest()
+        rec["event_hash"] = ev_hash
+
+        line = json.dumps(rec, ensure_ascii=False)
+        with open(self.events_path, "a+b") as f:
+            # A complete final JSON record may lack its trailing line break.
+            if f.tell():
+                f.seek(-1, os.SEEK_END)
+                if f.read(1) != b"\n":
+                    f.write(b"\n")
+            f.write((line + "\n").encode("utf-8"))
+            f.flush()
+            os.fsync(f.fileno())
+        self._project_event(rec, raw_payload)
+        return rec
 
     def _project_event(self, rec, raw_payload, db_path=None, journal_mode="WAL"):
         con = self._connect_db(db_path=db_path, journal_mode=journal_mode)
         try:
             cur = con.cursor()
             cur.execute("BEGIN IMMEDIATE")
+            tail = cur.execute("SELECT seq, event_hash FROM events ORDER BY seq DESC LIMIT 1").fetchone()
+            expected = (rec["seq"] - 1, rec["prev_hash"]) if rec["seq"] > 1 else None
+            if tail != expected:
+                # A prior writer exited after fsync but before SQLite commit.
+                con.rollback()
+                self._rebuild_projection_unlocked()
+                return
             cur.execute(
-                "INSERT OR IGNORE INTO events (seq, ts, event_type, brick_id, state_from, state_to, prev_hash, event_hash, payload_json, idempotency_key) "
+                "INSERT INTO events (seq, ts, event_type, brick_id, state_from, state_to, prev_hash, event_hash, payload_json, idempotency_key) "
                 "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
                 (
                     rec["seq"], rec["ts"], rec["event_type"], rec["brick_id"],
@@ -323,30 +377,51 @@ class LedgerRuntime:
             con.close()
 
     def verify_chain(self):
+        return self._scan_chain()
+
+    def _scan_chain(self, visit=None):
+        """Visit each validated record once. Discard accumulated results on failure."""
         if not os.path.exists(self.events_path):
             return True, 0, "EMPTY"
         expected_seq = 1
         prev_hash = GENESIS_HASH
-        with open(self.events_path, "r", encoding="utf-8") as f:
+        with open(self.events_path, "rb") as f:
             for line in f:
                 line = line.strip()
                 if not line:
                     continue
                 try:
-                    rec = json.loads(line)
-                except json.JSONDecodeError:
+                    rec = json.loads(line.decode("utf-8"))
+                except (json.JSONDecodeError, UnicodeError):
                     return False, expected_seq, "JSON_CORRUPT"
-                if int(rec.get("seq", -1)) != expected_seq:
+                if not isinstance(rec, dict) or rec.get("seq") != expected_seq:
                     return False, expected_seq, "SEQ_MISMATCH"
                 if rec.get("prev_hash") != prev_hash:
                     return False, expected_seq, "PREV_HASH_MISMATCH"
+                if not all(k in rec for k in ("ts", "event_type", "brick_id", "state_from", "state_to")) or not isinstance(rec.get("payload", {}), dict):
+                    return False, expected_seq, "MALFORMED_EVENT"
                 canonical = json.dumps(_canonical_event_dict(rec), sort_keys=True, ensure_ascii=False)
                 calc = hashlib.sha256(canonical.encode("utf-8")).hexdigest()
                 if calc != rec.get("event_hash"):
                     return False, expected_seq, "HASH_MISMATCH"
+                if visit is not None:
+                    visit(rec)
                 prev_hash = rec["event_hash"]
                 expected_seq += 1
         return True, expected_seq - 1, "OK"
+
+    def read_events(self):
+        """Return all persisted ledger events in sequence order."""
+        if not os.path.exists(self.events_path):
+            return []
+        events = []
+        with open(self.events_path, "r", encoding="utf-8") as f:
+            for line in f:
+                line = line.strip()
+                if not line:
+                    continue
+                events.append(json.loads(line))
+        return events
 
     def transition(
         self,
@@ -414,82 +489,129 @@ class LedgerRuntime:
             idempotency_key=idempotency_key,
         )
 
-    def projection_consistent(self):
-        ok, chain_count, _ = self.verify_chain()
-        if not ok:
-            return False
+    @staticmethod
+    def _expected_projection(records):
+        rows = []
+        bricks = {}
+        for rec in records:
+            payload = rec.get("payload", {})
+            rows.append((rec["seq"], rec["ts"], rec["event_type"], rec["brick_id"],
+                         rec["state_from"], rec["state_to"], rec["prev_hash"],
+                         rec["event_hash"], json.dumps(payload, sort_keys=True, ensure_ascii=False),
+                         rec.get("idempotency_key", "")))
+            if rec["state_to"]:
+                bid = rec["brick_id"]
+                evidence = payload.get("evidence_id")
+                if evidence is None and bid in bricks:
+                    evidence = bricks[bid][2]
+                bricks[bid] = (bid, rec["state_to"], evidence, rec["ts"])
+        return rows, [bricks[k] for k in sorted(bricks)]
+
+    def _projection_consistent_unlocked(self, records=None):
+        if records is None:
+            records = []
+            if not self._scan_chain(records.append)[0]:
+                return False
+        expected_events, expected_bricks = self._expected_projection(records)
         con = self._connect_db()
         try:
-            count_row = con.execute("SELECT COUNT(*) FROM events").fetchone()
-            db_count = int(count_row[0] or 0)
-            if db_count != chain_count:
-                return False
-            if chain_count == 0:
-                return True
-            last_row = con.execute("SELECT seq, event_hash FROM events ORDER BY seq DESC LIMIT 1").fetchone()
+            con.execute("BEGIN")
+            rows = con.execute("SELECT seq, ts, event_type, brick_id, state_from, state_to, prev_hash, event_hash, payload_json, COALESCE(idempotency_key, '') FROM events ORDER BY seq").fetchall()
+            bricks = con.execute("SELECT brick_id, state, evidence_id, updated_ts FROM bricks ORDER BY brick_id").fetchall()
+            return rows == expected_events and bricks == expected_bricks
         finally:
             con.close()
-        if last_row is None:
-            return False
-        last_seq, last_hash = self._last_chain_state()
-        return (int(last_row[0]) == last_seq) and (last_row[1] == last_hash)
+
+    def inspect_projection(self, expected_head=None):
+        """Compare a private DB + WAL copy. Never open the source DB via SQLite."""
+        sources = [Path(x) for x in (self.events_path, self.db_path, self.db_path + "-wal",
+                                      self.db_path + "-journal", self.ledger_lock)]
+        def stamp():
+            def identity(p):
+                try:
+                    st = p.stat()
+                    return (st.st_dev, st.st_ino, st.st_size, st.st_mtime_ns, st.st_ctime_ns)
+                except FileNotFoundError:
+                    return None
+            return tuple(identity(p) for p in sources)
+        try:
+            before = stamp()
+            if not before[1] or before[3] or before[4]:
+                return False, {}
+            with tempfile.TemporaryDirectory(prefix="b2b-audit-") as tmp:
+                for src in sources[:3]:
+                    if src.exists():
+                        shutil.copyfile(src, Path(tmp) / src.name)
+                if stamp() != before:
+                    return False, {}
+                copy = LedgerRuntime(tmp, read_only=True)
+                copy.events_path = str(Path(tmp) / "events.jsonl")
+                copy.db_path = str(Path(tmp) / "runtime.db")
+                parity = copy._projection_consistent_unlocked()
+                con = sqlite3.connect(copy.db_path)
+                try:
+                    states = dict(con.execute("SELECT brick_id, state FROM bricks"))
+                    if expected_head is not None:
+                        tail = con.execute("SELECT seq, event_hash FROM events ORDER BY seq DESC LIMIT 1").fetchone()
+                        parity = parity and (tail or (0, GENESIS_HASH)) == expected_head
+                finally:
+                    con.close()
+                return (parity, states) if stamp() == before else (False, {})
+        except (OSError, sqlite3.Error, ValueError, KeyError, TypeError):
+            return False, {}
+
+    def projection_consistent(self):
+        if self.read_only:
+            return self.inspect_projection()[0]
+        with self._lock():
+            return self._projection_consistent_unlocked()
 
     def reconcile_projection(self):
-        ok, bad_seq, reason = self.verify_chain()
-        if not ok:
-            raise RuntimeError(f"Cannot reconcile corrupted ledger chain at seq={bad_seq}: {reason}")
-        if not self.projection_consistent():
-            return self.rebuild_projection()
-        return -1
+        with self._lock():
+            records = []
+            ok, bad_seq, reason = self._scan_chain(records.append)
+            if not ok:
+                raise RuntimeError(f"Cannot reconcile corrupted ledger chain at seq={bad_seq}: {reason}")
+            if not self._projection_consistent_unlocked(records):
+                return self._rebuild_projection_unlocked(records)
+            return -1
 
     def rebuild_projection(self):
         with self._lock():
-            ok, bad_seq, reason = self.verify_chain()
+            return self._rebuild_projection_unlocked()
+
+    def _rebuild_projection_unlocked(self, records=None):
+        if records is None:
+            records = []
+            ok, bad_seq, reason = self._scan_chain(records.append)
             if not ok:
                 raise RuntimeError(f"Cannot rebuild projection from corrupted ledger chain at seq={bad_seq}: {reason}")
-            tmp_db = f"{self.db_path}.tmp.{os.getpid()}"
-            for suffix in ("", "-wal", "-shm"):
-                p = tmp_db + suffix
-                if os.path.exists(p):
-                    win_safe_unlink(p)
-            self._init_db(db_path=tmp_db, journal_mode="DELETE")
-            count = 0
-            if os.path.exists(self.events_path):
-                with open(self.events_path, "r", encoding="utf-8") as f:
-                    for line in f:
-                        line = line.strip()
-                        if not line:
-                            continue
-                        rec = json.loads(line)
-                        raw_p = json.dumps(rec.get("payload", {}), sort_keys=True, ensure_ascii=False)
-                        self._project_event(rec, raw_p, db_path=tmp_db, journal_mode="DELETE")
-                        count += 1
-            for suffix in ("-wal", "-shm"):
-                sidecar = self.db_path + suffix
-                if os.path.exists(sidecar):
-                    try:
-                        win_safe_unlink(sidecar)
-                    except OSError:
-                        pass
-            win_safe_replace(tmp_db, self.db_path)
-
-            state_md = os.path.join(self.b2b, "B2B_STATE.md")
-            con = self._connect_db()
-            try:
-                rows = con.execute("SELECT brick_id, state, evidence_id FROM bricks ORDER BY brick_id").fetchall()
-            finally:
-                con.close()
-            lines = [
-                "# B2B_STATE.md (Projected from .b2b/events.jsonl — DO NOT EDIT MANUALLY)",
-                f"- EVENTS_REPLAYED: {count}",
-                "",
-                "| BRICK_ID | STATE | EVIDENCE_ID |",
-                "| :--- | :--- | :--- |",
-            ]
-            for bid, st, ev in rows:
-                lines.append(f"| {bid} | {st} | {ev or '-'} |")
-            tmp_state = f"{state_md}.tmp.{os.getpid()}"
-            with open(tmp_state, "w", encoding="utf-8", newline="\n") as f:
-                f.write("\n".join(lines) + "\n")
-            win_safe_replace(tmp_state, state_md)
-            return count
+        self._check_log_length(len(records))
+        expected_events, expected_bricks = self._expected_projection(records)
+        # SQLite owns its WAL sidecars. Rebuild inside one database transaction;
+        # existing readers retain their old consistent snapshot until commit.
+        con = self._connect_db()
+        try:
+            con.execute("BEGIN IMMEDIATE")
+            con.execute("DELETE FROM events")
+            con.execute("DELETE FROM bricks")
+            con.executemany("INSERT INTO events (seq, ts, event_type, brick_id, state_from, state_to, prev_hash, event_hash, payload_json, idempotency_key) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)", expected_events)
+            con.executemany("INSERT INTO bricks (brick_id, state, evidence_id, updated_ts) VALUES (?, ?, ?, ?)", expected_bricks)
+            con.commit()
+        finally:
+            con.close()
+        count = len(expected_events)
+        state_md = os.path.join(self.b2b, "B2B_STATE.md")
+        lines = [
+            "# B2B_STATE.md (Projected from .b2b/events.jsonl — DO NOT EDIT MANUALLY)",
+            f"- EVENTS_REPLAYED: {count}", "",
+            "| BRICK_ID | STATE | EVIDENCE_ID |",
+            "| :--- | :--- | :--- |",
+        ]
+        for bid, st, ev, _ in expected_bricks:
+            lines.append(f"| {bid} | {st} | {ev or '-'} |")
+        tmp_state = f"{state_md}.tmp.{os.getpid()}"
+        with open(tmp_state, "w", encoding="utf-8", newline="\n") as f:
+            f.write("\n".join(lines) + "\n")
+        win_safe_replace(tmp_state, state_md)
+        return count

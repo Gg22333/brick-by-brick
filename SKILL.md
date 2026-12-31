@@ -1,9 +1,9 @@
 ---
 name: brick-by-brick
-description: "[v5.0.0] Universal long-task and large-I/O execution kernel (brake, compass & limit-switch) that prevents context overflow, output truncation, dirty-state corruption, silent post-compaction drift, and progress loss across multi-file builds, codebases, data/OCR pipelines, documentation, archive upgrades, or long chat-only deliverables. Physically separates read-only B2B_ORIGIN.md (ORIGIN_SHA256 + [B2B:ORIGIN:AMEND]) from rolling B2B_STATE.md, enforces Mandatory Visible Outputs, 3-tier Active Origin Recall, GATE_POLICY human gates, Mode C bi-temporal memory, Goal-Horizon self-extension, optional Heavy plugins with Lite fallback, Swarm/PID/MAP-Elites, Git Merge Driver/Antibodies/SFT/OTel, and v5.0 EVOI hypotheses, causal bisect, meta-harness, macro compiler, and orthogonal core facades. Use whenever a task spans multiple files, heavy inputs/outputs, or multi-turn generation at risk of crashing or drifting. Do not use for tiny edits, quick Q&A, or single-pass short outputs."
+description: "[v5.2.2] Universal long-task and large-I/O execution kernel (brake, compass & limit-switch) that prevents context overflow, output truncation, dirty-state corruption, silent post-compaction drift, and progress loss across multi-file builds, codebases, data/OCR pipelines, documentation, archive upgrades, or long chat-only deliverables. Physically separates read-only B2B_ORIGIN.md (ORIGIN_SHA256 + [B2B:ORIGIN:AMEND]) from rolling B2B_STATE.md, enforces Mandatory Visible Outputs, 3-tier Active Origin Recall, GATE_POLICY human gates, Mode C bi-temporal memory, Goal-Horizon self-extension, optional Heavy plugins with Lite fallback, Swarm/PID/MAP-Elites, Git Merge Driver/Antibodies/SFT/OTel, and v5.0 EVOI hypotheses, causal bisect, meta-harness, macro compiler, and orthogonal core facades. Use whenever a task spans multiple files, heavy inputs/outputs, or multi-turn generation at risk of crashing or drifting. Do not use for tiny edits, quick Q&A, or single-pass short outputs."
 ---
 
-# brick-by-brick (v5.0.0 — Long-Horizon & Large-I/O Execution Scheduler + Pure-Markdown Skill)
+# brick-by-brick (v5.2.2 — Long-Horizon & Large-I/O Execution Scheduler + Pure-Markdown Skill)
 
 ## MANDATORY VISIBLE OUTPUTS (HARD CONTRACT — NEVER SKIP)
 
@@ -119,16 +119,18 @@ Proactively recall `B2B_ORIGIN.md` and emit `[B2B:RECALL:AUDIT]` whenever any tr
 1. **Lock & dirty-state check**: Run `lock_guard.py check` (`heavy`) and check `STATE`. If `.b2b.lock` exists or `STATE=running`, jump to Phase 3 rollback.
 2. **Recall & Gate check**: If any of the 5 recall triggers applies, run 3-Tier Auto-Read + print `[B2B:RECALL:AUDIT]`. If the upcoming brick/state matches `GATE_POLICY` `interrupt_before` without explicit approval, emit `[B2B:GATE:PAUSED]` and pause.
 3. **Pre-flight split & scoped handoff**: Read only `B2B_ORIGIN.md` anchors + `DEAD_ENDS` + declared `deps` handoff + `ACTIVE` slice. If over Hard Single-Brick Budget and depth < 2, split before `START` (do NOT acquire lock or purge `cache/`), update `QUEUE`, and pause.
-4. **Start & lock**: Echo `[B2B:<ID>:START]`, run `lock_guard.py acquire <lock> <ID>`, purge prior `cache/`.
+4. **Start & lock**: Echo `[B2B:<ID>:START]`, run `lock_guard.py acquire <lock> <ID>`, retain the returned owner/token, purge prior `cache/`.
 5. **Execute**: Set `STATE=running`, probe if high-risk, apply edits in `release/` (or draft clean Mode B brick).
-6. **Verify & unlock**: Run locked checks + `pre_end_check.py` + `drift_diff.py --scan-release` (`heavy`) + mounted verifier skills (reusing `input_hash` cache when unchanged, or `--no-cache` when forcing). Release `.b2b.lock` only after PASS. Emit `[B2B:<ID>:END]` with full **Evidence Triple**.
-7. **Atomic snapshot & advance**: Run `snapshot_ckpt.py commit <release_dir> <snapshots_dir>` (or `b2b_runtime.py checkpoint <root> --brick <ID>` in Track B), update `BASELINE_FINGERPRINT` and `B2B_STATE.md`, run `snapshot_ckpt.py pack <release_dir> <project>_ckpt_latest.zip` at `[CKPT]` or per-turn temp resets, advance `COMMITTED`/`ACTIVE`, and pause with a compact 3-item reply.
+6. **Verify**: Run locked checks + `pre_end_check.py` + `drift_diff.py --scan-release` (`heavy`) + mounted verifier skills (reusing `input_hash` cache when unchanged, or `--no-cache` when forcing). Keep the lock and retain the owner and token from acquisition until step 7 completes.
+7. **Staged snapshot & advance**: Run `snapshot_ckpt.py commit <release_dir> <snapshots_dir>` (or `b2b_runtime.py checkpoint <root> --brick <ID>` in Track B), update `BASELINE_FINGERPRINT` and `B2B_STATE.md`, run `snapshot_ckpt.py pack <release_dir> <project>_ckpt_latest.zip` at `[CKPT]` or per-turn temp resets, advance `COMMITTED`/`ACTIVE`, release the lock using the acquired owner and token, emit `[B2B:<ID>:END]` with full **Evidence Triple**, and pause with a compact 3-item reply.
 
 ### Phase 3: Recovery, Time-Travel & Unblock Gate
 
-On `.b2b.lock` collision, `ORIGIN_SHA256` mismatch, overflow, `STOP_CONDITIONS` hit, failed verify after 1 fix, or user-requested Time-Travel rollback:
+On lock collision, stop and preserve the other owner’s files. Never roll back or release a lock held by another worker. Use `lock_guard.py release <lock> --owner <ID> --token <TOKEN>` only for a lock you acquired. Keep tokens private.
+
+On `ORIGIN_SHA256` mismatch, overflow, `STOP_CONDITIONS` hit, failed verify after 1 fix, or user-requested Time-Travel rollback:
 1. Verify hash chain + `ORIGIN_SHA256` first (Fail-Closed on mismatch—never overwrite `release/`).
-2. Restore `release/` from `snapshots/committed/` via `snapshot_ckpt.py rollback <snapshots_dir> <release_dir>` (or target a historical brick via `b2b_runtime.py recover <root> --target-brick <ID> --apply-rollback`), scrub `cache/`, release `.b2b.lock`.
+2. Restore `release/` from `snapshots/committed/` via `snapshot_ckpt.py rollback <snapshots_dir> <release_dir>` (or target a historical brick via `b2b_runtime.py recover <root> --target-brick <ID> --apply-rollback`), check the recovery outcome before clearing cache or releasing your own lock. Stop on a pending backup or partial recovery and preserve the workspace.
 3. Run Active Origin Recall + log evidence-backed lesson in `DEAD_ENDS`.
 4. Overflow (depth < 2) -> subdivide preserving `deps`; hard blocker / stop condition / depth-2 cap -> set `STATE=blocked` with Retry / Bypass (deps-safe) / Skip options.
 
@@ -149,7 +151,7 @@ On `.b2b.lock` collision, `ORIGIN_SHA256` mismatch, overflow, `STOP_CONDITIONS` 
   - `python3 runtime/b2b_runtime.py handoff <root> --next-brick T02 [--deps T01 ...] [--max-chars 4000]`
 - **Single Authority Rule**: `.b2b/events.jsonl` + external verifier receipts are authoritative; `B2B_STATE.md` and `runtime.db` are projected from them.
 
-## Progressive Disclosure References (`v3.0.0–v5.0.0` · `agentskills.io`)
+## Progressive Disclosure References (`v3.0.0–v5.2.2` · `agentskills.io`)
 Keep this core skill file compact; load bundled reference sheets only when needed:
 - `references/SECURITY_AND_VERIFICATION.md` — Zero-dep secret redaction (`RedactionHook`), OWASP LLM01 untrusted-data fencing, anti-reward-hacking `test_baseline`, and non-code `doc_rules` gates.
 - `references/MODULAR_PROFILES.md` — Modular `lite | standard | pro` profiles (`.b2b/config.json`) with pluggable heavy backends, `B2B_PROFILE=lite`, and automatic graceful fallback.
@@ -164,3 +166,6 @@ Keep this core skill file compact; load bundled reference sheets only when neede
 - `references/SWARM_CONTROL_AND_EVOLUTION.md` (`v3.5.0`) — Swarm speculative execution (`swarm_speculator.py`), 6-channel pheromone/PID homeostasis (`pheromone_thermostat.py`), and MAP-Elites / `# EVOLVE-BLOCK` local evolution (`elites_archive.py`).
 - `references/TEAM_IMMUNITY_SFT_OTEL.md` (`v4.0.0`) — `.b2b/events.jsonl` Git Merge Driver, adaptive immune antibody bank (`.b2b/antibodies.json`), MinHash deduplication & `export-sft` trajectory exporter, OTel GenAI/MCP spans, and local SSE `b2b watch`.
 - `references/COGNITIVE_HORIZON_V5.md` (`v5.0.0`) — Epistemic hypothesis ledger & EVOI gating (`hypothesis_evoi.py`), O(log N) causal bisect & counterfactual replay (`causal_bisect.py`), offline meta-harness parameter tuning (`meta_harness.py`), macro Playbook compiler (`macro_compiler.py`), and three orthogonal consolidation facades (`HomeostasisController`, `ContextPipeline`, `DeterministicGate`).
+- `references/MEMORY_TASK_SEPARATION.md` (`v5.2.2`) — Physical Memory-Task Separation Architecture (`GlobalMemoryStore`, isolated `TaskWorkspace`, `MemoryGateway` ACL & budget, and `Verified Memory Promotion Pipeline`), plus non-monotonic `causal_bisect.py` fallback.
+  - Keep shared memory separate from every task workspace and its transient state. Read shared memory through the gateway; promote only independently verified, authorized facts. An approved revision must preserve previous facts and their audit trail. If recovery or namespace audit reports failure, pause memory promotion instead of rewriting historical records.
+

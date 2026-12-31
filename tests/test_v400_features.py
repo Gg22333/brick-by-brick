@@ -11,6 +11,7 @@ import sys
 import tempfile
 import threading
 import unittest
+from legacy_fixture import legacy_record
 import urllib.request
 
 REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -54,19 +55,19 @@ class TestV400TeamImmunitySftOtel(unittest.TestCase):
         merged_dir = os.path.join(self.root, "merged")
 
         rt_base = LedgerRuntime(base_dir)
-        rt_base.append_event("STATE_TRANSITION", brick_id="B0", state_from="READY", state_to="COMMITTED", idempotency_key="k0")
+        legacy_record(rt_base, "STATE_TRANSITION", brick_id="B0", state_from="READY", state_to="COMMITTED", idempotency_key="k0")
 
         # Fork base -> ours & theirs
         shutil.copytree(base_dir, ours_dir)
         shutil.copytree(base_dir, theirs_dir)
 
         rt_ours = LedgerRuntime(ours_dir)
-        rt_ours.append_event("STATE_TRANSITION", brick_id="B1", state_from="READY", state_to="COMMITTED", idempotency_key="k1")
-        rt_ours.append_event("STATE_TRANSITION", brick_id="B_SHARED", state_from="READY", state_to="COMMITTED", idempotency_key="k_shared")
+        legacy_record(rt_ours, "STATE_TRANSITION", brick_id="B1", state_from="READY", state_to="COMMITTED", idempotency_key="k1")
+        legacy_record(rt_ours, "STATE_TRANSITION", brick_id="B_SHARED", state_from="READY", state_to="COMMITTED", idempotency_key="k_shared")
 
         rt_theirs = LedgerRuntime(theirs_dir)
-        rt_theirs.append_event("STATE_TRANSITION", brick_id="B2", state_from="READY", state_to="COMMITTED", idempotency_key="k2")
-        rt_theirs.append_event("STATE_TRANSITION", brick_id="B_SHARED", state_from="READY", state_to="COMMITTED", idempotency_key="k_shared")
+        legacy_record(rt_theirs, "STATE_TRANSITION", brick_id="B2", state_from="READY", state_to="COMMITTED", idempotency_key="k2")
+        legacy_record(rt_theirs, "STATE_TRANSITION", brick_id="B_SHARED", state_from="READY", state_to="COMMITTED", idempotency_key="k_shared")
 
         os.makedirs(os.path.join(merged_dir, ".b2b"), exist_ok=True)
         merged_events_path = os.path.join(merged_dir, ".b2b", "events.jsonl")
@@ -146,19 +147,14 @@ class TestV400TeamImmunitySftOtel(unittest.TestCase):
         rt = LedgerRuntime(self.root)
         secret_tok = "ghp_1234567890abcdefghij1234567890"
         # Verified brick containing a raw secret written directly to events.jsonl (must be redacted by export-sft!)
-        raw_ev_path = os.path.join(self.root, ".b2b", "events.jsonl")
-        with open(raw_ev_path, "a", encoding="utf-8", newline="\n") as fh:
-            fh.write(json.dumps({
-                "seq": 1,
-                "ts": 1.0,
-                "event_type": "BRICK_COMMITTED",
-                "brick_id": "B1",
-                "state_from": "COMMIT_ALLOWED",
-                "state_to": "COMMITTED",
-                "payload": {"summary": f"Fixed parser with token {secret_tok} and verified all tests"},
-            }) + "\n")
+        # Use a valid ledger fixture with redaction disabled at ingestion,
+        # so export redaction is still tested independently of append validation.
+        legacy_record(rt, "BRICK_COMMITTED", brick_id="B1",
+                        state_from="COMMIT_ALLOWED", state_to="COMMITTED",
+                        payload={"summary": f"Fixed parser with token {secret_tok} and verified all tests"},
+                        redact=False)
         # Near-duplicate verified brick (must be MinHash deduplicated!)
-        rt.append_event(
+        legacy_record(rt,
             "BRICK_COMMITTED",
             brick_id="B1",
             state_from="COMMIT_ALLOWED",
@@ -166,7 +162,7 @@ class TestV400TeamImmunitySftOtel(unittest.TestCase):
             payload={"summary": f"Fixed parser with token {secret_tok} and verified all tests!"},
         )
         # Unverified failed brick (must be excluded!)
-        rt.append_event(
+        legacy_record(rt,
             "STATE_TRANSITION",
             brick_id="B_FAIL",
             state_from="RUNNING",
@@ -192,7 +188,7 @@ class TestV400TeamImmunitySftOtel(unittest.TestCase):
 
     def test_05_otel_genai_mcp_span_export(self) -> None:
         rt = LedgerRuntime(self.root)
-        rt.append_event(
+        legacy_record(rt,
             "BRICK_COMMITTED",
             brick_id="B1",
             state_from="COMMIT_ALLOWED",
@@ -219,7 +215,7 @@ class TestV400TeamImmunitySftOtel(unittest.TestCase):
 
     def test_06_pure_stdlib_sse_b2b_watch_and_cli_export_sft(self) -> None:
         rt = LedgerRuntime(self.root)
-        rt.append_event("BRICK_COMMITTED", brick_id="B1", state_from="COMMIT_ALLOWED", state_to="COMMITTED", payload={"ok": True})
+        legacy_record(rt, "BRICK_COMMITTED", brick_id="B1", state_from="COMMIT_ALLOWED", state_to="COMMITTED", payload={"ok": True})
 
         snap = build_watch_snapshot(self.root)
         self.assertEqual(snap["events_count"], 1)

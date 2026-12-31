@@ -8,6 +8,7 @@ import shutil
 import sys
 import tempfile
 import unittest
+from legacy_fixture import legacy_record
 
 REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 RUNTIME_DIR = os.path.join(REPO_ROOT, "runtime")
@@ -100,9 +101,9 @@ class TestV500CognitiveHorizonAndOrthogonalCore(unittest.TestCase):
 
     def test_03_meta_harness_offline_distillation_and_human_approval_gate(self) -> None:
         rt = LedgerRuntime(self.root)
-        rt.append_event("STATE_TRANSITION", brick_id="B1", state_from="RUNNING", state_to="FAILED")
-        rt.append_event("STATE_TRANSITION", brick_id="B2", state_from="RUNNING", state_to="FAILED")
-        rt.append_event("STATE_TRANSITION", brick_id="B3", state_from="RUNNING", state_to="COMMITTED")
+        legacy_record(rt, "STATE_TRANSITION", brick_id="B1", state_from="RUNNING", state_to="FAILED")
+        legacy_record(rt, "STATE_TRANSITION", brick_id="B2", state_from="RUNNING", state_to="FAILED")
+        legacy_record(rt, "STATE_TRANSITION", brick_id="B3", state_from="RUNNING", state_to="COMMITTED")
 
         draft = distill_tuned_profile(self.root, task_archetype="legacy_refactor")
         self.assertEqual(draft["status"], "DRAFT_PENDING_APPROVAL")
@@ -178,7 +179,7 @@ class TestV500CognitiveHorizonAndOrthogonalCore(unittest.TestCase):
 
     def test_06_benchmark_suite_v500_ablation_admission_gate(self) -> None:
         rep = run_all_benchmarks()
-        self.assertEqual(rep["suite_version"], "5.0.0")
+        self.assertIn(rep["suite_version"], ("5.0.0", "5.1.0", "5.1.1", "5.1.2", "5.1.3", "5.1.4", "5.1.5", "5.1.6", "5.1.7", "5.1.8", "5.2.0", "5.2.1", "5.2.2"))
         v5_rows = [r for r in rep["ablation_matrix"] if "Cognitive Horizon" in r["ablated_component"]]
         self.assertEqual(len(v5_rows), 1)
         self.assertEqual(v5_rows[0]["verdict"], "KEEP_IN_CORE")

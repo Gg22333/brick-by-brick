@@ -53,7 +53,7 @@ class TestV330BenchmarkSuite(unittest.TestCase):
             self.assertTrue(os.path.isfile(md_path))
             with open(json_path, "r", encoding="utf-8") as fj:
                 loaded = json.load(fj)
-            self.assertIn(loaded["suite_version"], ("3.3.0", "4.0.0", "5.0.0"))
+            self.assertIn(loaded["suite_version"], ("3.3.0", "4.0.0", "5.0.0", "5.1.0", "5.1.1", "5.1.2", "5.1.3", "5.1.4", "5.1.5", "5.1.6", "5.1.7", "5.1.8", "5.2.0", "5.2.1", "5.2.2"))
             with open(md_path, "r", encoding="utf-8") as fm:
                 md_text = fm.read()
             self.assertIn("Four-Dimensional Comparison", md_text)

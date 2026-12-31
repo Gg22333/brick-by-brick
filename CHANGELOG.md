@@ -1,3 +1,122 @@
+## [5.2.2] - 2026-12-31
+### MCP Path Boundary, Read-Only Global Memory & Cross-Platform Hardening
+- **[P1] MCP Export Path Boundaries** (`integrations/mcp_server.py`): Enforced `_resolve_bounded_path()` (`realpath` + cross-platform drive + `commonpath`) on `b2b_export_dashboard(output_path)` and `b2b_archive_export(output_zip_path)`, closing arbitrary host file writes outside `project_root`.
+- **[P1] True Read-Only Global Memory Audit & Retrieval** (`runtime/memory_separation.py`, `integrations/mcp_server.py`): Added `GlobalMemoryStore(..., read_only=True)` auto-detecting read-only `memory_root` mounts, lock-free `_inspect_pending_unlocked()`, and read-only `audit_status(apply_recovery=False)` / `retrieve_namespace()`. Both `b2b_memory_audit` and `b2b_memory_gateway_read` now run cleanly under `chmod 555` with zero writes and zero `.global_memory.lock` creation, while Failing Closed on pending uncommitted WAL.
+- **[P2] Cross-Platform Windows/macOS Hardening** (`scripts/lock_guard.py`, `scripts/snapshot_ckpt.py`, `pyproject.toml`): Fixed Windows `msvcrt.locking` in `_metadata_guard()` (ensuring 1-byte file size, `os.lseek(0)`, `EACCES`/`EAGAIN`/`EDEADLK` contention handling, and explicit `LK_UNLCK` on exit), switched `snapshot_ckpt.py` to retry-protected `win_safe_replace`, and added `MacOS` + `Microsoft :: Windows` classifiers alongside `Linux` (with `.github/workflows/ci.yml` testing `ubuntu`/`macos`/`windows` × Python `3.10`–`3.13`).
+
+## [5.2.1] - 2026-12-31
+
+Local stable scope covers trusted Linux x86_64 workspaces, CPython 3.12 and 3.13.
+Stop if the source ledger is missing, empty or shorter than the existing projection.
+Preserve previous data on recovery conflicts. Align Skill collision handling with
+the runtime. Add a repeatable standard-I/O acceptance harness and four tests.
+See AUDIT_V5.2.1.md for migration and remaining limitations.
+
+## [5.2.0] - internal validation milestone
+
+Use one verified pass per ordinary state append to find the previous hash,
+current state and matching idempotency key. Check replay against the same head.
+Repair a missing projection before finishing a subsequent distinct write.
+Stage ZIP and delta restores with backups and compensation on replacement errors.
+Eight new tests cover torn records, projection gaps, batch rollback and process exit.
+
+## [5.1.8] - internal validation milestone
+
+Serialize competing file metadata operations and check scheduler claims under
+the ledger lock. Honor the original lease expiry and require a release token.
+Coordinate checkpoint saves and recovery. Record archive digests and preserve
+interrupted directory swaps. Eight additional local concurrency and recovery tests.
+
+## [5.1.7] - 2026-12-31
+
+### Release candidate for trusted local workspaces
+
+- Require server-defined verifier IDs for MCP verification and wave integration.
+  Local CLI commands are unchanged. See README for client migration.
+- Validate actual brick state under the ledger lock after idempotency resolution.
+  Preserve explicit project adoption, recipe setup and replan paths.
+- Inspect ledger, database and WAL through a temporary copy for read-only comparison.
+- Reject links in snapshot inputs and preflight delta integrity before restoration.
+- Distinguish local evidence from independent verifier callbacks and require an
+  external key for strict operation. Prior memory revisions remain readable.
+- Add 20 regression tests. Correct YAML front matter and package metadata.
+  See AUDIT_V5.1.7.md for the test matrix and remaining validation work.
+
+## [5.1.6] - 2026-12-31
+### Stabilization and release review
+- Check every projected event and brick against the verified ledger; rebuild the
+  existing SQLite database in one transaction, without replacing WAL files.
+- Reconcile after a failed projection when an identical idempotent retry occurs;
+  refuse appends to an invalid ledger.
+- Distinguish process-bound runtime locks from expiring CLI/brick leases.
+- Stage Track A rollback copies before moving the prior release; recover a
+  previous committed directory after an interrupted directory swap.
+- Count truncation markers inside textual context budgets and remove the minimum
+  shared-memory allowance that exceeded small handoff budgets.
+- Return rejected verifier receipts on process launch failure or timeout.
+- Implement the documented `replay --compare-live` CLI check and nonzero failure
+  exit, including when the existing SQLite projection differs.
+- Include the runtime's required scripts in wheels and verify installed CLI,
+  MCP and ledger smoke paths. Add nine regression tests, retaining all earlier
+  test assertions; adapt one old SFT fixture to generate a valid unredacted
+  ledger record. Total: 136 unit tests. Remains Beta; see audit report.
+
+## [5.1.5] - 2026-12-31
+### Memory–Task Lifecycle Reliability
+- **Audited temporal revisions:** Verified facts may replace earlier values across independent tasks. The signed promotion record includes the before/after digests of affected facts; old audit entries and task ledgers remain unchanged. Integrity is checked before each promotion and after reopening.
+- **Read-only shared memory:** Global retrieval no longer changes shared access counters or rewrites the fact projection. Task-local Mode C retains its existing access tracking. The fact-text character budget includes the record separator and reports the actual consumed characters.
+- **Recovery commit boundary:** Preserve the committed projection when recording the post-commit WAL marker fails. Roll back only before a valid signed audit commit; keep the backup until the terminal WAL marker. If a committed projection or necessary backup is missing, stop and require operator recovery instead of generating a substitute fact.
+- **Complete status reporting:** Existing CLI and MCP memory-audit operations now report recovery state and namespace integrity in addition to the audit chain.
+- **Regression evidence:** Seven lifecycle tests (cross-task update, v5.1.4 history compatibility, read independence, both commit windows, task archive independence, audit coverage and text budget). Total: 127 project unit tests, five script self-tests. Existing CLI and MCP names retained; no added dependencies.
+
+## [5.1.4] - 2026-12-28
+### Security & Trust Boundary Closure (`Memory Integrity & MCP Hardening`)
+- **[P0] Full-Field Memory Integrity + Keyed HMAC Audit Chain + Security Event Logging** (`runtime/memory_separation.py`): `compute_fact_integrity_sha256()` now covers all 15 semantic and retrieval-affecting fields (`fact_id`, `namespace`, `subject`, `predicate`, `value`, `tier`, `keywords`, `tags`, `links`, `priority`, `status`, `valid_to`, `needs_review`, `inclusion_group`, `source_turn`). Every entry in `promotion_audit.jsonl` is signed with keyed HMAC-SHA256 (`audit_hmac_sha256`) supporting external key boundary injection via `B2B_AUTHORITY_KEY_HEX` or `authority_key_path`, and every integrity violation logs a structured incident to `security_events.jsonl`.
+- **[P0] Structured Evidence Verification + Anti-Fiction/Negation Guard** (`runtime/memory_separation.py`): `_evidence_substantiates_claim()` now requires structured JSON/JSONL records or explicit structured assertion lines (`subject.predicate = value` / `subject predicate: value`) and rejects files containing fiction/negation markers (`fictional`, `no observational support`, `just words`, `not verified`, `unverified`, `false claim`, etc.).
+- **[P0] Fail-Closed Shell Blocking & Command Allowlist in General MCP Tools** (`integrations/mcp_server.py`): `b2b_verify` and `b2b_merge_wave` now Fail-Closed reject `allow_shell=True` unless the server operator explicitly sets `B2B_MCP_ALLOW_SHELL=1`, block shell metacharacters, and enforce a verifier command allowlist (`B2B_MCP_ALLOWED_VERIFIERS` extensible).
+- **[P1] Complete CLI & MCP Lifecycle Wiring** (`runtime/b2b_runtime.py`): Fixed `handoff` CLI dispatch to forward `memory_root`, `task_id`, `memory_namespace`, `task_token`, and `require_task_token`; enforced `require_task_token` on `plan-next`; added end-to-end CLI & MCP acceptance tests.
+- **[P2] Cryptographic & Concurrency Hardening**: Bound `task_token` to `(task_id, workspace_scope, token_version)` via canonical JSON HMAC, switched `_receipt_path()` to collision-free canonical JSON hashing, added `B2B_MCP_STRICT_ROOTS=1` server-side root pinning, and held `GlobalMemoryStore._lock()` atomically across WAL recovery + integrity check + retrieval (`120/120` strict tests passing).
+
+## [5.1.3] - 2026-12-28
+### Tamper-Proof Memory Reads, Capability Tokens, Claim-Evidence Binding & Crash-Proof 2PC
+- **[P0] Read-Time Tamper Detection (`GlobalMemoryStore.verify_namespace_integrity`)**: Every `PROMOTED` record in `promotion_audit.jsonl` now persists `content_sha256` and promoted fields. `retrieve_namespace()` and `MemoryGateway.read_for_task()` verify the 256-bit audit chain AND every fact's recomputed `content_sha256` before returning any memory — Fail-Closed (`TAMPERED_MEMORY_FACT_DETECTED`) if `facts.jsonl` is modified on disk.
+- **[P0] Claim-to-Evidence Binding (`MemoryVerificationAuthority`)**: `verify_and_attest()` now verifies that `evidence_files` actually substantiate the candidate claim (blocking unrelated plain-text files with `EVIDENCE_DOES_NOT_SUBSTANTIATE_CLAIM`).
+- **[P0] Anti-Task-Impersonation via HMAC-SHA256 Capability Tokens**: `GlobalMemoryStore.save_acl_policy()` / `issue_task_token()` issue server-side 256-bit `task_token` bound to `(task_id, authority_key)`. MCP memory tools (`b2b_memory_stage`, `b2b_memory_verify_candidate`, `b2b_memory_promote`, `b2b_memory_gateway_read`) enforce `require_task_token=True` and support server-pinned `B2B_MEMORY_ROOT` / `B2B_TASKS_ROOT` environment variables.
+- **[P0] Removed Arbitrary Shell Execution from MCP Verify**: Completely removed `check_cmd` and `allow_shell` from `b2b_memory_verify_candidate` and `MemoryVerificationAuthority.verify_and_attest()`.
+- **[P1] Crash-Proof 2PC WAL Recovery Across Post-Audit Crash Window**: `recover_pending_promotions()` now checks `promotion_audit.jsonl` for `tx_id` FIRST — rolling forward and finalizing if the audit commit already landed before a crash, and rolling back `facts.jsonl` only when audit did not commit.
+- **[P1] Full Core Lifecycle Wiring**: Wired `memory_root`, `task_id`, `task_token`, and `memory_namespace` across `scheduler.plan_next()`, `b2b_runtime.py handoff`/`plan-next`, and MCP `b2b_handoff`/`b2b_plan_next`.
+- **[P2] Unified Documentation Metrics**: Synchronized all `README.md`, `CHANGELOG.md`, and `mcp_server.py` counts (`119/119` tests, `44` MCP tools, `v5.1.3`).
+
+## [5.1.2] - 2026-12-28
+### True Security Closure, Atomic 2PC WAL & Core Lifecycle Integration
+- **[P0] Anti-Self-Certification & Independent HMAC Verification Authority (`runtime/memory_separation.py`)**: Disabled `TaskWorkspace.stage_and_verify_candidate()` (`PermissionError: SELF_CERTIFICATION_FORBIDDEN`). Introduced `MemoryVerificationAuthority` backed by an authority-only 256-bit HMAC key (`<memory_root>/.authority_key`, `0o600`), executing real `verify_gate.verify_brick()` mechanical checks (or trusted server-side verifier callables) and issuing unforgeable HMAC-SHA256 receipts verified by `MemoryGateway`.
+- **[P0] Server-Side Fail-Closed ACL (`<memory_root>/acl_policies.json`)**: Removed caller-supplied `can_promote`, `write_namespaces`, and `read_namespaces` parameters from MCP (`b2b_memory_promote`, `b2b_memory_gateway_read`) and CLI (`memory-promote`, `memory-read`). Callers pass only `task_id`; policies are managed strictly on the server side (`GlobalMemoryStore.save_acl_policy` / admin `memory-acl-set`). Replaced `b2b_memory_stage_verify` with `b2b_memory_stage` + `b2b_memory_verify_candidate` (44 MCP tools, `SERVER_VERSION = "5.1.2"`).
+- **[P1] Crash-Recoverable Atomic 2-Phase Commit WAL (`promotion_wal.jsonl`)**: `write_verified_fact()` now executes `PROMOTION_PREPARED -> FACT_PERSISTED -> AUDIT_COMMITTED -> PROMOTION_FINALIZED` with pre-write `facts.jsonl` snapshot rollback on any exception (e.g., `OSError`) and automatic startup/read recovery (`recover_pending_promotions()`), guaranteeing zero un-audited facts after crashes.
+- **[P1] Fix `causal_bisect.py` Early Return on Healthy Final State**: `full_linear_verify=True` no longer early-returns when the final state is healthy, guaranteeing detection of transient/recovered failures (e.g., fails at idx 5, recovers by idx 19).
+- **[P1] Collision-Free Hex Encoding for Task IDs**: Added `encode_task_dirname()` (`task_<utf8_hex>`) and `decode_task_dirname()`, preventing case-insensitive collisions (`TaskA` vs `taska`) and path traversal.
+- **[P1] Core Runtime Lifecycle Integration**: Wired `MemoryGateway` directly into `context_gateway.build_handoff_package()` and `b2b_runtime.py handoff --memory-root ...` so core brick handoffs automatically pull ACL-gated `SHARED_MEMORY`.
+
+## [5.1.1] - 2026-12-28
+### Security & Architecture Closure Patch
+- **[P0] Collision-Free Reversible Namespace Encoding (`runtime/memory_separation.py`)**: Replaced `.replace(":", "__")` with `encode_namespace_dirname()` (`ns_<utf8_hex>`) and `decode_namespace_dirname()`, eliminating cross-namespace directory collision (`team:alpha` vs `team__alpha`) on both case-sensitive and case-insensitive filesystems.
+- **[P0] Fail-Closed Default ACL (`TaskMemoryPolicy`)**: Changed default policy for unregistered tasks to `read_namespaces=()`, `write_namespaces=()`, `can_promote=False`. Every read, write, and promotion now requires explicit least-privilege authorization.
+- **[P0] Cryptographic Ledger-Bound Promotion Receipts**: `TaskWorkspace.stage_and_verify_candidate()` writes a `MEMORY_CANDIDATE_VERIFIED` event to the task's hash-chained `.b2b/events.jsonl` ledger and binds a full 64-hex (256-bit) SHA-256 receipt (`task_id | candidate_id | event_seq | ledger_hash | content_sha256`). `MemoryGateway.promote_verified_candidates()` verifies the task ledger chain, event sequence, event type, `ledger_hash`, recomputed `content_sha256`, and receipt hash — blocking forged or post-staging tampered candidates.
+- **[P1] Full 256-Bit Audit Chain & Fail-Closed Pre-Write Verification**: Upgraded `promotion_audit.jsonl` from 16-hex (64-bit) to full 64-hex (256-bit) SHA-256 and enforced `verify_audit_chain()` inside the cross-process lock before every write (`REJECTED_CORRUPTED_AUDIT_CHAIN`).
+- **[P1] Runtime CLI & MCP Server Integration**: Wired `memory-stage`, `memory-promote`, `memory-read`, and `memory-audit` into `runtime/b2b_runtime.py` and exposed `b2b_memory_stage_verify`, `b2b_memory_promote`, `b2b_memory_gateway_read`, and `b2b_memory_audit` in `integrations/mcp_server.py` (43 MCP tools, `SERVER_VERSION = "5.1.1"`). Added `LedgerRuntime.read_events()`.
+- **[P1] Honest Monotonicity Semantics (`runtime/causal_bisect.py`)**: Added explicit `monotonicity_status` (`assumed_monotonic`, `sampled_no_anomaly`, `non_monotonic_detected`, `verified_linear`) and `full_linear_verify=True` mode; sampled runs now return `monotonic=None` rather than falsely claiming `True`.
+- **[P2] Benchmark Version Consistency**: Synced `benchmarks/run_suite.py` `SUITE_VERSION` to `5.1.1`.
+
+## [5.1.0] - 2026-12-28
+
+### Added — Memory-Task Separation Architecture & Engineering Hardening
+- **`runtime/memory_separation.py`**: Physically separates long-term shared memory from isolated per-task execution via `GlobalMemoryStore` (independent storage root, namespaces, independent `FileLock`, SHA-256 hash-chained `promotion_audit.jsonl`, auto-redaction), `TaskWorkspace` (isolated per-task ledger & `.b2b/candidate_memory.jsonl` staging), and `MemoryGateway` (namespace read/write ACL, hard retrieval budget, and `Verified Memory Promotion Pipeline` requiring `verified=True`, `tier=="CONFIRMED"`, and non-empty `evidence_hash`).
+- **`references/MEMORY_TASK_SEPARATION.md`**: Progressive-disclosure reference sheet for `v5.1.0`.
+- **`tests/test_v510_features.py`**: Strict unit tests covering physical separation, ACL enforcement, anti-poisoning promotion gates, multi-task concurrent promotion safety, non-monotonic causal bisect fallback, and Beta metadata.
+
+### Hardened
+- **`runtime/causal_bisect.py`**: Added non-monotonicity detection (`monotonic=False`) and automatic linear scan fallback (`fallback_used="linear_scan"`, reporting `failure_transitions`) for flaky/oscillating traces.
+- **`pyproject.toml` & `README.md`**: Adjusted PyPI classifier to `Development Status :: 4 - Beta`; explicitly documented offline deterministic micro-benchmark scope and deterministic rule-based `meta_harness.py` tuning.
+
 # Changelog
 
 ## [5.0.0] - 2026-12-28

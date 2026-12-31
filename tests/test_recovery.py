@@ -98,12 +98,18 @@ class TestRecovery(unittest.TestCase):
             rel_file = os.path.join(d, "release", "app.txt")
             with open(rel_file, "w", encoding="utf-8") as f:
                 f.write("VERSION_T01")
+            rt.transition("T01", "READY", "RUNNING")
+            rt.transition("T01", "RUNNING", "VERIFYING")
+            rt.transition("T01", "VERIFYING", "COMMIT_ALLOWED")
             rt.transition("T01", "COMMIT_ALLOWED", "COMMITTED")
             cp1 = save_brick_checkpoint(d, "T01")
             self.assertTrue(cp1["ok"])
 
             with open(rel_file, "w", encoding="utf-8") as f:
                 f.write("VERSION_T02")
+            rt.transition("T02", "READY", "RUNNING")
+            rt.transition("T02", "RUNNING", "VERIFYING")
+            rt.transition("T02", "VERIFYING", "COMMIT_ALLOWED")
             rt.transition("T02", "COMMIT_ALLOWED", "COMMITTED")
             cp2 = save_brick_checkpoint(d, "T02")
             self.assertTrue(cp2["ok"])

@@ -4,8 +4,8 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "brick-by-brick"
-version = "5.0.0"
-description = "Zero-dependency Long-Horizon & Large-I/O Execution Scheduler, Mode C Memory Engine, Open Archive 3.0 & 39-Tool MCP Server."
+version = "5.2.2"
+description = "Zero-dependency Long-Horizon & Large-I/O Execution Scheduler, Mode C Memory Engine, Open Archive 3.0 & 44-Tool MCP Server."
 readme = "README.md"
 license = { file = "LICENSE" }
 requires-python = ">=3.10"
@@ -23,12 +23,15 @@ keywords = [
   "zero-dependency"
 ]
 classifiers = [
-  "Development Status :: 5 - Production/Stable",
+  "Operating System :: POSIX :: Linux",
+  "Operating System :: MacOS",
+  "Operating System :: Microsoft :: Windows",
   "Intended Audience :: Developers",
   "Programming Language :: Python :: 3",
   "Programming Language :: Python :: 3.10",
   "Programming Language :: Python :: 3.11",
   "Programming Language :: Python :: 3.12",
+  "Programming Language :: Python :: 3.13",
   "Topic :: Software Development :: Build Tools",
 ]
 
