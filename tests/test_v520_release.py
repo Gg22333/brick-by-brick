@@ -67,7 +67,7 @@ class Release52Tests(unittest.TestCase):
         b.write_text("current b")
         replace = snapshots.win_safe_replace
         def fail_second(src, dst):
-            if Path(dst) == b and Path(src).name.startswith("new-"):
+            if Path(dst).resolve() == b.resolve() and Path(src).name.startswith("new-"):
                 raise OSError("simulated second write failure")
             return replace(src, dst)
         with patch.object(snapshots, "win_safe_replace", side_effect=fail_second):
