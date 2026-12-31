@@ -8,7 +8,7 @@ All `v4.0.0` modules remain **100% pure Python 3 standard library** (`dependenci
 
 ## 2. Adaptive Immune Antibody Library (`runtime/antibodies.py`)
 - Persists compiled regex & Python AST-call rules in `.b2b/antibodies.json` (`schema_version: "4.0"`).
-- Screens text and Python AST in $O(1)$ / sub-millisecond zero-Token time (`BLOCKED_BY_ANTIBODY`), with automatic TTL time-decay pruning.
+- Screens text and Python AST in `O(1)` / sub-millisecond zero-Token time (`BLOCKED_BY_ANTIBODY`), with automatic TTL time-decay pruning.
 
 ## 3. MinHash Deduplication, Sleep Consolidation & `export-sft` (`runtime/sleep_consolidate.py`, `runtime/sft_exporter.py`)
 - Pure-stdlib 64-hash N-gram MinHash deduplication filters near-duplicate OCR/doc chunks and consolidates redundant `lessons.md` bullets.

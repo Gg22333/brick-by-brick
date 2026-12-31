@@ -7,7 +7,7 @@ All `v5.0.0` modules are **100% pure Python 3 standard library** (`dependencies 
 - Computes `EVOI = (1 - confidence) * impact_cost * probe_accuracy`: triggers `ASK_USER_CLARIFY` when `EVOI > interruption_cost`, otherwise `PROCEED_WITH_DEFAULT` with an explicit rollback boundary.
 
 ## 2. Trace Causal Bisect & Counterfactual Replay (`runtime/causal_bisect.py`)
-- Binary-searches `.b2b/events.jsonl` in $O(\log N)$ evaluations to isolate the earliest causal decision where health flips from `True` to `False`.
+- Binary-searches `.b2b/events.jsonl` in `O(log N)` evaluations to isolate the earliest causal decision where health flips from `True` to `False`.
 - Confirms causality via counterfactual replay (`counterfactual_replay`) before allowing `promote_causal_antibody` to write into `.b2b/antibodies.json`.
 
 ## 3. Meta-Harness Offline Distillation (`runtime/meta_harness.py`)

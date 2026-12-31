@@ -1,4 +1,4 @@
-# Memory-Task Separation Architecture (`v5.2.1`)
+# Memory-Task Separation Architecture (`v5.2.2`)
 
 `v5.1.4` delivers tamper-evident memory reads, HMAC-SHA256 task capability tokens, claim-to-evidence verification, zero-shell MCP verification, and recoverable 2PC WAL recovery across `runtime/memory_separation.py`, `runtime/scheduler.py`, `runtime/context_gateway.py`, `runtime/b2b_runtime.py`, and `integrations/mcp_server.py`.
 

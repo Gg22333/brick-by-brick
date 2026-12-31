@@ -927,7 +927,7 @@
         <span data-i18n="now_text">当前展品：<strong>brick-by-brick v5.2.2</strong>（跨平台支持 · Linux / macOS / Windows）</span>
         <span class="now-meta">181/181 PASS · 44 MCP Tools · 0 Deps</span>
       </div>
-      <a class="ext-link" href="https://github.com/Gg22333/brick-by-brick" target="_blank" rel="noopener noreferrer">GitHub 仓库 ↗</a>
+      <a class="ext-link" href="https://github.com/Gg22333/brick-by-brick" target="_blank" rel="noopener noreferrer" data-i18n="now_repo">GitHub 仓库 ↗</a>
     </div>
 
     <section class="hero">
@@ -1163,192 +1163,9 @@
         </div>
       </div>
 
-      <div class="tab-row" role="tablist" aria-label="版本里程碑">
-        <button class="chip-btn active" role="tab" aria-selected="true" data-tab="v500" type="button">v5.2.2 认知地平线</button>
-        <button class="chip-btn" role="tab" aria-selected="false" data-tab="v400" type="button">v4.0.0 协作与免疫</button>
-        <button class="chip-btn" role="tab" aria-selected="false" data-tab="v350" type="button">v3.5.0 Swarm/PID</button>
-        <button class="chip-btn" role="tab" aria-selected="false" data-tab="v340" type="button">v3.4.0 重插件与压缩</button>
-        <button class="chip-btn" role="tab" aria-selected="false" data-tab="v313" type="button">v3.1–v3.3 自检与分发</button>
-        <button class="chip-btn" role="tab" aria-selected="false" data-tab="v300" type="button">v3.0.0 跨宿主生态</button>
-        <button class="chip-btn" role="tab" aria-selected="false" data-tab="v279" type="button">v2.7–v2.9 安全与记忆</button>
-      </div>
+      <div id="milestoneTabs" class="tab-row" role="tablist" aria-label="版本里程碑"></div>
 
-      <div class="glass-card">
-        <div id="panel-v500" class="tab-panel" role="tabpanel">
-          <div class="cards-2">
-            <div class="exhibit-card">
-              <h3>认知假设账本与 EVOI 门控</h3>
-              <p>维护 <code>.b2b/hypotheses.jsonl</code> 概率假设账本，按期望信息价值（EVOI）决定先做低成本探针还是直接执行，避免在错误假设上空烧 Token。</p>
-              <span class="file-pill">runtime/hypothesis_evoi.py</span>
-            </div>
-            <div class="exhibit-card">
-              <h3>O(log N) 因果二分与反事实回放</h3>
-              <p>对失败轨迹执行对数级因果二分定位根因，结合反事实回放验证修复假设，并经门控晋升为长期免疫抗体。</p>
-              <span class="file-pill">runtime/causal_bisect.py</span>
-            </div>
-            <div class="exhibit-card">
-              <h3>离线元调优与宏 Playbook 编译器</h3>
-              <p>离线蒸馏历史轨迹生成 <code>.b2b/profile_tuned.json</code>（强制人工审批），并将高频验真路径编译为 <code>recipes/compiled/</code> 参数化 Playbook。</p>
-              <span class="file-pill">meta_harness.py &amp; macro_compiler.py</span>
-            </div>
-            <div class="exhibit-card">
-              <h3>三大正交收敛门面</h3>
-              <p>通过 <code>HomeostasisController</code>、<code>ContextPipeline</code> 与 <code>DeterministicGate</code> 收敛底层复杂子系统，保持清晰调用面并通过 5 行消融门禁。</p>
-              <span class="file-pill">runtime/orthogonal_core.py</span>
-            </div>
-          </div>
-        </div>
-
-        <div id="panel-v400" class="tab-panel" role="tabpanel" hidden>
-          <div class="cards-2">
-            <div class="exhibit-card">
-              <h3>events.jsonl 专用三路 Git Merge Driver</h3>
-              <p>多分支合并 <code>.b2b/events.jsonl</code> 时按幂等键自动去重、因果重排并重新封存 SHA-256 哈希链。</p>
-              <span class="file-pill">runtime/git_merge_driver.py</span>
-            </div>
-            <div class="exhibit-card">
-              <h3>适应性免疫抗体库（Antibodies）</h3>
-              <p>将历史故障模式沉淀到 <code>.b2b/antibodies.json</code>，执行前做 O(1) 正则/AST 预筛并支持 TTL 衰减。</p>
-              <span class="file-pill">runtime/antibodies.py</span>
-            </div>
-            <div class="exhibit-card">
-              <h3>MinHash 去重与 export-sft 轨迹导出</h3>
-              <p>64-hash N-gram MinHash 去重合并 <code>lessons.md</code>；<code>b2b export-sft</code> 仅导出验真轨迹并自动过脱敏引擎（支持 TOON 格式）。</p>
-              <span class="file-pill">sleep_consolidate.py &amp; sft_exporter.py</span>
-            </div>
-            <div class="exhibit-card">
-              <h3>OTel 导出与本地只读 SSE 监控</h3>
-              <p>导出标准 OpenTelemetry GenAI/MCP JSONL Span，并提供仅监听 <code>127.0.0.1</code> 的纯标准库只读 SSE <code>b2b watch</code>。</p>
-              <span class="file-pill">runtime/watch_otel.py</span>
-            </div>
-          </div>
-        </div>
-
-        <div id="panel-v350" class="tab-panel" role="tabpanel" hidden>
-          <div class="cards-2">
-            <div class="exhibit-card">
-              <h3>Swarm 推测执行与后缀回滚</h3>
-              <p>纯标准库隔离暂存多分支推测执行，支持自适应分支数 <code>k</code>、空间分支挽救与确定性后缀回滚。</p>
-              <span class="file-pill">runtime/swarm_speculator.py</span>
-            </div>
-            <div class="exhibit-card">
-              <h3>6 通道信息素与 PID 稳态调控器</h3>
-              <p>MAX-MIN 信息素场、赤字悬赏与带防抖/退火的有界 PID 控制器，可随时由 <code>--no-adaptive</code> 锁定。</p>
-              <span class="file-pill">runtime/pheromone_thermostat.py</span>
-            </div>
-            <div class="exhibit-card">
-              <h3>MAP-Elites 与 # EVOLVE-BLOCK 局部演进</h3>
-              <p>2D 精英网格配合 <code># EVOLVE-BLOCK</code> 零块外字节改动强制器与红队打分，实现受控局部代码优化。</p>
-              <span class="file-pill">runtime/elites_archive.py</span>
-            </div>
-            <div class="exhibit-card">
-              <h3>可审计合成激励记录</h3>
-              <p>所有自适应调节均写入 <code>SYNTHETIC_STIMULUS_APPLIED</code> 审计事件，支持完整离线重放。</p>
-              <span class="file-pill">B2B_PROFILE=lite / --no-adaptive</span>
-            </div>
-          </div>
-        </div>
-
-        <div id="panel-v340" class="tab-panel" role="tabpanel" hidden>
-          <div class="cards-2">
-            <div class="exhibit-card">
-              <h3>可插拔 Heavy 插件层（100% Lite 回退）</h3>
-              <p>CDP 无头浏览器校验、1-bit 二值指纹 + MRL 混合记忆、Redis 分布式租约与防抖路由遥测，缺依赖自动降级。</p>
-              <span class="file-pill">plugins/*.py</span>
-            </div>
-            <div class="exhibit-card">
-              <h3>Sink + 滑动窗口弹性前缀压缩</h3>
-              <p>锚定只读 Sink 前缀与滑动工作窗，按预算弹性分配上下文配额，兼顾 KV 缓存命中与低漂移。</p>
-              <span class="file-pill">runtime/context_gateway.py</span>
-            </div>
-            <div class="exhibit-card">
-              <h3>Base + Delta 增量快照后端</h3>
-              <p>新增 <code>BaseDeltaSnapshotBackend</code>，高频砖块提交仅记录增量差异，降低磁盘占用与回滚耗时。</p>
-              <span class="file-pill">runtime/snapshot_backend.py</span>
-            </div>
-            <div class="exhibit-card">
-              <h3>统一接口契约与全局逃生开关</h3>
-              <p>Heavy 插件严格继承 Lite 基类契约；设置 <code>B2B_PROFILE=lite</code> 即可零副作用切回纯标准库模式。</p>
-              <span class="file-pill">runtime/profile_config.py</span>
-            </div>
-          </div>
-        </div>
-
-        <div id="panel-v313" class="tab-panel" role="tabpanel" hidden>
-          <div class="cards-2">
-            <div class="exhibit-card">
-              <h3>Goal-Horizon 目标充分性自检</h3>
-              <p>任务收口前自动评估目标缺口并扩展后续砖块，阻断过早宣布完成；接入调度器并扩展至 39 个 MCP 工具。</p>
-              <span class="file-pill">runtime/goal_horizon.py</span>
-            </div>
-            <div class="exhibit-card">
-              <h3>零依赖 uvx/pipx 分发与 MCP Registry</h3>
-              <p><code>dependencies = []</code> 的 <code>pyproject.toml</code>（注册 <code>b2b</code> / <code>b2b-mcp</code>）与官方 <code>server.json</code> 清单。</p>
-              <span class="file-pill">pyproject.toml &amp; server.json</span>
-            </div>
-            <div class="exhibit-card">
-              <h3>5 客户端配置生成器与 GitHub CI Gate</h3>
-              <p><code>b2b-mcp --print-config</code> 一键生成 5 大主流客户端配置；内置 <code>b2b-ci-gate.yml</code> 工作流模板。</p>
-              <span class="file-pill">.github/workflows/b2b-ci-gate.yml</span>
-            </div>
-            <div class="exhibit-card">
-              <h3>4 维离线基准与 Score-vs-Expenditure</h3>
-              <p>覆盖 DAG、50 轮记忆、反作弊与成本曲线评测，自动导出 Markdown/JSON 报告。</p>
-              <span class="file-pill">benchmarks/run_suite.py</span>
-            </div>
-          </div>
-        </div>
-
-        <div id="panel-v300" class="tab-panel" role="tabpanel" hidden>
-          <div class="cards-2">
-            <div class="exhibit-card">
-              <h3>跨工具开放存档协议（Open Archive 3.0）</h3>
-              <p>导出便携 <code>.b2b-archive.zip</code>（含逐文件 SHA-256、Git HEAD 与下一步动作），导入执行 Zip-Slip 防护与链重算。</p>
-              <span class="file-pill">runtime/open_archive.py</span>
-            </div>
-            <div class="exhibit-card">
-              <h3>一核多端适配层生成器</h3>
-              <p>一键幂等生成 AGENTS.md、Claude Code、Cursor、Gemini CLI、Codex CLI 与 Copilot 入口配置。</p>
-              <span class="file-pill">runtime/host_adapters.py</span>
-            </div>
-            <div class="exhibit-card">
-              <h3>离线确定性重放引擎</h3>
-              <p>零 LLM 调用重放 <code>.b2b/events.jsonl</code>，支持任意时间切片重建与 SQLite 投影核对。</p>
-              <span class="file-pill">runtime/replay_engine.py</span>
-            </div>
-            <div class="exhibit-card">
-              <h3>5 套场景配方库与 60 秒闭环</h3>
-              <p>内置 5 套开箱配方，配合 <code>examples/quickstart_60s.py</code> 快速跑通完整闭环。</p>
-              <span class="file-pill">runtime/recipes.py</span>
-            </div>
-          </div>
-        </div>
-
-        <div id="panel-v279" class="tab-panel" role="tabpanel" hidden>
-          <div class="cards-2">
-            <div class="exhibit-card">
-              <h3>脱敏、OWASP LLM01 与反测试作弊</h3>
-              <p><code>RedactionHook</code> 自动掩码密钥；<code>fence_untrusted_chunk</code> 阻断间接注入；<code>verify_gate.py</code> 拦截测试篡改。</p>
-              <span class="file-pill">redaction.py &amp; verify_gate.py</span>
-            </div>
-            <div class="exhibit-card">
-              <h3>Mode C 双时态记忆与三级置信门禁</h3>
-              <p><code>.b2b/facts.jsonl</code> 改口连带标黄、零向量库 BM25 + 别名 + A-MEM 1-hop 联想检索与诚实拒答。</p>
-              <span class="file-pill">runtime/memory_engine.py</span>
-            </div>
-            <div class="exhibit-card">
-              <h3>分级乐观快照与跨文件语义契约</h3>
-              <p>低中风险事前零打扰 + 自动快照回滚；AST 与 JS/TS 契约哈希拦截并行签名错位。</p>
-              <span class="file-pill">semantic_contract.py &amp; routing_advisor.py</span>
-            </div>
-            <div class="exhibit-card">
-              <h3>中途接管、增量改需求与部分交付</h3>
-              <p><code>b2b adopt</code> 接管半成品仓库；<code>delta-replan</code> 局部标脏；预算耗尽时优雅输出部分交付清单。</p>
-              <span class="file-pill">runtime/scheduler.py</span>
-            </div>
-          </div>
-        </div>
-      </div>
+      <div id="milestonePanel" class="glass-card" role="tabpanel"></div>
     </section>
 
     <section id="recipes" class="block">
@@ -1367,13 +1184,13 @@
 
     <footer class="creator-card">
       <div class="creator-info">
-        <h3>关于作者 · zezeze</h3>
-        <p>brick-by-brick v5.2.2 · MIT License · Pure Python 3.10+ Stdlib + Markdown · 按 Ctrl+K 快速跳转</p>
+        <h3 data-i18n="ft_author">关于作者 · zezeze</h3>
+        <p data-i18n="ft_meta">brick-by-brick v5.2.2 · MIT License · Pure Python 3.10+ Stdlib + Markdown · 按 Ctrl+K 快速跳转</p>
       </div>
       <div class="creator-links">
-        <a class="social-btn" href="https://zezeze.bbroot.com/" target="_blank" rel="noopener noreferrer">🌌 创作基地 ↗</a>
+        <a class="social-btn" href="https://zezeze.bbroot.com/" target="_blank" rel="noopener noreferrer" data-i18n="ft_hub">🌌 创作基地 ↗</a>
         <a class="social-btn" href="https://github.com/Gg22333/brick-by-brick" target="_blank" rel="noopener noreferrer">🐙 GitHub ↗</a>
-        <a class="social-btn" href="https://space.bilibili.com/1045951359" target="_blank" rel="noopener noreferrer">📺 B站主页 ↗</a>
+        <a class="social-btn" href="https://space.bilibili.com/1045951359" target="_blank" rel="noopener noreferrer" data-i18n="ft_bili">📺 B站主页 ↗</a>
       </div>
     </footer>
   </main>
@@ -1389,12 +1206,60 @@
   <script>
     (function () {
       const MODULES = [
-        { key: "memory", name: "Mode C 记忆引擎", lite: "stdlib_bm25_amem", heavy: "hybrid_isbc_mrl_plugin", desc: "双时间线事实 + BM25/别名/A-MEM 1-hop vs 1-bit 二值指纹 + MRL" },
-        { key: "snapshot", name: "快照与回滚后端", lite: "zip_base_delta_snapshot", heavy: "git_worktree_snapshot", desc: "轻量 ZIP / Base+Delta 增量回滚 vs Git Worktree 沙箱" },
-        { key: "lease", name: "并发租约锁", lite: "local_file_lease", heavy: "redis_distributed_lease", desc: "本地文件锁 vs Redis 分布式租约（自动回退 Lite）" },
-        { key: "verifier", name: "验证与反作弊", lite: "builtin_ast_doc", heavy: "external_cdp_ci", desc: "内置 AST/正则/非代码门禁 vs 无头浏览器 CDP 与 CI" },
-        { key: "redaction", name: "安全脱敏钩子", lite: "regex_redaction", heavy: "gitleaks_scanner", desc: "内置零依赖密钥正则脱敏 vs 专业密钥扫描器" },
-        { key: "routing", name: "算力路由建议", lite: "static_tier_advisor", heavy: "telemetry_hysteresis_gateway", desc: "静态风险分级建议 vs 带防抖遥测多模型网关" }
+        {
+          key: "memory",
+          name: "Mode C 记忆引擎",
+          name_en: "Mode C Memory Engine",
+          lite: "stdlib_bm25_amem",
+          heavy: "hybrid_isbc_mrl_plugin",
+          desc: "双时间线事实 + BM25/别名/A-MEM 1-hop vs 1-bit 二值指纹 + MRL",
+          desc_en: "Bi-temporal facts + BM25/Alias/A-MEM 1-hop vs 1-bit ISBC + MRL"
+        },
+        {
+          key: "snapshot",
+          name: "快照与回滚后端",
+          name_en: "Snapshot & Rollback Backend",
+          lite: "zip_base_delta_snapshot",
+          heavy: "git_worktree_snapshot",
+          desc: "轻量 ZIP / Base+Delta 增量回滚 vs Git Worktree 沙箱",
+          desc_en: "Lightweight ZIP / Base+Delta incremental snapshots vs Git Worktree sandbox"
+        },
+        {
+          key: "lease",
+          name: "并发租约锁",
+          name_en: "Concurrency Lease Lock",
+          lite: "local_file_lease",
+          heavy: "redis_distributed_lease",
+          desc: "本地文件锁 vs Redis 分布式租约（自动回退 Lite）",
+          desc_en: "Local file lock vs Redis distributed lease (auto-fallback to Lite)"
+        },
+        {
+          key: "verifier",
+          name: "验证与反作弊",
+          name_en: "Verification & Anti-Cheat",
+          lite: "builtin_ast_doc",
+          heavy: "external_cdp_ci",
+          desc: "内置 AST/正则/非代码门禁 vs 无头浏览器 CDP 与 CI",
+          desc_en: "Built-in AST/regex/non-code gates vs headless browser CDP & CI"
+        },
+        {
+          key: "redaction",
+          name: "安全脱敏钩子",
+          name_en: "Secret Redaction Hook",
+          lite: "regex_redaction",
+          heavy: "gitleaks_scanner",
+          desc: "内置零依赖密钥正则脱敏 vs 专业密钥扫描器",
+          desc_en: "Built-in zero-dep regex secret masking vs external secret scanner"
+        },
+        {
+          key: "routing",
+          name: "算力路由建议",
+          name_en: "Compute Routing Advisor",
+          lite: "static_tier_advisor",
+          heavy: "telemetry_hysteresis_gateway",
+          desc: "静态风险分级建议 vs 带防抖遥测多模型网关",
+          desc_en: "Static risk-tier advisor vs hysteresis-damped multi-model gateway"
+        }
       ];
 
       const PRESETS = {
@@ -1403,13 +1268,298 @@
         pro: { memory: "heavy", snapshot: "heavy", lease: "heavy", verifier: "heavy", redaction: "heavy", routing: "heavy" }
       };
 
+      const MILESTONES = [
+        {
+          id: "v522",
+          tab_zh: "v5.2.2 记忆隔离与加固",
+          tab_en: "v5.2.2 Memory & Hardening",
+          cards: [
+            {
+              title_zh: "记忆与任务物理分离（Memory-Task Separation）",
+              title_en: "Physical Memory-Task Separation",
+              desc_zh: "独立 GlobalMemoryStore、ACL 门控 MemoryGateway、隔离 TaskWorkspace 与 Verified Memory Promotion Pipeline，任务归档不污染共享记忆。",
+              desc_en: "Isolates GlobalMemoryStore, ACL-guarded MemoryGateway, TaskWorkspace, and Verified Memory Promotion Pipeline so task lifecycles never corrupt shared memory.",
+              file: "runtime/memory_separation.py"
+            },
+            {
+              title_zh: "无锁只读记忆审计（chmod 555 安全）",
+              title_en: "Lock-Free Read-Only Memory Audit (chmod 555 Safe)",
+              desc_zh: "只读模式下审计与检索不创建写锁文件、不刷新全局计数，检测到未决 WAL 时失败关闭（fail-closed）。",
+              desc_en: "Read-only audit and retrieval operate without write locks or access-count mutation, and fail closed when pending WAL state is detected.",
+              file: "runtime/memory_separation.py"
+            },
+            {
+              title_zh: "MCP 导出路径边界与跨平台原子快照",
+              title_en: "MCP Path Boundaries & Cross-Platform Atomic Snapshots",
+              desc_zh: "封堵 b2b_export_dashboard / b2b_archive_export 路径穿越；加固 Windows msvcrt 并发锁与跨平台原子替换（181/181 严格单测通过）。",
+              desc_en: "Confines b2b_export_dashboard and b2b_archive_export inside project_root, hardens Windows msvcrt locking and atomic snapshot replacement (181/181 strict tests).",
+              file: "integrations/mcp_server.py"
+            },
+            {
+              title_zh: "三层按需分发体系（Plugin / Skill / CLI）",
+              title_en: "3-Tier Modular Distribution (Plugin / Skill / CLI)",
+              desc_zh: "拆分为 plugin.zip（桌面端 Skill + 44 MCP 工具）、skill.zip / SKILL.md（网页端零代码）与 runtime.zip（源码与 CI），全平台零断层升级。",
+              desc_en: "Ships as plugin.zip (Desktop Skill + 44 MCP tools), skill.zip / SKILL.md (zero-code web chats), and runtime.zip (source & CI) for seamless upgrades.",
+              file: ".codex-plugin/plugin.json"
+            }
+          ]
+        },
+        {
+          id: "v500",
+          tab_zh: "v5.0.0 认知地平线",
+          tab_en: "v5.0.0 Cognitive Horizon",
+          cards: [
+            {
+              title_zh: "认知假设账本与 EVOI 门控",
+              title_en: "Epistemic Hypothesis Ledger & EVOI Gate",
+              desc_zh: "维护 .b2b/hypotheses.jsonl 概率假设账本，按期望信息价值（EVOI）决定先做低成本探针还是直接执行，避免在错误假设上空烧 Token。",
+              desc_en: "Tracks probabilistic hypotheses in .b2b/hypotheses.jsonl and uses Expected Value of Information (EVOI) to probe cheaply before committing tokens.",
+              file: "runtime/hypothesis_evoi.py"
+            },
+            {
+              title_zh: "O(log N) 因果二分与反事实回放",
+              title_en: "O(log N) Causal Bisect & Counterfactual Replay",
+              desc_zh: "对失败轨迹执行对数级因果二分定位根因，结合反事实回放验证修复假设，并经门控晋升为长期免疫抗体。",
+              desc_en: "Binary-searches failed trajectories in O(log N) steps to isolate root causes, runs counterfactual replay, and promotes verified fixes into antibodies.",
+              file: "runtime/causal_bisect.py"
+            },
+            {
+              title_zh: "离线元调优与宏 Playbook 编译器",
+              title_en: "Offline Meta-Harness & Macro Playbook Compiler",
+              desc_zh: "离线蒸馏历史轨迹生成 .b2b/profile_tuned.json（强制人工审批），并将高频验真路径编译为 recipes/compiled/ 参数化 Playbook。",
+              desc_en: "Distills historical runs into human-approved .b2b/profile_tuned.json configs and compiles recurring verified workflows into recipes/compiled/ playbooks.",
+              file: "meta_harness.py & macro_compiler.py"
+            },
+            {
+              title_zh: "三大正交收敛门面",
+              title_en: "Three Orthogonal Core Facades",
+              desc_zh: "通过 HomeostasisController、ContextPipeline 与 DeterministicGate 收敛底层复杂子系统，保持清晰调用面并通过 5 行消融门禁。",
+              desc_en: "Unifies underlying subsystems behind HomeostasisController, ContextPipeline, and DeterministicGate while passing the 5-row ablation gate.",
+              file: "runtime/orthogonal_core.py"
+            }
+          ]
+        },
+        {
+          id: "v400",
+          tab_zh: "v4.0.0 协作与免疫",
+          tab_en: "v4.0.0 Team & Immunity",
+          cards: [
+            {
+              title_zh: "events.jsonl 专用三路 Git Merge Driver",
+              title_en: "3-Way Git Merge Driver for events.jsonl",
+              desc_zh: "多分支合并 .b2b/events.jsonl 时按幂等键自动去重、因果重排并重新封存 SHA-256 哈希链。",
+              desc_en: "Merges multi-branch .b2b/events.jsonl ledgers with idempotent deduplication, causal ordering, and SHA-256 hash-chain resealing.",
+              file: "runtime/git_merge_driver.py"
+            },
+            {
+              title_zh: "适应性免疫抗体库（Antibodies）",
+              title_en: "Adaptive Immune Antibody Store",
+              desc_zh: "将历史故障模式沉淀到 .b2b/antibodies.json，执行前做 O(1) 正则/AST 预筛并支持 TTL 衰减。",
+              desc_en: "Persists past failure patterns in .b2b/antibodies.json for O(1) regex/AST pre-execution screening with automatic TTL decay.",
+              file: "runtime/antibodies.py"
+            },
+            {
+              title_zh: "MinHash 去重与 export-sft 轨迹导出",
+              title_en: "MinHash Deduplication & SFT Export",
+              desc_zh: "64-hash N-gram MinHash 去重合并 lessons.md；b2b export-sft 仅导出验真轨迹并自动过脱敏引擎（支持 TOON 格式）。",
+              desc_en: "Consolidates lessons.md with 64-hash MinHash deduplication and exports redacted verified trajectories via b2b export-sft (including TOON).",
+              file: "sleep_consolidate.py & sft_exporter.py"
+            },
+            {
+              title_zh: "OTel 导出与本地只读 SSE 监控",
+              title_en: "OTel Export & Local Read-Only SSE Watch",
+              desc_zh: "导出标准 OpenTelemetry GenAI/MCP JSONL Span，并提供仅监听 127.0.0.1 的纯标准库只读 SSE b2b watch。",
+              desc_en: "Exports standard OpenTelemetry GenAI/MCP JSONL spans and serves a stdlib-only read-only 127.0.0.1 SSE stream via b2b watch.",
+              file: "runtime/watch_otel.py"
+            }
+          ]
+        },
+        {
+          id: "v350",
+          tab_zh: "v3.5.0 Swarm/PID",
+          tab_en: "v3.5.0 Swarm / PID",
+          cards: [
+            {
+              title_zh: "Swarm 推测执行与后缀回滚",
+              title_en: "Swarm Speculative Execution & Suffix Rollback",
+              desc_zh: "纯标准库隔离暂存多分支推测执行，支持自适应分支数 k、空间分支挽救与确定性后缀回滚。",
+              desc_en: "Runs isolated multi-branch speculation with adaptive branching factor k, spatial salvage, and deterministic suffix rollback.",
+              file: "runtime/swarm_speculator.py"
+            },
+            {
+              title_zh: "6 通道信息素与 PID 稳态调控器",
+              title_en: "6-Channel Pheromone & PID Thermostat",
+              desc_zh: "MAX-MIN 信息素场、赤字悬赏与带防抖/退火的有界 PID 控制器，可随时由 --no-adaptive 锁定。",
+              desc_en: "Bounded PID and MAX-MIN pheromone field regulation with damping and annealing, lockable anytime via --no-adaptive.",
+              file: "runtime/pheromone_thermostat.py"
+            },
+            {
+              title_zh: "MAP-Elites 与 # EVOLVE-BLOCK 局部演进",
+              title_en: "MAP-Elites & # EVOLVE-BLOCK Evolution",
+              desc_zh: "2D 精英网格配合 # EVOLVE-BLOCK 零块外字节改动强制器与红队打分，实现受控局部代码优化。",
+              desc_en: "2D elite archive enforcing zero out-of-block byte edits around # EVOLVE-BLOCK with red-team scoring.",
+              file: "runtime/elites_archive.py"
+            },
+            {
+              title_zh: "可审计合成激励记录",
+              title_en: "Auditable Synthetic Stimulus Ledger",
+              desc_zh: "所有自适应调节均写入 SYNTHETIC_STIMULUS_APPLIED 审计事件，支持完整离线重放。",
+              desc_en: "Records every adaptive adjustment as a SYNTHETIC_STIMULUS_APPLIED ledger event for full offline replay.",
+              file: "B2B_PROFILE=lite / --no-adaptive"
+            }
+          ]
+        },
+        {
+          id: "v340",
+          tab_zh: "v3.4.0 重插件与压缩",
+          tab_en: "v3.4.0 Plugins & Compression",
+          cards: [
+            {
+              title_zh: "可插拔 Heavy 插件层（100% Lite 回退）",
+              title_en: "Pluggable Heavy Plugins (100% Lite Fallback)",
+              desc_zh: "CDP 无头浏览器校验、1-bit 二值指纹 + MRL 混合记忆、Redis 分布式租约与防抖路由遥测，缺依赖自动降级。",
+              desc_en: "Headless CDP verification, 1-bit ISBC + MRL memory, Redis leases, and hysteresis routing telemetry—all degrading cleanly to Lite.",
+              file: "plugins/*.py"
+            },
+            {
+              title_zh: "Sink + 滑动窗口弹性前缀压缩",
+              title_en: "Sink + Sliding-Window Context Compression",
+              desc_zh: "锚定只读 Sink 前缀与滑动工作窗，按预算弹性分配上下文配额，兼顾 KV 缓存命中与低漂移。",
+              desc_en: "Pins read-only sink prefixes with a sliding working window to balance KV cache reuse against drift.",
+              file: "runtime/context_gateway.py"
+            },
+            {
+              title_zh: "Base + Delta 增量快照后端",
+              title_en: "Base + Delta Incremental Snapshots",
+              desc_zh: "新增 BaseDeltaSnapshotBackend，高频砖块提交仅记录增量差异，降低磁盘占用与回滚耗时。",
+              desc_en: "BaseDeltaSnapshotBackend stores incremental diffs for frequent brick checkpoints, cutting disk footprint and rollback latency.",
+              file: "runtime/snapshot_backend.py"
+            },
+            {
+              title_zh: "统一接口契约与全局逃生开关",
+              title_en: "Unified Plugin Contracts & Global Escape Hatch",
+              desc_zh: "Heavy 插件严格继承 Lite 基类契约；设置 B2B_PROFILE=lite 即可零副作用切回纯标准库模式。",
+              desc_en: "Heavy plugins inherit Lite base contracts strictly; setting B2B_PROFILE=lite returns to pure stdlib mode instantly.",
+              file: "runtime/profile_config.py"
+            }
+          ]
+        },
+        {
+          id: "v313",
+          tab_zh: "v3.1–v3.3 自检与分发",
+          tab_en: "v3.1–v3.3 Horizon & Packaging",
+          cards: [
+            {
+              title_zh: "Goal-Horizon 目标充分性自检",
+              title_en: "Goal-Horizon Sufficiency Self-Check",
+              desc_zh: "任务收口前自动评估目标缺口并扩展后续砖块，阻断过早宣布完成，并接入闭环调度器。",
+              desc_en: "Evaluates goal gaps before closing a task, appends missing bricks automatically, and blocks premature victory.",
+              file: "runtime/goal_horizon.py"
+            },
+            {
+              title_zh: "零依赖 uvx/pipx 分发与 MCP Registry",
+              title_en: "Zero-Dep uvx/pipx Packaging & MCP Registry",
+              desc_zh: "dependencies = [] 的 pyproject.toml（注册 b2b / b2b-mcp）与官方 server.json 清单。",
+              desc_en: "Zero-dependency pyproject.toml registering b2b and b2b-mcp entry points alongside the official server.json manifest.",
+              file: "pyproject.toml & server.json"
+            },
+            {
+              title_zh: "5 客户端配置生成器与 GitHub CI Gate",
+              title_en: "5-Client Config Generator & GitHub CI Gate",
+              desc_zh: "b2b-mcp --print-config 一键生成 5 大主流客户端配置；内置 b2b-ci-gate.yml 工作流模板。",
+              desc_en: "Generates copy-paste MCP configs for 5 clients via --print-config and ships a reusable b2b-ci-gate.yml workflow.",
+              file: ".github/workflows/b2b-ci-gate.yml"
+            },
+            {
+              title_zh: "4 维离线基准与 Score-vs-Expenditure",
+              title_en: "4D Offline Benchmark & Score-vs-Expenditure",
+              desc_zh: "覆盖 DAG、50 轮记忆、反作弊与成本曲线评测，自动导出 Markdown/JSON 报告。",
+              desc_en: "Deterministic suite covering DAG, 50-turn memory, anti-cheat, and cost efficiency with Markdown/JSON reports.",
+              file: "benchmarks/run_suite.py"
+            }
+          ]
+        },
+        {
+          id: "v300",
+          tab_zh: "v3.0.0 跨宿主生态",
+          tab_en: "v3.0.0 Cross-Host Ecosystem",
+          cards: [
+            {
+              title_zh: "跨工具开放存档协议（Open Archive 3.0）",
+              title_en: "Open Archive 3.0 Portable Bundle",
+              desc_zh: "导出便携 .b2b-archive.zip（含逐文件 SHA-256、Git HEAD 与下一步动作），导入执行 Zip-Slip 防护与链重算。",
+              desc_en: "Exports portable .b2b-archive.zip bundles with per-file SHA-256 and Git HEAD, enforcing Zip-Slip protection on import.",
+              file: "runtime/open_archive.py"
+            },
+            {
+              title_zh: "一核多端适配层生成器",
+              title_en: "Multi-Host Adapter Generator",
+              desc_zh: "一键幂等生成 AGENTS.md、Claude Code、Cursor、Gemini CLI、Codex CLI 与 Copilot 入口配置。",
+              desc_en: "Idempotently generates entry configs for AGENTS.md, Claude Code, Cursor, Gemini CLI, Codex CLI, and Copilot.",
+              file: "runtime/host_adapters.py"
+            },
+            {
+              title_zh: "离线确定性重放引擎",
+              title_en: "Offline Deterministic Replay Engine",
+              desc_zh: "零 LLM 调用重放 .b2b/events.jsonl，支持任意时间切片重建与 SQLite 投影核对。",
+              desc_en: "Replays .b2b/events.jsonl with zero LLM calls for point-in-time reconstruction and SQLite projection parity checks.",
+              file: "runtime/replay_engine.py"
+            },
+            {
+              title_zh: "5 套场景配方库与 60 秒闭环",
+              title_en: "5 Built-In Recipes & 60-Second Loop",
+              desc_zh: "内置 5 套开箱配方，配合 examples/quickstart_60s.py 快速跑通完整闭环。",
+              desc_en: "Ships 5 ready-to-run task recipes paired with examples/quickstart_60s.py for a full end-to-end smoke run.",
+              file: "runtime/recipes.py"
+            }
+          ]
+        },
+        {
+          id: "v279",
+          tab_zh: "v2.7–v2.9 安全与记忆",
+          tab_en: "v2.7–v2.9 Security & Memory",
+          cards: [
+            {
+              title_zh: "脱敏、OWASP LLM01 与反测试作弊",
+              title_en: "Redaction, OWASP LLM01 & Anti-Cheat",
+              desc_zh: "RedactionHook 自动掩码密钥；fence_untrusted_chunk 阻断间接注入；verify_gate.py 拦截测试篡改。",
+              desc_en: "RedactionHook masks secrets, fence_untrusted_chunk blocks indirect injection, and verify_gate.py catches test tampering.",
+              file: "redaction.py & verify_gate.py"
+            },
+            {
+              title_zh: "Mode C 双时态记忆与三级置信门禁",
+              title_en: "Mode C Bi-Temporal Memory & Epistemic Gate",
+              desc_zh: ".b2b/facts.jsonl 改口连带标黄、零向量库 BM25 + 别名 + A-MEM 1-hop 联想检索与诚实拒答。",
+              desc_en: "Supersedes contradicted facts cleanly in .b2b/facts.jsonl with zero-vector-DB BM25 + alias + 1-hop recall and honest abstention.",
+              file: "runtime/memory_engine.py"
+            },
+            {
+              title_zh: "分级乐观快照与跨文件语义契约",
+              title_en: "Risk-Tiered Snapshots & Semantic Contracts",
+              desc_zh: "低中风险事前零打扰 + 自动快照回滚；AST 与 JS/TS 契约哈希拦截并行签名错位。",
+              desc_en: "Auto-snapshots low/medium-risk steps without friction while AST and JS/TS contract hashes catch parallel signature drift.",
+              file: "semantic_contract.py & routing_advisor.py"
+            },
+            {
+              title_zh: "中途接管、增量改需求与部分交付",
+              title_en: "Mid-Flight Adoption, Delta Replan & Partial Delivery",
+              desc_zh: "b2b adopt 接管半成品仓库；delta-replan 局部标脏；预算耗尽时优雅输出部分交付清单。",
+              desc_en: "Adopts existing repos via b2b adopt, replans dirty subgraphs via delta-replan, and produces clean partial handoffs on budget exhaustion.",
+              file: "runtime/scheduler.py"
+            }
+          ]
+        }
+      ];
+
       const RECIPES = [
         {
           name: "fullstack_webapp_release",
           title: "全栈网页发版联动无头浏览器验收",
+          title_en: "Full-Stack Web Release + Headless Browser Verification",
           profile: "pro",
           budget: "160k tokens · $3.0 · 6 retries",
           summary: "集成跨文件语义契约校验、外挂无头浏览器 CDP 视觉验收与一键回滚。",
+          summary_en: "Combines cross-file semantic contract checks, headless Chromium CDP visual verification, and one-step rollback.",
           bricks: [
             "T01 (LOW): Build core UI shell & data contract",
             "T02 (MEDIUM): Add interactive modules & responsive styling",
@@ -1419,9 +1569,11 @@
         {
           name: "large_refactor",
           title: "大型代码重构与安全迁移",
+          title_en: "Large-Scale Code Refactor & Safe Migration",
           profile: "pro",
           budget: "180k tokens · $3.5 · 6 retries",
           summary: "锁定只读测试基线与跨文件接口契约哈希，隔离波次重构并随时回退。",
+          summary_en: "Locks read-only test baselines and interface contract hashes for isolated wave refactors with instant rollback.",
           bricks: [
             "T01 (LOW): Capture baseline tests & semantic interface contracts",
             "T02 (MEDIUM): Refactor core modules in isolated wave with optimistic snapshot",
@@ -1431,9 +1583,11 @@
         {
           name: "batch_io_etl",
           title: "批量文档 / OCR 清洗与大 I/O 流水线",
+          title_en: "Batch Document / OCR Cleaning & Large-I/O Pipeline",
           profile: "standard",
           budget: "120k tokens · $2.0 · 8 retries",
           summary: "断点续跑分块切片 + OWASP 不可信数据围栏 + 密钥脱敏 + 哈希验真归约。",
+          summary_en: "Resumable chunked processing with OWASP untrusted-data fencing, secret redaction, and hash-verified reduction.",
           bricks: [
             "T01 (LOW): Slice input corpus into fenced resumable chunks",
             "T02 (LOW): Transform & validate each chunk with schema checks",
@@ -1443,9 +1597,11 @@
         {
           name: "long_research_report",
           title: "长篇研究报告 / 书籍与非代码交付",
+          title_en: "Long-Form Research Report / Non-Code Deliverable",
           profile: "standard",
           budget: "150k tokens · $2.5 · 5 retries",
           summary: "Mode C 事实账本防前后矛盾 + 非代码章节/字数/零占位符半确定性门禁。",
+          summary_en: "Uses Mode C bi-temporal facts to prevent contradictions alongside structural, word-count, and zero-placeholder gates.",
           bricks: [
             "T01 (LOW): Freeze thesis, outline & verified source registry in Mode C facts",
             "T02 (LOW): Draft chapters brick-by-brick with citation & word-count checks",
@@ -1455,9 +1611,11 @@
         {
           name: "course_study_pack",
           title: "考试 / 课程资料生成与知识整理",
+          title_en: "Exam / Course Study Pack & Knowledge Synthesis",
           profile: "lite",
           budget: "90k tokens · $1.2 · 4 retries",
           summary: "纯 Lite 零依赖模式，分块生成离线复习卡片、公式表与例题集。",
+          summary_en: "Pure Lite zero-dependency workflow generating offline review cards, formula sheets, and worked problem sets brick-by-brick.",
           bricks: [
             "T01 (LOW): Lock syllabus scope, notation conventions & formula sheet",
             "T02 (LOW): Author topic notes & worked problem sets brick-by-brick",
@@ -1465,243 +1623,6 @@
           ]
         }
       ];
-
-      const I18N_EN = {
-        nav_install: "Install",
-        nav_bench: "Benchmarks",
-        nav_mod: "Lite/Heavy",
-        nav_ms: "Evolution",
-        nav_rec: "Recipes",
-        now_text: "Featured Exhibit: <strong>brick-by-brick v5.2.2</strong> (Cross-Platform · Linux / macOS / Windows)",
-        hero_kicker: "Zero External Deps · Python 3.10+ Stdlib + Markdown",
-        hero_title: 'Keep Long AI Tasks <span class="accent-grad">Rock-Solid</span>:<br />Zero-Dep Core, Pluggable Power',
-        hero_desc: "brick-by-brick v5.2.2 unifies drift-proof ledgers, Mode C bi-temporal memory, Goal-Horizon self-extension, Swarm/PID homeostasis, Git Merge Driver, adaptive immune antibodies, EVOI hypotheses, causal bisect, and orthogonal core facades—with 100% automatic Lite fallback.",
-        cta_bench: "Copy v5.2.2 Benchmark Cmd",
-        cta_install: "Choose Plugin or Skill Only",
-        i_title: "Modular Installation: Full Plugin or Skill Only",
-        i_sub: "One zero-dependency execution kernel, three adoption tiers—drop in the full desktop plugin (Skill + 44-tool local MCP) or start zero-code with Skill Only.",
-        i_b1: "Recommended · Codex / Claude Code",
-        i_t1: "1. Complete Desktop Plugin (Mode A)",
-        i_d1: "Bundles the Skill protocol (14 references) plus the 44-tool zero-dep local MCP server with <code>.codex-plugin</code>, <code>.claude-plugin</code>, and <code>.mcp.json</code>—drag and drop directly into Create Plugin.",
-        i_b2: "Zero-Code · Web Chats",
-        i_t2: "2. Skill Only (Mode B)",
-        i_d2: "Load only <code>SKILL.md</code> and <code>references/</code> with zero Python or terminal setup. Works in web chats (Gemini / ChatGPT / Claude) with full <code>B2B_ORIGIN.md</code> and <code>RECALL:AUDIT</code> discipline.",
-        i_b3: "Developers · CLI / CI",
-        i_t3: "3. Source & CLI Runtime",
-        i_d3: "Full repository with 181 strict tests, 4D offline benchmarks, Git Merge Driver, and optional Heavy plugins. Supports <code>uvx</code>, <code>pip install -e .</code>, and custom MCP configs.",
-        cta_rel: "View Releases ↗",
-        s_tests: "Strict Unit Tests (-W error::ResourceWarning)",
-        s_mcp: "Zero-Dep stdio MCP Server Tools",
-        s_deps: "dependencies = [] · Zero Background Daemons",
-        s_bench: "4D Offline Benchmark Score (-73.0% Cost)",
-        b_title: "v5.2.2 4D Benchmark & 5-Row Ablation Gate",
-        b_sub: "Pure-stdlib deterministic suite (observed 52.98 ms; timing varies): every core mechanism must clear the anti-bloat ablation admission gate.",
-        b_t1: "Four-Dimensional Comparison (Raw vs B2B Lite vs B2B Pro)",
-        b_t2: "Five-Row Ablation Matrix (Anti-Bloat Admission Gate)",
-        m_title: "Composable Lite / Heavy Profile Builder",
-        m_sub: "Toggle any of the 6 subsystems between Lite and Heavy, or lock deterministic mode via B2B_PROFILE=lite / --no-adaptive.",
-        btn_copy: "Copy JSON",
-        ms_title: "v2.7.0 → v5.2.2 Full Capability Gallery",
-        ms_sub: "Explore every milestone from security guardrails to v5.2.2 memory-task separation and cross-platform hardening.",
-        r_title: "5 Built-In Scenario Recipes",
-        r_sub: "Scaffold B2B_ORIGIN.md, .b2b/plan.json, profile config, and ledger in one command."
-      };
-
-      const I18N_ZH = {};
-      document.querySelectorAll("[data-i18n]").forEach((el) => {
-        I18N_ZH[el.getAttribute("data-i18n")] = el.innerHTML;
-      });
-
-      let currentLang = "zh";
-      let currentProfile = "standard";
-      const state = Object.assign({}, PRESETS.standard);
-      let activeRecipe = RECIPES[0].name;
-
-      function renderModules() {
-        const list = document.getElementById("moduleList");
-        list.innerHTML = "";
-        MODULES.forEach((m) => {
-          const mode = state[m.key];
-          const row = document.createElement("div");
-          row.className = "mod-row";
-          row.innerHTML =
-            '<div><strong>' + m.name + "</strong><span>" + m.desc + "</span></div>" +
-            '<div class="seg">' +
-              '<button type="button" data-mod="' + m.key + '" data-mode="lite" class="' + (mode === "lite" ? "on-lite" : "") + '">Lite</button>' +
-              '<button type="button" data-mod="' + m.key + '" data-mode="heavy" class="' + (mode === "heavy" ? "on-heavy" : "") + '">Heavy</button>' +
-            "</div>";
-          list.appendChild(row);
-        });
-        list.querySelectorAll("button[data-mod]").forEach((btn) => {
-          btn.addEventListener("click", () => {
-            state[btn.getAttribute("data-mod")] = btn.getAttribute("data-mode");
-            currentProfile = "custom";
-            document.querySelectorAll("[data-preset]").forEach((p) => p.classList.remove("active"));
-            renderModules();
-            renderConfig();
-          });
-        });
-      }
-
-      function renderConfig() {
-        const modulesObj = {};
-        let heavyCount = 0;
-        MODULES.forEach((m) => {
-          const isHeavy = state[m.key] === "heavy";
-          if (isHeavy) heavyCount += 1;
-          modulesObj[m.key] = isHeavy ? m.heavy : m.lite;
-        });
-        const cfg = {
-          schema_version: "b2b-profile-5.0",
-          profile: currentProfile,
-          graceful_fallback_to_lite: true,
-          modules: modulesObj
-        };
-        document.getElementById("configPreview").textContent = JSON.stringify(cfg, null, 2);
-        document.getElementById("fallbackNote").textContent = heavyCount === 0
-          ? "纯 Lite 零依赖模式：无需任何外部插件或 pip install，Python 3.10+ 标准库开箱即跑。"
-          : "已启用 " + heavyCount + " 项 Heavy 扩展模块：缺失可选依赖时自动无痛回退到对应 Lite 内置实现。";
-      }
-
-      document.querySelectorAll("[data-preset]").forEach((btn) => {
-        btn.addEventListener("click", () => {
-          const p = btn.getAttribute("data-preset");
-          currentProfile = p;
-          Object.assign(state, PRESETS[p]);
-          document.querySelectorAll("[data-preset]").forEach((b) => b.classList.toggle("active", b === btn));
-          renderModules();
-          renderConfig();
-        });
-      });
-
-      document.querySelectorAll("[data-tab]").forEach((btn) => {
-        btn.addEventListener("click", () => {
-          const target = btn.getAttribute("data-tab");
-          document.querySelectorAll("[data-tab]").forEach((b) => {
-            const active = b === btn;
-            b.classList.toggle("active", active);
-            b.setAttribute("aria-selected", active ? "true" : "false");
-          });
-          document.querySelectorAll(".tab-panel").forEach((panel) => {
-            panel.hidden = panel.id !== "panel-" + target;
-          });
-        });
-      });
-
-      function renderRecipes() {
-        const list = document.getElementById("recipeList");
-        list.innerHTML = "";
-        RECIPES.forEach((r) => {
-          const btn = document.createElement("button");
-          btn.type = "button";
-          btn.className = "recipe-item" + (r.name === activeRecipe ? " active" : "");
-          btn.innerHTML = "<span><strong>" + r.name + "</strong><br /><small>" + r.title + "</small></span><small>profile=" + r.profile + "</small>";
-          btn.addEventListener("click", () => {
-            activeRecipe = r.name;
-            renderRecipes();
-          });
-          list.appendChild(btn);
-        });
-        const cur = RECIPES.find((r) => r.name === activeRecipe) || RECIPES[0];
-        const cmd = "python3 runtime/b2b_runtime.py recipe-apply --root . --recipe " + cur.name;
-        const detail = document.getElementById("recipeDetail");
-        detail.innerHTML =
-          '<h3 style="margin:0 0 6px;font-size:17px;">' + cur.title + "</h3>" +
-          '<p style="margin:0;color:var(--muted);font-size:13.5px;">' + cur.summary + "</p>" +
-          '<div class="meta-row"><span class="meta-tag">profile=' + cur.profile + '</span><span class="meta-tag">' + cur.budget + "</span></div>" +
-          '<ol class="step-ol">' + cur.bricks.map((b) => "<li>" + b + "</li>").join("") + "</ol>" +
-          '<div class="cmd-bar"><code>' + cmd + '</code><button class="copy-mini" type="button" id="copyRecipeCmd">复制命令</button></div>';
-        document.getElementById("copyRecipeCmd").addEventListener("click", function () {
-          copyText(cmd, this);
-        });
-      }
-
-      function copyText(text, btn) {
-        const orig = btn.textContent;
-        if (navigator.clipboard && navigator.clipboard.writeText) {
-          navigator.clipboard.writeText(text).catch(() => {});
-        }
-        btn.textContent = currentLang === "en" ? "Copied!" : "已复制";
-        setTimeout(() => { btn.textContent = orig; }, 1400);
-      }
-
-      document.getElementById("copyBenchBtn").addEventListener("click", function () {
-        copyText("python3 benchmarks/run_suite.py", this);
-      });
-      document.getElementById("copyConfigBtn").addEventListener("click", function () {
-        copyText(document.getElementById("configPreview").textContent, this);
-      });
-
-      const themeBtn = document.getElementById("themeToggle");
-      function toggleTheme() {
-        const next = document.documentElement.getAttribute("data-theme") === "night" ? "day" : "night";
-        document.documentElement.setAttribute("data-theme", next);
-        themeBtn.textContent = next === "night" ? "🌙" : "☀️";
-      }
-      themeBtn.addEventListener("click", toggleTheme);
-
-      document.getElementById("langToggle").addEventListener("click", function () {
-        currentLang = currentLang === "zh" ? "en" : "zh";
-        this.textContent = currentLang === "zh" ? "EN" : "中文";
-        renderInstallPanel();
-        const dict = currentLang === "en" ? I18N_EN : I18N_ZH;
-        document.querySelectorAll("[data-i18n]").forEach((el) => {
-          const k = el.getAttribute("data-i18n");
-          if (dict[k]) el.innerHTML = dict[k];
-        });
-      });
-
-      // Ctrl+K Palette
-      const CMDK_ITEMS = [
-        { label: "跳转到：实测基准与 5 行消融", hint: "#benchmarks", run: () => document.getElementById("benchmarks").scrollIntoView() },
-        { label: "跳转到：Lite / Heavy 模块配置器", hint: "#modular", run: () => document.getElementById("modular").scrollIntoView() },
-        { label: "跳转到：v2.7 → v5.2.2 版本能力展厅", hint: "#milestones", run: () => document.getElementById("milestones").scrollIntoView() },
-        { label: "跳转到：5 套场景配方（Recipes）", hint: "#recipes", run: () => document.getElementById("recipes").scrollIntoView() },
-        { label: "切换昼夜主题（Night / Day）", hint: "Theme", run: toggleTheme },
-        { label: "访问 GitHub 仓库 ↗", hint: "External", run: () => window.open("https://github.com/Gg22333/brick-by-brick", "_blank", "noopener,noreferrer") },
-        { label: "访问 zezeze · 个人创作基地 ↗", hint: "External", run: () => window.open("https://zezeze.bbroot.com/", "_blank", "noopener,noreferrer") },
-        { label: "访问 B站主页 ↗", hint: "External", run: () => window.open("https://space.bilibili.com/1045951359", "_blank", "noopener,noreferrer") }
-      ];
-
-      const modal = document.getElementById("cmdkModal");
-      const input = document.getElementById("cmdkInput");
-      const listEl = document.getElementById("cmdkList");
-
-      function renderCmdk(q) {
-        const kw = (q || "").trim().toLowerCase();
-        listEl.innerHTML = "";
-        CMDK_ITEMS.filter((it) => !kw || it.label.toLowerCase().includes(kw) || it.hint.toLowerCase().includes(kw)).forEach((it) => {
-          const b = document.createElement("button");
-          b.type = "button";
-          b.className = "cmdk-item";
-          b.innerHTML = "<span>" + it.label + '</span><span class="k-hint">' + it.hint + "</span>";
-          b.addEventListener("click", () => {
-            closeCmdk();
-            it.run();
-          });
-          listEl.appendChild(b);
-        });
-      }
-
-      function openCmdk() {
-        modal.hidden = false;
-        input.value = "";
-        renderCmdk("");
-        input.focus();
-      }
-      function closeCmdk() { modal.hidden = true; }
-
-      document.getElementById("cmdkTrigger").addEventListener("click", openCmdk);
-      modal.addEventListener("click", (e) => { if (e.target === modal) closeCmdk(); });
-      input.addEventListener("input", () => renderCmdk(input.value));
-      document.addEventListener("keydown", (e) => {
-        if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
-          e.preventDefault();
-          modal.hidden ? openCmdk() : closeCmdk();
-        } else if (e.key === "Escape" && !modal.hidden) {
-          closeCmdk();
-        }
-      });
 
       const INSTALL_TIERS = {
         plugin: {
@@ -1796,7 +1717,63 @@
         }
       };
 
+      const I18N_EN = {
+        nav_install: "Install",
+        nav_bench: "Benchmarks",
+        nav_mod: "Lite/Heavy",
+        nav_ms: "Evolution",
+        nav_rec: "Recipes",
+        now_text: "Featured Exhibit: <strong>brick-by-brick v5.2.2</strong> (Cross-Platform · Linux / macOS / Windows)",
+        now_repo: "GitHub Repo ↗",
+        hero_kicker: "Zero External Deps · Python 3.10+ Stdlib + Markdown",
+        hero_title: 'Keep Long AI Tasks <span class="accent-grad">Rock-Solid</span>:<br />Zero-Dep Core, Pluggable Power',
+        hero_desc: "brick-by-brick v5.2.2 unifies drift-proof ledgers, physical memory-task separation, Mode C bi-temporal memory, Goal-Horizon self-extension, Swarm/PID homeostasis, Git Merge Driver, adaptive immune antibodies, EVOI hypotheses, and causal bisect—with 100% automatic Lite fallback.",
+        cta_bench: "Copy v5.2.2 Benchmark Cmd",
+        cta_install: "Choose Plugin or Skill Only",
+        i_title: "Modular Installation: Full Plugin or Skill Only",
+        i_sub: "Click any card below to switch direct v5.2.2 download links, setup steps, and verification commands.",
+        i_b1: "Recommended · Codex / Claude Code",
+        i_t1: "1. Complete Desktop Plugin (Mode A)",
+        i_d1: "Bundles the Skill protocol (14 references) plus the 44-tool zero-dep local MCP server with <code>.codex-plugin</code>, <code>.claude-plugin</code>, and <code>.mcp.json</code>.",
+        i_b2: "Zero-Code · Web Chats",
+        i_t2: "2. Skill Only (Mode B)",
+        i_d2: "Load only <code>SKILL.md</code> and <code>references/</code> with zero Python setup. Drag into ChatGPT / Claude Upload Skill or paste into Project Instructions.",
+        i_b3: "Developers · CLI / CI",
+        i_t3: "3. Source & CLI Runtime",
+        i_d3: "Full repository with 181 strict tests, 4D offline benchmarks, Git Merge Driver, and optional Heavy plugins. Supports <code>uvx</code> and <code>pip install</code>.",
+        cta_rel: "View Releases ↗",
+        s_tests: "Strict Unit Tests (-W error::ResourceWarning)",
+        s_mcp: "Zero-Dep stdio MCP Server Tools",
+        s_deps: "dependencies = [] · Zero Background Daemons",
+        s_bench: "4D Offline Benchmark Score (-73.0% Cost)",
+        b_title: "v5.2.2 4D Benchmark & 5-Row Ablation Gate",
+        b_sub: "Pure-stdlib deterministic suite (observed 52.98 ms; timing varies): every core mechanism must clear the anti-bloat ablation admission gate.",
+        b_t1: "Four-Dimensional Comparison (Raw vs B2B Lite vs B2B Pro)",
+        b_t2: "Five-Row Ablation Matrix (Anti-Bloat Admission Gate)",
+        m_title: "Composable Lite / Heavy Profile Builder",
+        m_sub: "Toggle any of the 6 subsystems between Lite and Heavy, or lock deterministic mode via B2B_PROFILE=lite / --no-adaptive.",
+        btn_copy: "Copy JSON",
+        ms_title: "v2.7.0 → v5.2.2 Full Capability Gallery",
+        ms_sub: "Explore every milestone from security guardrails to v5.2.2 memory-task separation and cross-platform hardening.",
+        r_title: "5 Built-In Scenario Recipes",
+        r_sub: "Scaffold B2B_ORIGIN.md, .b2b/plan.json, profile config, and ledger in one command.",
+        ft_author: "About Creator · zezeze",
+        ft_meta: "brick-by-brick v5.2.2 · MIT License · Pure Python 3.10+ Stdlib + Markdown · Press Ctrl+K to jump",
+        ft_hub: "🌌 Creator Hub ↗",
+        ft_bili: "📺 Bilibili ↗"
+      };
+
+      const I18N_ZH = {};
+      document.querySelectorAll("[data-i18n]").forEach((el) => {
+        I18N_ZH[el.getAttribute("data-i18n")] = el.innerHTML;
+      });
+
+      let currentLang = "zh";
+      let currentProfile = "standard";
+      const state = Object.assign({}, PRESETS.standard);
       let activeInstallTier = "plugin";
+      let activeMilestone = MILESTONES[0].id;
+      let activeRecipe = RECIPES[0].name;
 
       function renderInstallPanel() {
         const panel = document.getElementById("installPanel");
@@ -1845,9 +1822,238 @@
         });
       });
 
+      function renderModules() {
+        const list = document.getElementById("moduleList");
+        const isEn = currentLang === "en";
+        list.innerHTML = "";
+        MODULES.forEach((m) => {
+          const mode = state[m.key];
+          const row = document.createElement("div");
+          row.className = "mod-row";
+          row.innerHTML =
+            "<div><strong>" + (isEn ? m.name_en : m.name) + "</strong><span>" + (isEn ? m.desc_en : m.desc) + "</span></div>" +
+            '<div class="seg">' +
+              '<button type="button" data-mod="' + m.key + '" data-mode="lite" class="' + (mode === "lite" ? "on-lite" : "") + '">Lite</button>' +
+              '<button type="button" data-mod="' + m.key + '" data-mode="heavy" class="' + (mode === "heavy" ? "on-heavy" : "") + '">Heavy</button>' +
+            "</div>";
+          list.appendChild(row);
+        });
+        list.querySelectorAll("button[data-mod]").forEach((btn) => {
+          btn.addEventListener("click", () => {
+            state[btn.getAttribute("data-mod")] = btn.getAttribute("data-mode");
+            currentProfile = "custom";
+            document.querySelectorAll("[data-preset]").forEach((p) => p.classList.remove("active"));
+            renderModules();
+            renderConfig();
+          });
+        });
+      }
+
+      function renderConfig() {
+        const isEn = currentLang === "en";
+        const modulesObj = {};
+        let heavyCount = 0;
+        MODULES.forEach((m) => {
+          const isHeavy = state[m.key] === "heavy";
+          if (isHeavy) heavyCount += 1;
+          modulesObj[m.key] = isHeavy ? m.heavy : m.lite;
+        });
+        const cfg = {
+          schema_version: "b2b-profile-5.0",
+          profile: currentProfile,
+          graceful_fallback_to_lite: true,
+          modules: modulesObj
+        };
+        document.getElementById("configPreview").textContent = JSON.stringify(cfg, null, 2);
+        if (isEn) {
+          document.getElementById("fallbackNote").textContent = heavyCount === 0
+            ? "Pure Lite zero-dependency mode: runs out of the box on Python 3.10+ stdlib with no external plugins."
+            : heavyCount + " Heavy plugin(s) enabled: falls back automatically to the built-in Lite implementation if optional dependencies are missing.";
+        } else {
+          document.getElementById("fallbackNote").textContent = heavyCount === 0
+            ? "纯 Lite 零依赖模式：无需任何外部插件或 pip install，Python 3.10+ 标准库开箱即跑。"
+            : "已启用 " + heavyCount + " 项 Heavy 扩展模块：缺失可选依赖时自动无痛回退到对应 Lite 内置实现。";
+        }
+      }
+
+      document.querySelectorAll("[data-preset]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const p = btn.getAttribute("data-preset");
+          currentProfile = p;
+          Object.assign(state, PRESETS[p]);
+          document.querySelectorAll("[data-preset]").forEach((b) => b.classList.toggle("active", b === btn));
+          renderModules();
+          renderConfig();
+        });
+      });
+
+      function renderMilestones() {
+        const isEn = currentLang === "en";
+        const tabsEl = document.getElementById("milestoneTabs");
+        const panelEl = document.getElementById("milestonePanel");
+        if (!tabsEl || !panelEl) return;
+        tabsEl.innerHTML = "";
+        MILESTONES.forEach((ms) => {
+          const on = ms.id === activeMilestone;
+          const b = document.createElement("button");
+          b.type = "button";
+          b.className = "chip-btn" + (on ? " active" : "");
+          b.setAttribute("role", "tab");
+          b.setAttribute("aria-selected", on ? "true" : "false");
+          b.setAttribute("data-tab", ms.id);
+          b.textContent = isEn ? ms.tab_en : ms.tab_zh;
+          b.addEventListener("click", () => {
+            activeMilestone = ms.id;
+            renderMilestones();
+          });
+          tabsEl.appendChild(b);
+        });
+        const cur = MILESTONES.find((m) => m.id === activeMilestone) || MILESTONES[0];
+        panelEl.innerHTML =
+          '<div class="cards-2">' +
+          cur.cards.map((c) =>
+            '<div class="exhibit-card">' +
+              "<h3>" + (isEn ? c.title_en : c.title_zh) + "</h3>" +
+              "<p>" + (isEn ? c.desc_en : c.desc_zh) + "</p>" +
+              '<span class="file-pill">' + c.file + "</span>" +
+            "</div>"
+          ).join("") +
+          "</div>";
+      }
+
+      function renderRecipes() {
+        const isEn = currentLang === "en";
+        const list = document.getElementById("recipeList");
+        list.innerHTML = "";
+        RECIPES.forEach((r) => {
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.className = "recipe-item" + (r.name === activeRecipe ? " active" : "");
+          btn.innerHTML = "<span><strong>" + r.name + "</strong><br /><small>" + (isEn ? r.title_en : r.title) + "</small></span><small>profile=" + r.profile + "</small>";
+          btn.addEventListener("click", () => {
+            activeRecipe = r.name;
+            renderRecipes();
+          });
+          list.appendChild(btn);
+        });
+        const cur = RECIPES.find((r) => r.name === activeRecipe) || RECIPES[0];
+        const cmd = "python3 runtime/b2b_runtime.py recipe-apply --root . --recipe " + cur.name;
+        const detail = document.getElementById("recipeDetail");
+        detail.innerHTML =
+          '<h3 style="margin:0 0 6px;font-size:17px;">' + (isEn ? cur.title_en : cur.title) + "</h3>" +
+          '<p style="margin:0;color:var(--muted);font-size:13.5px;">' + (isEn ? cur.summary_en : cur.summary) + "</p>" +
+          '<div class="meta-row"><span class="meta-tag">profile=' + cur.profile + '</span><span class="meta-tag">' + cur.budget + "</span></div>" +
+          '<ol class="step-ol">' + cur.bricks.map((b) => "<li>" + b + "</li>").join("") + "</ol>" +
+          '<div class="cmd-bar"><code>' + cmd + '</code><button class="copy-mini" type="button" id="copyRecipeCmd">' + (isEn ? "Copy Cmd" : "复制命令") + "</button></div>";
+        document.getElementById("copyRecipeCmd").addEventListener("click", function () {
+          copyText(cmd, this);
+        });
+      }
+
+      function copyText(text, btn) {
+        const orig = btn.textContent;
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(text).catch(() => {});
+        }
+        btn.textContent = currentLang === "en" ? "Copied!" : "已复制";
+        setTimeout(() => { btn.textContent = orig; }, 1400);
+      }
+
+      document.getElementById("copyBenchBtn").addEventListener("click", function () {
+        copyText("python3 benchmarks/run_suite.py", this);
+      });
+      document.getElementById("copyConfigBtn").addEventListener("click", function () {
+        copyText(document.getElementById("configPreview").textContent, this);
+      });
+
+      const themeBtn = document.getElementById("themeToggle");
+      function toggleTheme() {
+        const next = document.documentElement.getAttribute("data-theme") === "night" ? "day" : "night";
+        document.documentElement.setAttribute("data-theme", next);
+        themeBtn.textContent = next === "night" ? "🌙" : "☀️";
+      }
+      themeBtn.addEventListener("click", toggleTheme);
+
+      // Ctrl+K Palette
+      const CMDK_ITEMS = [
+        { label: "跳转到：按需分层安装", label_en: "Jump to: Modular Installation", hint: "#install", run: () => document.getElementById("install").scrollIntoView() },
+        { label: "跳转到：实测基准与 5 行消融", label_en: "Jump to: 4D Benchmarks & 5-Row Ablation", hint: "#benchmarks", run: () => document.getElementById("benchmarks").scrollIntoView() },
+        { label: "跳转到：Lite / Heavy 模块配置器", label_en: "Jump to: Lite / Heavy Profile Builder", hint: "#modular", run: () => document.getElementById("modular").scrollIntoView() },
+        { label: "跳转到：v2.7 → v5.2.2 版本能力展厅", label_en: "Jump to: v2.7 → v5.2.2 Capability Gallery", hint: "#milestones", run: () => document.getElementById("milestones").scrollIntoView() },
+        { label: "跳转到：5 套场景配方（Recipes）", label_en: "Jump to: 5 Built-In Recipes", hint: "#recipes", run: () => document.getElementById("recipes").scrollIntoView() },
+        { label: "切换昼夜主题（Night / Day）", label_en: "Toggle Theme (Night / Day)", hint: "Theme", run: toggleTheme },
+        { label: "访问 GitHub 仓库 ↗", label_en: "Open GitHub Repository ↗", hint: "External", run: () => window.open("https://github.com/Gg22333/brick-by-brick", "_blank", "noopener,noreferrer") },
+        { label: "访问 zezeze · 个人创作基地 ↗", label_en: "Open zezeze · Creator Hub ↗", hint: "External", run: () => window.open("https://zezeze.bbroot.com/", "_blank", "noopener,noreferrer") },
+        { label: "访问 B站主页 ↗", label_en: "Open Bilibili Profile ↗", hint: "External", run: () => window.open("https://space.bilibili.com/1045951359", "_blank", "noopener,noreferrer") }
+      ];
+
+      const modal = document.getElementById("cmdkModal");
+      const input = document.getElementById("cmdkInput");
+      const listEl = document.getElementById("cmdkList");
+
+      function renderCmdk(q) {
+        const isEn = currentLang === "en";
+        const kw = (q || "").trim().toLowerCase();
+        listEl.innerHTML = "";
+        CMDK_ITEMS.filter((it) => {
+          const lbl = (isEn ? it.label_en : it.label).toLowerCase();
+          return !kw || lbl.includes(kw) || it.hint.toLowerCase().includes(kw);
+        }).forEach((it) => {
+          const b = document.createElement("button");
+          b.type = "button";
+          b.className = "cmdk-item";
+          b.innerHTML = "<span>" + (isEn ? it.label_en : it.label) + '</span><span class="k-hint">' + it.hint + "</span>";
+          b.addEventListener("click", () => {
+            closeCmdk();
+            it.run();
+          });
+          listEl.appendChild(b);
+        });
+      }
+
+      function openCmdk() {
+        modal.hidden = false;
+        input.value = "";
+        input.placeholder = currentLang === "en"
+          ? "Search sections, toggle theme, or open links... (Esc to close)"
+          : "搜索板块、切换主题或直达链接... (Esc 关闭)";
+        renderCmdk("");
+        input.focus();
+      }
+      function closeCmdk() { modal.hidden = true; }
+
+      document.getElementById("cmdkTrigger").addEventListener("click", openCmdk);
+      modal.addEventListener("click", (e) => { if (e.target === modal) closeCmdk(); });
+      input.addEventListener("input", () => renderCmdk(input.value));
+      document.addEventListener("keydown", (e) => {
+        if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
+          e.preventDefault();
+          modal.hidden ? openCmdk() : closeCmdk();
+        } else if (e.key === "Escape" && !modal.hidden) {
+          closeCmdk();
+        }
+      });
+
+      document.getElementById("langToggle").addEventListener("click", function () {
+        currentLang = currentLang === "zh" ? "en" : "zh";
+        document.documentElement.lang = currentLang === "en" ? "en" : "zh-CN";
+        this.textContent = currentLang === "zh" ? "EN" : "中文";
+        const dict = currentLang === "en" ? I18N_EN : I18N_ZH;
+        document.querySelectorAll("[data-i18n]").forEach((el) => {
+          const k = el.getAttribute("data-i18n");
+          if (dict[k]) el.innerHTML = dict[k];
+        });
+        renderInstallPanel();
+        renderModules();
+        renderConfig();
+        renderMilestones();
+        renderRecipes();
+      });
+
       renderInstallPanel();
       renderModules();
       renderConfig();
+      renderMilestones();
       renderRecipes();
     })();
   </script>
