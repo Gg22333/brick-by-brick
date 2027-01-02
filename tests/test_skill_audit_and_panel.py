@@ -94,6 +94,12 @@ class TestSkillAudit(unittest.TestCase):
             payload = json.loads(resp["result"]["content"][0]["text"])
             self.assertEqual(payload["schema_version"], skill_audit.AUDIT_SCHEMA_VERSION)
 
+    def test_skill_md_documents_panel_and_update_commands_as_reserved(self):
+        skill_text = (REPO_ROOT / "SKILL.md").read_text(encoding="utf-8")
+        for cmd in ("/b2b-panel", "/b2b-update"):
+            self.assertIn(cmd, skill_text)
+            self.assertIn(cmd, skill_audit.B2B_RESERVED_COMMANDS)
+
 
 class TestLocalControlPanel(unittest.TestCase):
     def test_panel_serves_ui_enforces_csrf_and_persists_safe_preferences(self):

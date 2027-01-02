@@ -37,7 +37,7 @@ EXECUTABLE_EXTS = frozenset({".py", ".sh", ".ps1", ".js", ".ts"})
 DOC_CONFIG_EXTS = frozenset({".md", ".json", ".yaml", ".yml", ".toml"})
 SCANNABLE_EXTS = EXECUTABLE_EXTS | DOC_CONFIG_EXTS
 
-B2B_RESERVED_COMMANDS = ("/b2b-init", "/b2b-next", "/b2b-audit", "/b2b-report")
+B2B_RESERVED_COMMANDS = ("/b2b-init", "/b2b-next", "/b2b-audit", "/b2b-report", "/b2b-panel", "/b2b-update")
 
 # Static security rules: (rule_id, severity, category, compiled_regex, summary)
 SECURITY_PATTERNS: list[tuple[str, str, str, re.Pattern[str], str]] = [
