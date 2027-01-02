@@ -527,7 +527,7 @@ class TestF01F09CompleteLifecycles(unittest.TestCase):
             old_off = os.environ.get("B2B_OFFLINE")
             os.environ["B2B_OFFLINE"] = "1"
             try:
-                upd = call_core(12, "b2b_check_update", {"offline": True})
+                upd = call_core(12, "b2b_check_update", {"offline": True, "use_cache": False})
                 self.assertEqual(upd["source"], "offline_skipped")
             finally:
                 if old_off is None:
