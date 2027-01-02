@@ -1054,7 +1054,7 @@ def dispatch_tool(name: str, args: dict[str, Any]) -> dict[str, Any]:
         if err:
             return {"merged": False, "commit_allowed": False, "verdict": "REJECTED", "reason": err}
     if name == "b2b_init":
-        return init_project(
+        res = init_project(
             args["project_root"],
             project_name=args.get("project_name"),
             execution_mode=args.get("execution_mode", "single"),
@@ -1064,6 +1064,10 @@ def dispatch_tool(name: str, args: dict[str, Any]) -> dict[str, Any]:
             module_overrides=args.get("module_overrides"),
             emit_agents_md_flag=bool(args.get("emit_agents_md", False)),
         )
+        if isinstance(res, dict):
+            res["quick_commands"] = ["/b2b-panel", "/b2b-update"]
+            res["onboarding_tip"] = "Tip (Mode A): /b2b-panel (local control panel) · /b2b-update (check/download updates)"
+        return res
     if name == "b2b_adopt":
         return adopt_project(
             args["project_root"],

@@ -35,20 +35,20 @@
         {
           "tier": "plugin",
           "url": "https://github.com/Gg22333/brick-by-brick/releases/download/v5.3.0/brick-by-brick-v5.3.0-plugin.zip",
-          "size_bytes": 306253,
-          "sha256": "0673eb40be28989d46c2df4af4709ed59147729d16c55425c9506a0b08994148"
+          "size_bytes": 308963,
+          "sha256": "263a60548f43338e8ba3ff06162e718febc0a8638a3bc3fbfa95f245dc75d105"
         },
         {
           "tier": "skill",
           "url": "https://github.com/Gg22333/brick-by-brick/releases/download/v5.3.0/brick-by-brick-v5.3.0-skill.zip",
-          "size_bytes": 42379,
-          "sha256": "d89d57d6461dbb32fb2c3c35e66a0a17834a926d10f17ce42c72d51c3e164cad"
+          "size_bytes": 42935,
+          "sha256": "4d7b602107277ba485e74b5daf90179ab2036dfc91d91e128f13bdd4dbb1838a"
         },
         {
           "tier": "runtime",
           "url": "https://github.com/Gg22333/brick-by-brick/releases/download/v5.3.0/brick-by-brick-v5.3.0-runtime.zip",
-          "size_bytes": 507471,
-          "sha256": "770c507e0410da8e947eb667e99abf450a56efced64537109b769ffbb40b409e"
+          "size_bytes": 510035,
+          "sha256": "e657e8a3730be58944bcaaf2d1f62a8cbca4441410e2d92c7b23bdd6d5fbd39d"
         }
       ]
     },

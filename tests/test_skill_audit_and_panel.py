@@ -99,6 +99,41 @@ class TestSkillAudit(unittest.TestCase):
         for cmd in ("/b2b-panel", "/b2b-update"):
             self.assertIn(cmd, skill_text)
             self.assertIn(cmd, skill_audit.B2B_RESERVED_COMMANDS)
+        self.assertIn(
+            "Tip (Mode A): /b2b-panel (local control panel) · /b2b-update (check/download updates)",
+            skill_text,
+        )
+
+    def test_b2b_init_returns_panel_and_update_quick_commands_once(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            resp = mcp_server.handle_request(
+                {
+                    "jsonrpc": "2.0",
+                    "id": 100,
+                    "method": "tools/call",
+                    "params": {"name": "b2b_init", "arguments": {"project_root": tmp}},
+                },
+                toolset="full",
+            )
+            self.assertFalse(resp["result"]["isError"])
+            payload = json.loads(resp["result"]["content"][0]["text"])
+            self.assertTrue(payload.get("initialized"))
+            self.assertEqual(payload.get("quick_commands"), ["/b2b-panel", "/b2b-update"])
+            tip = payload.get("onboarding_tip", "")
+            self.assertIn("/b2b-panel", tip)
+            self.assertIn("/b2b-update", tip)
+            status = mcp_server.handle_request(
+                {
+                    "jsonrpc": "2.0",
+                    "id": 101,
+                    "method": "tools/call",
+                    "params": {"name": "b2b_status", "arguments": {"project_root": tmp}},
+                },
+                toolset="full",
+            )
+            status_payload = json.loads(status["result"]["content"][0]["text"])
+            self.assertNotIn("quick_commands", status_payload)
+            self.assertNotIn("onboarding_tip", status_payload)
 
 
 class TestLocalControlPanel(unittest.TestCase):

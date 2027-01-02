@@ -166,8 +166,6 @@ brick-by-brick/
 - **环境与外部 Skill 安全审计 + 本地可视化控制面板**：运行 `python3 runtime/b2b_runtime.py audit-env .` 对外部 Skill 做纯只读兼容性与安全扫描；运行 `python3 runtime/b2b_runtime.py panel .` 打开纯标准库 `127.0.0.1` 本地可视化控制面板（带 CSRF 令牌防护）。
 - **主-子-主 & 单智能体四轮防作弊索引包**：通过 `charter-project-plan` → `charter-exec-plan` → `charter-issue` → `charter-enforce` 生成带摘要的 `index_bundle.json`，检查已声明的变更、占位符、契约摘要与轮次顺序。
 - **动态日志容量上限**：`.b2b/mcp_usage.jsonl` 按剩余磁盘空间与账本规模动态适配轮转阈值（默认基线 2 MiB，低磁盘自动收紧至 512 KiB，大磁盘平滑上浮至 8 MiB，亦可设置 `B2B_USAGE_MAX_BYTES` 覆写）。
-- **斜杠命令 `/b2b-panel`**：通过 `python3 -B runtime/b2b_runtime.py panel .`（Windows 用 `python`，支持 `--port <port>`、`--skills-dir <dir>`、`--stop`）在后台启动仅监听 `127.0.0.1` 的本地控制面板，返回 `http://127.0.0.1:<port>` 地址；`--stop` 或用户要求时终止后台进程，绝不绑定 `0.0.0.0`。Mode B（无终端网页对话）请说明本地 HTTP 面板需要 Mode A，并改用 `/b2b-audit` 或 `/b2b-report`。
-- **斜杠命令 `/b2b-update`**：通过 `b2b_check_update`（MCP）或 `python3 -B runtime/b2b_runtime.py check-update --no-cache` 检查更新（支持 `--include-prerelease`），用 `--disable` / `--enable` 开关被动提醒；`--download <plugin|skill|runtime> <dest>` 执行 `download-update --tier <tier> --dest <dest>`，强制 HTTPS + SHA-256 校验，绝不自动解包或覆盖已有文件。Mode B（无网络/运行时）请说明实时检查需要 Mode A，并指向 `https://github.com/Gg22333/brick-by-brick/releases`。
 
 ## 开源协议
 
