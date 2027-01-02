@@ -25,3 +25,10 @@ python3 scripts/fingerprint_sign.py .
 - [ ] `python3 scripts/pre_end_check.py .` passes with 0 leaks and 0 broken Markdown links
 - [ ] `CHANGELOG.md` updated for user-facing changes
 - [ ] No runtime control files (`.b2b/`, `.b2b.lock`, `*_ckpt_latest.zip`) committed
+
+## Release Checklist
+
+- [ ] Run the full release gates before tagging: `python3 -W error::ResourceWarning -m unittest discover -s tests -v`, `python3 scripts/self_test.py`, and `python3 scripts/pre_end_check.py .`
+- [ ] **Bilingual Release Body (Hard Rule)**: Every new version's GitHub Release body MUST be bilingual — Simplified Chinese first, English after.
+- [ ] **Asset Table Consistency (Hard Rule)**: Every `size_bytes` and `SHA-256` in the Release Assets table MUST exactly match the final uploaded Release assets and the same version's `artifacts` entries in `docs/version.json`.
+- [ ] **Immutable History (Hard Rule)**: NEVER modify, re-upload, or replace the archives or tags of historical releases.

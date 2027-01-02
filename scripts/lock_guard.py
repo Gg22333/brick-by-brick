@@ -121,7 +121,12 @@ def _metadata_guard(directory):
         locked = False
         try:
             if os.fstat(fd).st_size == 0:
-                os.write(fd, b"\0")
+                try:
+                    os.write(fd, b"\0")
+                except PermissionError:
+                    # Another process holds the msvcrt lock on byte 0 while this
+                    # handle still observes a zero-length file: treat as contention.
+                    pass
             os.lseek(fd, 0, os.SEEK_SET)
             try:
                 msvcrt.locking(fd, msvcrt.LK_NBLCK, 1)
