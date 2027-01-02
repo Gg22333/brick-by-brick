@@ -156,6 +156,7 @@ class TestR05SafeDownload(unittest.TestCase):
         finally:
             safe_download.MAX_DOWNLOAD_BYTES = old_cap
 
+    @unittest.skipUnless(os.name == "posix" and hasattr(os, "geteuid"), "POSIX directory write-bit semantics required")
     def test_unwritable_dest_fails_cleanly_without_corrupting_existing(self):
         payload = b"zipdata"
         url = "https://github.com/Gg22333/brick-by-brick/releases/download/v5.3.1/brick-by-brick-v5.3.1-plugin.zip"
