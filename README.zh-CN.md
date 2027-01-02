@@ -4,16 +4,16 @@
 
 **面向大模型长任务与大输入输出场景的零依赖持久化执行内核（刹车、罗盘与限位开关）——坚持「轻核零依赖 + 重能力分块自由插拔」架构：核心零外部依赖（`dependencies = []`，纯 Python 3.10+ 标准库 + Markdown）、零常驻进程，重能力插件按需挂载并在缺依赖时 100% 自动回退 Lite。**
 
-[English](README.md) | **简体中文** · [官方网站 ↗](https://gg22333.github.io/brick-by-brick/) · [Releases 下载 ↗](https://github.com/Gg22333/brick-by-brick/releases/tag/v5.2.2)
+[English](README.md) | **简体中文** · [官方网站 ↗](https://gg22333.github.io/brick-by-brick/) · [Releases 下载 ↗](https://github.com/Gg22333/brick-by-brick/releases/tag/v5.3.0)
 
 [按需分层安装](#按需分层安装) · [记忆与任务生命周期](#记忆与任务生命周期) · [离线基准评测](#离线基准评测) · [核心能力演进](#核心能力演进) · [60 秒快速开始](#60-秒快速开始)
 
 ---
 
-> **成熟度与评测范围说明（`v5.2.2`，跨平台支持 · Linux / macOS / Windows）**：
+> **成熟度与评测范围说明（`v5.3.0`，跨平台支持 · Linux / macOS / Windows）**：
 > - `benchmarks/run_suite.py` 是**离线确定性微基准与反膨胀回归门禁**，而非真实大模型 SWE-bench 评测；其分数衡量的是架构不变量执行效果，而非端到端模型智力。
 > - `runtime/meta_harness.py` 执行的是带显式人工审批门的**确定性规则启发式参数调优**（非黑盒强化学习）。
-> - `v5.2.2` 延续并加固了物理级**记忆与任务分离**（`runtime/memory_separation.py`）：`GlobalMemoryStore`（独立根目录、命名空间、跨进程锁、无锁只读审计与哈希链账本）↔ `MemoryGateway`（ACL + 检索预算）↔ 隔离 `TaskWorkspace` + `Verified Memory Promotion Pipeline`（仅允许经过验证且有证据支撑的 `CONFIRMED` 事实晋升）。
+> - `v5.3.0` 延续并加固了物理级**记忆与任务分离**（`runtime/memory_separation.py`）：`GlobalMemoryStore`（独立根目录、命名空间、跨进程锁、无锁只读审计与哈希链账本）↔ `MemoryGateway`（ACL + 检索预算）↔ 隔离 `TaskWorkspace` + `Verified Memory Promotion Pipeline`（仅允许经过验证且有证据支撑的 `CONFIRMED` 事实晋升）。
 
 ## 为什么需要 `brick-by-brick`？
 
@@ -21,45 +21,45 @@
 
 `brick-by-brick` 提供一套物理隔离、可审计、可回退的双轨执行内核：
 
-- **Track A（`SKILL.md` + 14 份渐进式参考文档 `references/*.md`）**：纯 Markdown 协议技能，零 `.py` 依赖，可直接用于 Web 聊天或受限沙箱；物理分离只读 `B2B_ORIGIN.md`（`ORIGIN_SHA256` 防篡改锁，仅允许 `[B2B:ORIGIN:AMEND]` 修订）与滚动 `B2B_STATE.md`，强制执行 4 项可见输出契约、3 级主动原点召回（Active Origin Recall）与 `GATE_POLICY` 人工检查点。
+- **Track A（`SKILL.md` + 19 份渐进式参考文档 `references/*.md`）**：纯 Markdown 协议技能，零 `.py` 依赖，可直接用于 Web 聊天或受限沙箱；物理分离只读 `B2B_ORIGIN.md`（`ORIGIN_SHA256` 防篡改锁，仅允许 `[B2B:ORIGIN:AMEND]` 修订）与滚动 `B2B_STATE.md`，强制执行 4 项可见输出契约、3 级主动原点召回（Active Origin Recall）与 `GATE_POLICY` 人工检查点。
 - **Track B（纯标准库 Python 3.10+ 运行时）**：零第三方依赖（`dependencies = []`），提供只追加 SHA-256 哈希链防篡改账本（`.b2b/events.jsonl`）、SQLite WAL 投影、按 Brick 定点 Time-Travel 回退、55 个 MCP 工具、100% 自动回退 Lite 的可插拔 Heavy 插件、Swarm/PID/MAP-Elites 调控、Git Merge Driver、适应性免疫抗体库、SFT/OTel 导出器、认知地平线模块以及物理级记忆任务分离。
 
 <a id="按需分层安装"></a>
 ## 按需分层安装
 
-`brick-by-brick` 按三种形态分层分发——既可以零代码只装协议 Skill，也可以桌面端一键安装包含 v5.2.2 的 44 个本地 MCP 工具的完整插件：
+`brick-by-brick` 按三种形态分层分发——既可以零代码只装协议 Skill，也可以桌面端一键安装包含 v5.3.0 的 55 个本地 MCP 工具（支持 13 工具 `core` 模式）的完整插件：
 
 | 形态 | 发布包 | 包含内容 | 适用场景 |
 | :--- | :--- | :--- | :--- |
 | **1. 完整桌面插件（Mode A · 推荐）** | [`brick-by-brick-v5.3.0-plugin.zip`](https://github.com/Gg22333/brick-by-brick/releases/download/v5.3.0/brick-by-brick-v5.3.0-plugin.zip) | `.codex-plugin/plugin.json` + `.claude-plugin/plugin.json` + `.mcp.json` + `skills/brick-by-brick/` + 55 工具零依赖本地 MCP Server（`full` 55 / `core` 13） | **Codex Desktop / Claude Code** —— 直接拖入“创建插件”弹窗，同时获得协议纪律与本地账本/锁/审计硬执行。 |
-| **2. 仅安装 Skill（Mode B · 零代码）** | [`brick-by-brick-v5.3.0-skill.zip`](https://github.com/Gg22333/brick-by-brick/releases/download/v5.3.0/brick-by-brick-v5.3.0-skill.zip)（或单文件 [`SKILL.md`](https://github.com/Gg22333/brick-by-brick/releases/download/v5.3.0/SKILL.md)） | 纯 Markdown 执行协议 + 14 份 `references/*.md`、`B2B_ORIGIN.md`、`ORIGIN_SHA256`、`RECALL:AUDIT`、`/b2b-init`、`/b2b-next`、`/b2b-audit` | **网页端（ChatGPT / Gemini / Claude Web）**或无终端环境 —— 零 Python 依赖，日后可无缝升级完整插件。 |
+| **2. 仅安装 Skill（Mode B · 零代码）** | [`brick-by-brick-v5.3.0-skill.zip`](https://github.com/Gg22333/brick-by-brick/releases/download/v5.3.0/brick-by-brick-v5.3.0-skill.zip)（或单文件 [`SKILL.md`](https://github.com/Gg22333/brick-by-brick/releases/download/v5.3.0/SKILL.md)） | 纯 Markdown 执行协议 + 19 份 `references/*.md`、`B2B_ORIGIN.md`、`ORIGIN_SHA256`、`RECALL:AUDIT`、`/b2b-init`、`/b2b-next`、`/b2b-audit` | **网页端（ChatGPT / Gemini / Claude Web）**或无终端环境 —— 零 Python 依赖，日后可无缝升级完整插件。 |
 | **3. 源码与 CLI 运行包（开发者 / CI）** | [`brick-by-brick-v5.3.0-runtime.zip`](https://github.com/Gg22333/brick-by-brick/releases/download/v5.3.0/brick-by-brick-v5.3.0-runtime.zip) 或 `git clone` | 完整源码树、275 项严格单测、离线 4 维基准套件、Git Merge Driver、可选 Heavy `plugins/` | **开发者、CI 门禁、自定义 MCP 配置**（支持 `uvx`、`pip install -e .` 与本地全量验收）。 |
 
 > **Windows 桌面插件 MCP 提示**：`.mcp.json` 默认使用 `"command": "python3"`。若 Windows 本机 `PATH` 中无 `python3`，将其改为 `"python"` 或手动指向 `python -B <plugin_dir>/integrations/mcp_server.py` 即可。若 Codex Desktop 新会话未自动暴露插件内置 Skill，可将 `skills/brick-by-brick/` 复制到 `~/.codex/skills/brick-by-brick/`。
 
 <a id="记忆与任务生命周期"></a>
-## 记忆与任务生命周期（`v5.2.2`）
+## 记忆与任务生命周期（`v5.3.0`）
 
 **记忆独立于任务生命周期。** 任务归档、暂停和迁移不会清除已晋升的共享记忆；读取共享记忆不会修改其他任务的执行状态，也不会刷新全局事实的访问计数。经过验证的更新保留旧版本及审计记录；恢复异常时停止写入并保留恢复证据。
 
 迁移与恢复细则请参阅 [记忆与任务分离架构](references/MEMORY_TASK_SEPARATION.md) 与 [验收报告与迁移说明](AUDIT_V5.2.1.md)。
 
-### 运行与安全护栏（`v5.2.2`）
+### 运行与安全护栏（`v5.3.0`）
 
-- **跨平台运行时**：v5.2.2 的 44 个 MCP 工具在 Linux / macOS / Windows 的可信本地文件系统上均基于纯 Python 3.10+ 标准库运行（请勿让旧版本与本版同时写入同一工作区）。可运行 `python -B examples/validate_local_release.py` 压测 stdio 重启、审批、并发竞争与 100 块连续砖块。
+- **跨平台运行时**：v5.3.0 的 55 个 MCP 工具（`full` 55 / `core` 13）在 Linux / macOS / Windows 的可信本地文件系统上均基于纯 Python 3.10+ 标准库运行（请勿让旧版本与本版同时写入同一工作区）。可运行 `python -B examples/validate_local_release.py` 压测 stdio 重启、审批、并发竞争与 100 块连续砖块。
 - **并发租约**：妥善保存租约获取 token，释放时使用同一 owner/token，保持 worker ID 唯一，租约过期即停机。
 - **恢复与快照**：恢复前先停止写入方，移除待快照文件中的软链接/重解析点，并独立备份项目、记忆库与权限密钥。
 - **MCP 路径与命令边界**：导出工具（`b2b_export_dashboard`、`b2b_archive_export`）严格限制在 `project_root` 内；拒绝客户端传入任意 Shell 命令（仅允许服务端通过 `B2B_MCP_VERIFIERS_JSON` 预注册的 `verifier_id`）。
 - **无锁只读记忆审计**：`GlobalMemoryStore` 的审计与检索支持无写锁只读模式（在 `chmod 555` 目录下也可运行），检测到未决 WAL 时失败关闭（fail-closed）。
 
 <a id="离线基准评测"></a>
-## 离线基准评测（`v5.2.2` 确定性套件）
+## 离线基准评测（`v5.3.0` 确定性套件）
 
 纯 Python 3 标准库离线运行（`python3 benchmarks/run_suite.py`，本地实测耗时 `52.98 ms`，因环境而异）：
 
 - **四维综合得分**：Raw 基线 `0.205` vs **B2B Lite `0.9663`** vs **B2B Pro `0.9788`**
 - **执行成本降幅**：`200.0 -> 54.0` 单位（**-73.0%**），验证缓存命中 `6/6`
-- **严格测试门禁**：`181/181` 严格单测通过（`python3 -W error::ResourceWarning`）+ `self_test.py` `5/5` PASS + `pre_end_check.py` `0` 泄漏
+- **严格测试门禁**：`275/275` 严格单测通过（`python3 -W error::ResourceWarning`）+ `self_test.py` `5/5` PASS + `pre_end_check.py` `0` 泄漏
 
 ### 四维对比（Raw 基线 vs B2B Lite vs B2B Pro）
 
@@ -81,7 +81,7 @@
 | 认知地平线（EVOI + 因果二分）与正交门面 | 1.0000 | 0.2000 | +0.8000 | `KEEP_IN_CORE` |
 
 <a id="核心能力演进"></a>
-## 核心能力演进（`v3.0.0 → v5.2.2`）
+## 核心能力演进（`v3.0.0 → v5.3.0`）
 
 | 版本 | 核心模块与能力 | 关键文件 |
 | --- | --- | --- |
@@ -94,6 +94,7 @@
 | **v4.0.0** | `.b2b/events.jsonl` 专用三路 Git Merge Driver（幂等去重 + 哈希链重封）、适应性免疫抗体库 `.b2b/antibodies.json`、64-hash MinHash 去重与 `export-sft`（含 TOON 格式）、OTel GenAI/MCP 导出与本地 `127.0.0.1` 只读 SSE `b2b watch` | `runtime/git_merge_driver.py`, `runtime/antibodies.py`, `runtime/sleep_consolidate.py`, `runtime/sft_exporter.py`, `runtime/watch_otel.py` |
 | **v5.0.0** | 认知假设账本与 EVOI 门控（`hypothesis_evoi.py`）、`O(log N)` 因果二分与反事实回放（`causal_bisect.py`）、离线元框架调优（`meta_harness.py` + 人工审批门）、宏 Playbook 编译器（`macro_compiler.py` -> `recipes/compiled/`）、三大正交收敛门面（`HomeostasisController`、`ContextPipeline`、`DeterministicGate`） | `runtime/hypothesis_evoi.py`, `runtime/causal_bisect.py`, `runtime/meta_harness.py`, `runtime/macro_compiler.py`, `runtime/orthogonal_core.py` |
 | **v5.2.0–v5.2.2** | 记忆与任务物理分离（`GlobalMemoryStore`、`MemoryGateway`、`TaskWorkspace`、Verified Memory Promotion Pipeline）、MCP 导出路径穿越封堵、`chmod 555` 无锁只读记忆审计与 WAL 失败关闭、Windows 并发锁与跨平台原子快照加固、三层按需分发包（`plugin.zip` / `skill.zip` / `runtime.zip`）与 44 工具零依赖 MCP | `runtime/memory_separation.py`, `integrations/mcp_server.py`, `.codex-plugin/plugin.json` |
+| **v5.3.0** | 验证结果与账本提交硬绑定（`runtime/gate_state.py`）、R01 脱敏实测报告、R02 验证完整性守卫、R03 独立审查协议、R04 被动版本提醒、R05 SHA-256 安全下载、R06 MCP 55/13 分层（`full` 55 / `core` 13）、三段式施工章程、127.0.0.1 本地控制面板与只读外部 Skill 审计 | `runtime/gate_state.py`, `runtime/field_report.py`, `runtime/verify_integrity.py`, `runtime/independent_review.py`, `runtime/update_check.py`, `runtime/safe_download.py`, `integrations/mcp_server.py`, `runtime/charter_bundle.py`, `runtime/control_panel.py`, `runtime/skill_audit.py` |
 
 ### 架构原则
 
@@ -132,9 +133,9 @@ python3 integrations/mcp_server.py --print-config cursor
 
 ```text
 brick-by-brick/
-├── SKILL.md                       # Track A 核心协议技能（v5.2.2）
-├── references/                    # 14 份渐进式参考手册（v3.0–v5.2.2）
-├── runtime/                       # Track B 纯标准库执行内核（账本、记忆隔离、地平线、Swarm、v5.2.2 核心）
+├── SKILL.md                       # Track A 核心协议技能（v5.3.0）
+├── references/                    # 19 份渐进式参考手册（v3.0–v5.3.0）
+├── runtime/                       # Track B 纯标准库执行内核（账本、记忆隔离、地平线、Swarm、v5.3.0 核心）
 ├── plugins/                       # 可选 Heavy 插件（CDP、Hybrid ISBC+MRL、Redis 租约、遥测），缺依赖自动回退 Lite
 ├── integrations/                  # 纯标准库 stdio MCP Server（55 工具）与 PreToolUse/Stop 钩子守卫
 ├── scripts/                       # 5 项 Heavy Armor 护甲脚本 + self_test 自测
