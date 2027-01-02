@@ -43,7 +43,7 @@ from semantic_contract import capture_contract_baseline, detect_semantic_conflic
 from verify_gate import verify_brick  # noqa: E402
 
 SCHEMA_VERSION = "3.3"
-SUITE_VERSION = "5.2.2"
+SUITE_VERSION = "5.3.0"
 
 
 def bench_dag_and_horizon() -> dict[str, Any]:

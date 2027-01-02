@@ -312,6 +312,10 @@ class LedgerRuntime:
             if not valid:
                 raise ValueError(f"State conflict for {brick_id}: stored={actual}, requested={state_from}->{state_to}")
 
+        if management is None and state_to in ("COMMIT_ALLOWED", "COMMITTED"):
+            from gate_state import validate_latest
+            validate_latest(self.root, brick_id)
+
         seq += 1
         ts = time.time()
         raw_payload = json.dumps(payload, sort_keys=True, ensure_ascii=False)

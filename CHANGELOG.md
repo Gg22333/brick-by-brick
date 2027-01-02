@@ -1,3 +1,21 @@
+## [5.3.0] - 2027-01-02
+
+### Added
+- **Verification-to-Commit Gate Binding (`runtime/gate_state.py`, `runtime/ledger_runtime.py`, `runtime/verify_gate.py`)**: Binds latest verification decisions directly to `COMMIT_ALLOWED` and `COMMITTED` ledger transitions; prevents committing stale, pending, rejected, or tampered brick results while preserving backward compatibility for legacy projects without enabled gates.
+- **R01 Redacted Field Report & Isolated MCP Usage Telemetry (`runtime/field_report.py`)**: Strict allowlist + fixed-enum `task_category` + double-pass redaction, 6-state event outcomes, EV receipt vs ledger source separation, Mode B `protocol_self_report` template, and dynamic adaptive usage log cap (`env > .b2b/config.json > dynamic`).
+- **R02 Verification Integrity Guard (`runtime/verify_integrity.py`)**: Protected `.b2b/acceptance_contract.json` hash lock, distinction between observed runtime checks vs caller-declared checks in strict mode, and non-blocking Python AST structural review signals.
+- **R03 Independent Review Protocol (`runtime/independent_review.py`)**: Read-only review packets excluding executor self-evaluation, `.b2b/independent_reviews.jsonl` verdict binding (`APPROVED` / `REJECTED` / `NEEDS_CHANGES` / `CONFLICT` / `STALE_REVIEW` / `RISK_ACCEPTED_NOT_APPROVED`).
+- **R04 Offline-Safe Version Discovery & Cumulative Diff (`runtime/update_check.py`)**: Passive non-blocking 24h cached update notice with persistent opt-out (`--disable` / `B2B_OFFLINE=1` / `B2B_NO_UPDATE_CHECK=1`), numeric prerelease ordering, and zero auto-download/auto-overwrite.
+- **R05 Explicit Verified Release Downloader (`runtime/safe_download.py`)**: HTTPS + host allowlist + redirect/size caps + SHA-256 verification + atomic exclusive publish (`os.link` / `O_CREAT|O_EXCL`), never unpacks or overwrites existing installations.
+- **R06 Layered MCP Toolset (`integrations/mcp_server.py`)**: `full` (default, 55 tools, 27,532 UTF-8 schema bytes) and `core` (13 lifecycle tools including `b2b_init`, 6,763 UTF-8 schema bytes, -75.4% UTF-8 schema bytes) with explicit switch hints and unified `CLI > env > .b2b/config.json > full` priority.
+- **Three-Stage Multi-Agent & Single-Agent Four-Turn Charter Bundle (`runtime/charter_bundle.py`)**: Master Project Plan -> Worker Execution Plan -> Master Sealed Implementation Charter & hard anti-cheat gates with canonical SHA-256 sealing and path-traversal protection.
+- **Local Web Control Panel (`runtime/control_panel.py`) & Read-Only External Skill Auditor (`runtime/skill_audit.py`)**: Strictly `127.0.0.1`-only session-token-protected panel with cross-process atomic `.b2b/config.json` locking, plus non-executing static skill compatibility/security scan with resource caps.
+
+### Verification
+- Full regression suite: **275 / 275 PASS** under `-W error::ResourceWarning` (Python 3.10+ stdlib only, zero third-party runtime dependencies).
+- Heavy Armor self-test: **5 / 5 PASS**; `scripts/pre_end_check.py`: **PASS**.
+- Note: R07 3-arm live model evaluation harness is included as scaffolding; live cross-model empirical trials remain scheduled for the post-release evaluation phase.
+
 ## [5.2.2] - 2026-12-31
 ### MCP Path Boundary, Read-Only Global Memory & Cross-Platform Hardening
 - **[P1] MCP Export Path Boundaries** (`integrations/mcp_server.py`): Enforced `_resolve_bounded_path()` (`realpath` + cross-platform drive + `commonpath`) on `b2b_export_dashboard(output_path)` and `b2b_archive_export(output_zip_path)`, closing arbitrary host file writes outside `project_root`.

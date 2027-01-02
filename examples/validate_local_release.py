@@ -37,7 +37,7 @@ def long_run(project):
 
 def stdio(project, calls):
     env = {k: v for k, v in os.environ.items() if not k.startswith("B2B_")}
-    env.update(B2B_PROJECT_ROOT=str(project), PYTHONUTF8="1",
+    env.update(B2B_OFFLINE="1", B2B_PROJECT_ROOT=str(project), PYTHONUTF8="1",
                B2B_MCP_VERIFIERS_JSON=json.dumps({"version": [sys.executable, "--version"]}))
     requests = [{"jsonrpc":"2.0", "id":0, "method":"initialize"}]
     for name, args in calls:

@@ -179,7 +179,7 @@ class TestV500CognitiveHorizonAndOrthogonalCore(unittest.TestCase):
 
     def test_06_benchmark_suite_v500_ablation_admission_gate(self) -> None:
         rep = run_all_benchmarks()
-        self.assertIn(rep["suite_version"], ("5.0.0", "5.1.0", "5.1.1", "5.1.2", "5.1.3", "5.1.4", "5.1.5", "5.1.6", "5.1.7", "5.1.8", "5.2.0", "5.2.1", "5.2.2"))
+        self.assertIn(rep["suite_version"], ("5.0.0", "5.1.0", "5.1.1", "5.1.2", "5.1.3", "5.1.4", "5.1.5", "5.1.6", "5.1.7", "5.1.8", "5.2.0", "5.2.1", "5.2.2", "5.3.0"))
         v5_rows = [r for r in rep["ablation_matrix"] if "Cognitive Horizon" in r["ablated_component"]]
         self.assertEqual(len(v5_rows), 1)
         self.assertEqual(v5_rows[0]["verdict"], "KEEP_IN_CORE")

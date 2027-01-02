@@ -1,13 +1,14 @@
 [build-system]
-requires = ["setuptools>=61.0"]
+requires = ["setuptools>=77.0.0"]
 build-backend = "setuptools.build_meta"
 
 [project]
 name = "brick-by-brick"
-version = "5.2.2"
-description = "Zero-dependency Long-Horizon & Large-I/O Execution Scheduler, Mode C Memory Engine, Open Archive 3.0 & 44-Tool MCP Server."
+version = "5.3.0"
+description = "Zero-dependency Long-Horizon & Large-I/O Execution Scheduler, Mode C Memory Engine, Open Archive 3.0 & MCP Server."
 readme = "README.md"
-license = { file = "LICENSE" }
+license = "MIT"
+license-files = ["LICENSE"]
 requires-python = ">=3.10"
 dependencies = []
 authors = [

@@ -2,7 +2,7 @@
 """Zero-dependency MCP (Model Context Protocol) stdio server for brick-by-brick Track B.
 
 Implements JSON-RPC 2.0 over newline-delimited stdio using Python 3 stdlib only.
-Exposes 44 tools across the 5-layer Long-Horizon & Large-I/O Execution Scheduler:
+Exposes 55 tools across the 5-layer Long-Horizon & Large-I/O Execution Scheduler:
 project initializer, ledger, DAG scheduler (single/wave, circuit-breaker fallback,
 cache pruning, dynamic brick splitting), TTL leases, wave merge gate, mechanical state
 projection, offline HTML dashboard exporter, risk-tiered GATE_POLICY, anti-tamper &
@@ -17,6 +17,7 @@ import json
 import os
 import re
 import sys
+import time
 from typing import Any
 
 _REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -26,6 +27,17 @@ if _RUNTIME_DIR not in sys.path:
 
 from context_gateway import build_handoff_package  # noqa: E402
 from dashboard_export import export_dashboard  # noqa: E402
+from field_report import export_field_report, record_mcp_usage  # noqa: E402
+from verify_integrity import register_acceptance_contract, evaluate_verification_integrity  # noqa: E402
+from independent_review import build_review_packet, record_independent_review, record_risk_acceptance, evaluate_review_gate  # noqa: E402
+from update_check import check_for_updates, get_passive_update_notice, set_auto_update_enabled  # noqa: E402
+from skill_audit import audit_environment_and_skills  # noqa: E402
+from charter_bundle import (  # noqa: E402
+    enforce_charter_gates,
+    issue_implementation_charter,
+    submit_execution_plan,
+    submit_project_plan,
+)
 from io_chunker import (  # noqa: E402
     check_budget_admission,
     commit_chunk_output,
@@ -65,8 +77,25 @@ from scheduler import (  # noqa: E402
 from verify_gate import verify_brick  # noqa: E402
 
 SERVER_NAME = "brick-by-brick-mcp"
-SERVER_VERSION = "5.2.2"
+SERVER_VERSION = "5.3.0"
 PROTOCOL_VERSION = "2024-11-05"
+TOOLSET_VERSION = "b2b-toolset-1.0"
+ALLOWED_TOOLSETS = ("core", "full")
+CORE_TOOL_NAMES: frozenset[str] = frozenset({
+    "b2b_init",
+    "b2b_status",
+    "b2b_event",
+    "b2b_transition",
+    "b2b_verify",
+    "b2b_verify_integrity",
+    "b2b_checkpoint",
+    "b2b_recover",
+    "b2b_handoff",
+    "b2b_memory_gateway_read",
+    "b2b_export_report",
+    "b2b_check_update",
+    "b2b_review_gate",
+})
 
 TOOLS: list[dict[str, Any]] = [
     {
@@ -147,6 +176,13 @@ TOOLS: list[dict[str, Any]] = [
                 "owned_paths": {"type": "array", "items": {"type": "string"}},
                 "protected_hashes": {"type": "object"},
                 "external_verifiers": {"type": "array", "items": {"type": "string"}, "uniqueItems": True},
+                "completed_checks": {"type": "array", "items": {"type": "string"}},
+                "strict_integrity": {"type": "boolean", "default": False},
+                "strict_review": {"type": "boolean", "default": False},
+                "allow_risk_acceptance": {"type": "boolean", "default": True},
+                "enforce_charter": {"type": "boolean", "default": True},
+                "charter_turn_id": {"type": "integer"},
+                "authorized_amendment": {"type": "boolean", "default": False},
             },
             "required": ["project_root", "brick_id", "files"],
         },
@@ -275,6 +311,172 @@ TOOLS: list[dict[str, Any]] = [
                 "title": {"type": "string"},
             },
             "required": ["project_root"],
+        },
+    },
+    {
+        "name": "b2b_export_report",
+        "description": "Export a redacted, allowlist-only field-test report (.b2b/B2B_FIELD_REPORT.md) with zero source code, paths, prompts, memory text, or secrets.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "project_root": {"type": "string"},
+                "output_path": {"type": "string"},
+                "task_category": {"type": "string"},
+                "extended": {"type": "boolean", "default": False},
+            },
+            "required": ["project_root"],
+        },
+    },
+    {
+        "name": "b2b_lock_contract",
+        "description": "R02: Lock SHA-256 hashes of protected test/verification files into .b2b/acceptance_contract.json.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "project_root": {"type": "string"},
+                "protected_files": {"type": "array", "items": {"type": "string"}},
+                "required_checks": {"type": "array", "items": {"type": "string"}},
+            },
+            "required": ["project_root", "protected_files"],
+        },
+    },
+    {
+        "name": "b2b_verify_integrity",
+        "description": "R02: Evaluate acceptance contract integrity and secondary Python AST structural review signals.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "project_root": {"type": "string"},
+                "completed_checks": {"type": "array", "items": {"type": "string"}},
+                "authorized_amendment": {"type": "boolean"},
+                "strict": {"type": "boolean"},
+            },
+            "required": ["project_root"],
+        },
+    },
+    {
+        "name": "b2b_review_record",
+        "description": "R03: Record an independent review verdict bound to artifact_sha256.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "project_root": {"type": "string"},
+                "brick_id": {"type": "string"},
+                "artifact_sha256": {"type": "string"},
+                "reviewer_source": {"type": "string"},
+                "verdict": {"type": "string"},
+                "independence_verified": {"type": "boolean"},
+                "open_issues": {"type": "array", "items": {"type": "string"}},
+            },
+            "required": ["project_root", "brick_id", "artifact_sha256", "reviewer_source", "verdict"],
+        },
+    },
+    {
+        "name": "b2b_review_gate",
+        "description": "R03: Evaluate independent review gate status (APPROVED / MISSING_REVIEW / STALE_REVIEW / REJECTED / CONFLICT / RISK_ACCEPTED_NOT_APPROVED).",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "project_root": {"type": "string"},
+                "brick_id": {"type": "string"},
+                "current_artifact_sha256": {"type": "string"},
+                "strict": {"type": "boolean"},
+            },
+            "required": ["project_root", "brick_id", "current_artifact_sha256"],
+        },
+    },
+    {
+        "name": "b2b_charter_project_plan",
+        "description": "Stage 1 (Master Agent): Submit top-level Project Plan for a multi-agent charter.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "turn_id": {"type": "integer", "minimum": 1},
+                "project_root": {"type": "string"},
+                "charter_id": {"type": "string"},
+                "master_id": {"type": "string"},
+                "title": {"type": "string"},
+                "objectives": {"type": "array", "items": {"type": "string"}},
+                "orchestration_mode": {"type": "string", "enum": ["multi_agent", "single_agent_multi_turn"]},
+                "non_negotiables": {"type": "array", "items": {"type": "string"}},
+                "risk_tier": {"type": "string", "enum": ["LOW", "MEDIUM", "HIGH"], "default": "MEDIUM"},
+            },
+            "required": ["project_root", "charter_id", "master_id", "title", "objectives"],
+        },
+    },
+    {
+        "name": "b2b_charter_exec_plan",
+        "description": "Stage 2 (Worker Sub-Agent): Submit Execution Plan back to Master Agent before coding.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "turn_id": {"type": "integer", "minimum": 1},
+                "project_root": {"type": "string"},
+                "charter_id": {"type": "string"},
+                "worker_id": {"type": "string"},
+                "steps": {"type": "array", "items": {"type": "string"}},
+                "planned_files": {"type": "array", "items": {"type": "string"}},
+                "proposed_checks": {"type": "array", "items": {"type": "string"}},
+                "assumptions": {"type": "array", "items": {"type": "string"}},
+            },
+            "required": ["project_root", "charter_id", "worker_id", "steps"],
+        },
+    },
+    {
+        "name": "b2b_charter_issue",
+        "description": "Stage 3 (Master Agent): Review Project + Execution plans, seal Implementation Charter with hard anti-cheat gates into an immutable Index Bundle.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "turn_id": {"type": "integer", "minimum": 1},
+                "project_root": {"type": "string"},
+                "charter_id": {"type": "string"},
+                "master_id": {"type": "string"},
+                "approved_steps": {"type": "array", "items": {"type": "string"}},
+                "gates": {"type": "object"},
+                "lock_protected_files": {"type": "boolean", "default": True},
+            },
+            "required": ["project_root", "charter_id", "master_id", "approved_steps", "gates"],
+        },
+    },
+    {
+        "name": "b2b_charter_enforce",
+        "description": "Stage 4: Mechanically enforce sealed Charter Anti-Cheat Gates (tamper check, scope, deliverables, forbidden patterns, checks, and R02 contract).",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "turn_id": {"type": "integer", "minimum": 1},
+                "project_root": {"type": "string"},
+                "changed_files": {"type": "array", "items": {"type": "string"}},
+                "completed_checks": {"type": "array", "items": {"type": "string"}},
+                "charter_id": {"type": "string"},
+                "authorized_amendment": {"type": "boolean", "default": False},
+            },
+            "required": ["project_root", "changed_files"],
+        },
+    },
+    {
+        "name": "b2b_audit_env",
+        "description": "Read-only environment health check and external skill compatibility/security audit (never executes external code).",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "project_root": {"type": "string"},
+                "skills_dirs": {"type": "array", "items": {"type": "string"}},
+            },
+        },
+    },
+    {
+        "name": "b2b_check_update",
+        "description": "R04: Offline-safe read-only version discovery and cumulative release diff checker (never downloads or overwrites).",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "include_prerelease": {"type": "boolean"},
+                "use_cache": {"type": "boolean"},
+                "offline": {"type": "boolean", "default": False},
+                "allow_network": {"type": "boolean"},
+            },
         },
     },
     {
@@ -1027,7 +1229,10 @@ def dispatch_tool(name: str, args: dict[str, Any]) -> dict[str, Any]:
             core_dim_min_weight=float(args.get("core_dim_min_weight", 0.20)),
         )
     if name == "b2b_status":
-        return _tool_status(args)
+        res = _tool_status(args)
+        if isinstance(res, dict):
+            res["update_notice"] = get_passive_update_notice()
+        return res
     if name == "b2b_event":
         rt = LedgerRuntime(args["project_root"])
         return rt.append_event(
@@ -1079,6 +1284,13 @@ def dispatch_tool(name: str, args: dict[str, Any]) -> dict[str, Any]:
             external_verifiers=external,
             test_baseline=args.get("test_baseline"),
             doc_rules=args.get("doc_rules"),
+            completed_checks=args.get("completed_checks"),
+            strict_integrity=bool(args.get("strict_integrity", False)),
+            strict_review=bool(args.get("strict_review", False)),
+            allow_risk_acceptance=bool(args.get("allow_risk_acceptance", True)),
+            enforce_charter=bool(args.get("enforce_charter", True)),
+            charter_turn_id=args.get("charter_turn_id"),
+            authorized_amendment=bool(args.get("authorized_amendment", False)),
         )
     if name == "b2b_checkpoint":
         return save_brick_checkpoint(args["project_root"], args["brick_id"])
@@ -1161,6 +1373,83 @@ def dispatch_tool(name: str, args: dict[str, Any]) -> dict[str, Any]:
             args["project_root"],
             output_path=safe_dash_out,
             title=args.get("title"),
+        )
+    if name == "b2b_export_report":
+        safe_rep_out = _resolve_bounded_path(args["project_root"], args.get("output_path"), "output_path")
+        return export_field_report(
+            args["project_root"],
+            output_path=safe_rep_out,
+            task_category=args.get("task_category"),
+            extended=bool(args.get("extended", False)),
+        )
+    if name == "b2b_lock_contract":
+        return register_acceptance_contract(
+            args["project_root"],
+            args["protected_files"],
+            required_checks=args.get("required_checks"),
+        )
+    if name == "b2b_verify_integrity":
+        return evaluate_verification_integrity(
+            args["project_root"],
+            completed_checks=args.get("completed_checks"),
+            authorized_amendment=bool(args.get("authorized_amendment", False)),
+            strict=bool(args.get("strict", False)),
+        )
+    if name == "b2b_review_record":
+        return record_independent_review(
+            args["project_root"],
+            args["brick_id"],
+            args["artifact_sha256"],
+            args["reviewer_source"],
+            args["verdict"],
+            independence_verified=bool(args.get("independence_verified", False)),
+            open_issues=args.get("open_issues"),
+        )
+    if name == "b2b_review_gate":
+        return evaluate_review_gate(
+            args["project_root"],
+            args["brick_id"],
+            args["current_artifact_sha256"],
+            strict=bool(args.get("strict", False)),
+        )
+    if name == "b2b_charter_project_plan":
+        return submit_project_plan(
+            args["project_root"], args["charter_id"], args["master_id"], args["title"],
+            args.get("objectives") or [], args.get("non_negotiables") or [],
+            risk_tier=args.get("risk_tier", "MEDIUM"),
+            orchestration_mode=args.get("orchestration_mode", "multi_agent"), turn_id=args.get("turn_id"),
+        )
+    if name == "b2b_charter_exec_plan":
+        return submit_execution_plan(
+            args["project_root"], args["charter_id"], args["worker_id"],
+            args.get("steps") or [], args.get("planned_files") or [],
+            args.get("proposed_checks") or [], assumptions=args.get("assumptions"), turn_id=args.get("turn_id"),
+        )
+    if name == "b2b_charter_issue":
+        return issue_implementation_charter(
+            args["project_root"], args["charter_id"], args["master_id"],
+            args.get("approved_steps") or [], args.get("gates") or {},
+            lock_protected_files=bool(args.get("lock_protected_files", True)), turn_id=args.get("turn_id"),
+        )
+    if name == "b2b_charter_enforce":
+        return enforce_charter_gates(
+            args["project_root"], args.get("changed_files") or [],
+            completed_checks=args.get("completed_checks"),
+            charter_id=args.get("charter_id"), turn_id=args.get("turn_id"),
+            authorized_amendment=bool(args.get("authorized_amendment", False)),
+        )
+    if name == "b2b_audit_env":
+        return audit_environment_and_skills(
+            args.get("project_root"),
+            skills_dirs=args.get("skills_dirs"),
+        )
+    if name == "b2b_check_update":
+        if "set_auto_check" in args and args["set_auto_check"] is not None:
+            return set_auto_update_enabled(bool(args["set_auto_check"]))
+        return check_for_updates(
+            include_prerelease=bool(args.get("include_prerelease", False)),
+            use_cache=bool(args.get("use_cache", True)),
+            allow_network=not args.get("offline", False) and bool(args.get("allow_network", True)),
         )
     if name == "b2b_io_slice":
         return slice_input(
@@ -1277,10 +1566,55 @@ def dispatch_tool(name: str, args: dict[str, Any]) -> dict[str, Any]:
     raise KeyError(f"Unknown tool: {name}")
 
 
-def handle_request(req: dict[str, Any]) -> dict[str, Any] | None:
+def resolve_toolset(toolset: str | None = None, project_root: str | None = None) -> str:
+    """Resolve active MCP toolset with strict priority:
+    1. Explicit CLI/arg toolset
+    2. B2B_MCP_TOOLSET environment variable
+    3. .b2b/config.json mcp_default_toolset (when project_root provided)
+    4. Default 'full'
+    """
+    if toolset is not None:
+        raw = str(toolset).strip().lower()
+    else:
+        env_ts = os.environ.get("B2B_MCP_TOOLSET", "").strip().lower()
+        if env_ts:
+            raw = env_ts
+        else:
+            raw = "full"
+            if project_root:
+                cfg_path = os.path.join(project_root, ".b2b", "config.json")
+                if os.path.isfile(cfg_path):
+                    try:
+                        with open(cfg_path, "r", encoding="utf-8") as fh:
+                            cfg = json.load(fh)
+                        if isinstance(cfg, dict) and cfg.get("mcp_default_toolset"):
+                            raw = str(cfg["mcp_default_toolset"]).strip().lower()
+                    except Exception:
+                        pass
+    if raw not in ALLOWED_TOOLSETS:
+        raise ValueError(f"Unsupported toolset {raw!r}; expected one of {ALLOWED_TOOLSETS}")
+    return raw
+
+
+def get_active_tools(toolset: str = "full") -> list[dict[str, Any]]:
+    active = resolve_toolset(toolset)
+    if active == "core":
+        return [t for t in TOOLS if t["name"] in CORE_TOOL_NAMES]
+    return list(TOOLS)
+
+
+def measure_toolset_schema_bytes(toolset: str = "full") -> int:
+    return len(json.dumps(get_active_tools(toolset), ensure_ascii=False).encode("utf-8"))
+
+
+_ALL_TOOL_NAMES: frozenset[str] = frozenset(t["name"] for t in TOOLS)
+
+
+def handle_request(req: dict[str, Any], *, toolset: str | None = None) -> dict[str, Any] | None:
     req_id = req.get("id")
     method = req.get("method", "")
     params = req.get("params") or {}
+    active_toolset = resolve_toolset(toolset, os.environ.get("B2B_PROJECT_ROOT") or os.getcwd())
 
     if method.startswith("notifications/"):
         return None
@@ -1292,18 +1626,56 @@ def handle_request(req: dict[str, Any]) -> dict[str, Any] | None:
             "result": {
                 "protocolVersion": PROTOCOL_VERSION,
                 "capabilities": {"tools": {}},
-                "serverInfo": {"name": SERVER_NAME, "version": SERVER_VERSION},
+                "serverInfo": {
+                    "name": SERVER_NAME,
+                    "version": SERVER_VERSION,
+                    "active_toolset": active_toolset,
+                    "toolset_version": TOOLSET_VERSION,
+                },
             },
         }
     if method == "ping":
         return {"jsonrpc": "2.0", "id": req_id, "result": {}}
     if method == "tools/list":
-        return {"jsonrpc": "2.0", "id": req_id, "result": {"tools": TOOLS}}
+        return {"jsonrpc": "2.0", "id": req_id, "result": {"tools": get_active_tools(active_toolset)}}
     if method == "tools/call":
         tool_name = params.get("name", "")
         tool_args = params.get("arguments") or {}
+        start = time.monotonic()
+        usage_root = tool_args.get("project_root") if isinstance(tool_args, dict) else None
+        if not usage_root:
+            usage_root = os.getenv("B2B_PROJECT_ROOT")
+        if usage_root and os.getenv("B2B_MCP_STRICT_ROOTS") == "1":
+            _, error = _resolve_mcp_root("B2B_PROJECT_ROOT", usage_root)
+            if error:
+                usage_root = None
+
+        def log_usage(success):
+            record_mcp_usage(usage_root, tool_name, success, (time.monotonic() - start) * 1000)
+
+        if active_toolset == "core" and tool_name in _ALL_TOOL_NAMES and tool_name not in CORE_TOOL_NAMES:
+            log_usage(False)
+            return {
+                "jsonrpc": "2.0",
+                "id": req_id,
+                "result": {
+                    "content": [{
+                        "type": "text",
+                        "text": json.dumps({
+                            "error": "TOOL_NOT_IN_ACTIVE_TOOLSET",
+                            "tool": tool_name,
+                            "active_toolset": active_toolset,
+                            "hint": "Switch to --toolset full (or set B2B_MCP_TOOLSET=full) to invoke this tool.",
+                        }, ensure_ascii=False),
+                    }],
+                    "isError": True,
+                },
+            }
         try:
             data = dispatch_tool(tool_name, tool_args)
+            failed = isinstance(data, dict) and (bool(data.get("error")) or
+                any(data.get(k) is False for k in ("ok", "commit_allowed", "allowed", "merged")))
+            log_usage(not failed)
             return {
                 "jsonrpc": "2.0",
                 "id": req_id,
@@ -1313,12 +1685,14 @@ def handle_request(req: dict[str, Any]) -> dict[str, Any] | None:
                 },
             }
         except KeyError as exc:
+            log_usage(False)
             return {
                 "jsonrpc": "2.0",
                 "id": req_id,
                 "error": {"code": -32602, "message": str(exc)},
             }
         except Exception as exc:
+            log_usage(False)
             return {
                 "jsonrpc": "2.0",
                 "id": req_id,
@@ -1335,7 +1709,8 @@ def handle_request(req: dict[str, Any]) -> dict[str, Any] | None:
     }
 
 
-def serve_stdio(stdin=None, stdout=None) -> int:
+def serve_stdio(stdin=None, stdout=None, *, toolset: str | None = None) -> int:
+    active_toolset = resolve_toolset(toolset, os.environ.get("B2B_PROJECT_ROOT") or os.getcwd())
     if os.environ.get("B2B_MCP_STRICT_ROOTS") == "1":
         from memory_separation import check_authority_config
         root = os.environ.get("B2B_MEMORY_ROOT")
@@ -1360,7 +1735,7 @@ def serve_stdio(stdin=None, stdout=None) -> int:
             out_stream.flush()
             continue
 
-        resp = handle_request(req)
+        resp = handle_request(req, toolset=active_toolset)
         if resp is not None:
             out_stream.write(json.dumps(resp, ensure_ascii=False) + "\n")
             out_stream.flush()
@@ -1381,6 +1756,7 @@ def render_mcp_client_config(
     *,
     use_uvx: bool = True,
     repo_root: str | None = None,
+    toolset: str | None = None,
 ) -> dict[str, Any]:
     """Generate ready-to-paste MCP client configuration JSON for major AI hosts."""
     c = str(client or "").strip().lower()
@@ -1398,6 +1774,10 @@ def render_mcp_client_config(
             "command": "python3",
             "args": [os.path.join(root, "integrations", "mcp_server.py")],
         }
+
+    if toolset is not None:
+        ts = resolve_toolset(toolset)
+        entry["args"] = list(entry["args"]) + ["--toolset", ts]
 
     if c in ("cursor", "claude-desktop", "claude-code", "gemini-cli", "antigravity"):
         return {
@@ -1428,6 +1808,12 @@ def cli_main(argv: list[str] | None = None) -> int:
         help="With --print-config, emit direct local python3 path instead of uvx.",
     )
     parser.add_argument(
+        "--toolset",
+        choices=list(ALLOWED_TOOLSETS),
+        default=None,
+        help="MCP toolset profile: 'core' (13 lifecycle tools, lower UTF-8 schema bytes) or 'full' (all tools, default).",
+    )
+    parser.add_argument(
         "--version",
         action="store_true",
         help="Print MCP server version and exit.",
@@ -1437,10 +1823,10 @@ def cli_main(argv: list[str] | None = None) -> int:
         print(f"{SERVER_NAME} {SERVER_VERSION}")
         return 0
     if args.print_config:
-        cfg = render_mcp_client_config(args.print_config, use_uvx=not args.local)
+        cfg = render_mcp_client_config(args.print_config, use_uvx=not args.local, toolset=args.toolset)
         print(json.dumps(cfg["config"], indent=2, ensure_ascii=False))
         return 0
-    return serve_stdio()
+    return serve_stdio(toolset=args.toolset)
 
 
 if __name__ == "__main__":

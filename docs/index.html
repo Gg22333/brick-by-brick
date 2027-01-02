@@ -3,9 +3,9 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>brick-by-brick v5.2.2 · Night Gallery Edition — 零依赖长任务执行内核</title>
+  <title>brick-by-brick v5.3.0 · Night Gallery Edition — 零依赖长任务执行内核</title>
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2032%2032%22%3E%3Crect%20width%3D%2232%22%20height%3D%2232%22%20rx%3D%227%22%20fill%3D%22%23131824%22/%3E%3Crect%20x%3D%224%22%20y%3D%225%22%20width%3D%2211%22%20height%3D%226%22%20rx%3D%221.6%22%20fill%3D%22%23eef2f9%22/%3E%3Crect%20x%3D%2217%22%20y%3D%225%22%20width%3D%2211%22%20height%3D%226%22%20rx%3D%221.6%22%20fill%3D%22%23f59e0b%22/%3E%3Crect%20x%3D%224%22%20y%3D%2213%22%20width%3D%226%22%20height%3D%226%22%20rx%3D%221.6%22%20fill%3D%22%23ea580c%22/%3E%3Crect%20x%3D%2212%22%20y%3D%2213%22%20width%3D%2210%22%20height%3D%226%22%20rx%3D%221.6%22%20fill%3D%22%23eef2f9%22/%3E%3Crect%20x%3D%2224%22%20y%3D%2213%22%20width%3D%224%22%20height%3D%226%22%20rx%3D%221.4%22%20fill%3D%22%23f59e0b%22/%3E%3Crect%20x%3D%224%22%20y%3D%2221%22%20width%3D%2212%22%20height%3D%226%22%20rx%3D%221.6%22%20fill%3D%22%23f59e0b%22/%3E%3Crect%20x%3D%2218%22%20y%3D%2221%22%20width%3D%2210%22%20height%3D%226%22%20rx%3D%221.6%22%20fill%3D%22%23eef2f9%22/%3E%3C/svg%3E" />
-  <meta name="description" content="brick-by-brick v5.2.2 独立项目展厅页（Night Gallery 风格）：轻核零依赖 + 重能力分块插拔的 AI 长任务持久化执行内核，181/181 严格单测、4 维离线基准 0.9788、成本 -73.0%。" />
+  <meta name="description" content="brick-by-brick v5.3.0 独立项目展厅页（Night Gallery 风格）：轻核零依赖 + 重能力分块插拔的 AI 长任务持久化执行内核，275/275 严格单测、4 维离线基准 0.9788、成本 -73.0%。" />
   <style>
     :root {
       --bg: #080b13;
@@ -528,6 +528,8 @@
       color: #8b9bb8;
     }
     .copy-mini {
+      white-space: nowrap;
+      flex-shrink: 0;
       font-family: var(--mono);
       font-size: 11.5px;
       padding: 5px 11px;
@@ -903,7 +905,7 @@
       <a class="brand" href="#top">
         <span class="brand-mark" aria-hidden="true"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><rect width="32" height="32" rx="7" fill="#131824"/><rect x="4" y="5" width="11" height="6" rx="1.6" fill="#eef2f9"/><rect x="17" y="5" width="11" height="6" rx="1.6" fill="#f59e0b"/><rect x="4" y="13" width="6" height="6" rx="1.6" fill="#ea580c"/><rect x="12" y="13" width="10" height="6" rx="1.6" fill="#eef2f9"/><rect x="24" y="13" width="4" height="6" rx="1.4" fill="#f59e0b"/><rect x="4" y="21" width="12" height="6" rx="1.6" fill="#f59e0b"/><rect x="18" y="21" width="10" height="6" rx="1.6" fill="#eef2f9"/></svg></span>
         <span>brick-by-brick</span>
-        <span class="ver-tag">v5.2.2</span>
+        <span class="ver-tag">v5.3.0</span>
       </a>
       <nav class="nav-links" aria-label="主导航">
         <a href="#install" data-i18n="nav_install">按需安装</a>
@@ -911,6 +913,7 @@
         <a href="#modular" data-i18n="nav_mod">轻重组合</a>
         <a href="#milestones" data-i18n="nav_ms">版本演进</a>
         <a href="#recipes" data-i18n="nav_rec">场景配方</a>
+        <a href="#feedback" data-i18n="nav_fb">实测反馈</a>
       </nav>
       <div class="nav-tools">
         <button id="cmdkTrigger" class="icon-btn" type="button" title="快捷指令面板">Ctrl+K</button>
@@ -924,8 +927,8 @@
     <div class="now-strip">
       <div class="now-left">
         <span class="pulse-dot" aria-hidden="true"></span>
-        <span data-i18n="now_text">当前展品：<strong>brick-by-brick v5.2.2</strong>（跨平台支持 · Linux / macOS / Windows）</span>
-        <span class="now-meta">181/181 PASS · 44 MCP Tools · 0 Deps</span>
+        <span data-i18n="now_text">当前展品：<strong>brick-by-brick v5.3.0</strong>（跨平台支持 · Linux / macOS / Windows）</span>
+        <span class="now-meta">275/275 PASS · 55 MCP Tools · 0 Deps</span>
       </div>
       <a class="ext-link" href="https://github.com/Gg22333/brick-by-brick" target="_blank" rel="noopener noreferrer" data-i18n="now_repo">GitHub 仓库 ↗</a>
     </div>
@@ -936,24 +939,24 @@
           <span class="kicker" data-i18n="hero_kicker">零外部依赖 · Python 3.10+ Stdlib + Markdown</span>
           <h1 data-i18n="hero_title">让 AI 长任务<span class="accent-grad">稳如砖石</span>：<br />轻核零依赖，重能力按需插拔</h1>
           <p class="hero-desc" data-i18n="hero_desc">
-            brick-by-brick v5.2.2 将防漂移哈希链账本、Mode C 双时态记忆、Goal-Horizon 目标自扩展、Swarm/PID 稳态调控、Git Merge Driver、免疫抗体库与 EVOI 认知假设、因果二分统一在同一套零依赖内核上——缺依赖 100% 自动回退 Lite。
+            brick-by-brick v5.3.0 将防漂移哈希链账本、Mode C 双时态记忆、Goal-Horizon 目标自扩展、Swarm/PID 稳态调控、Git Merge Driver、免疫抗体库与 EVOI 认知假设、因果二分统一在同一套零依赖内核上——缺依赖 100% 自动回退 Lite。
           </p>
           <div class="cta-row">
-            <button id="copyBenchBtn" class="btn btn-primary" type="button" data-i18n="cta_bench">复制 v5.2.2 基准命令</button>
+            <button id="copyBenchBtn" class="btn btn-primary" type="button" data-i18n="cta_bench">复制 v5.3.0 基准命令</button>
             <a href="#install" class="btn btn-outline" data-i18n="cta_install">按需选装（插件 / 纯 Skill）</a>
             <a href="https://github.com/Gg22333/brick-by-brick/releases" target="_blank" rel="noopener noreferrer" class="btn btn-outline" data-i18n="cta_rel">查看 Releases ↗</a>
           </div>
         </div>
 
-        <div class="terminal" aria-label="v5.2.2 Benchmark Preview">
+        <div class="terminal" aria-label="v5.3.0 Benchmark Preview">
           <div class="term-head">
             <div class="term-dots"><span></span><span></span><span></span></div>
-            <span>benchmarks/run_suite.py · v5.2.2</span>
+            <span>benchmarks/run_suite.py · v5.3.0</span>
           </div>
           <pre class="term-body"><span class="c-cmd">$ python3 benchmarks/run_suite.py</span>
-=== BRICK-BY-BRICK v5.2.2 DETERMINISTIC SUITE ===
+=== BRICK-BY-BRICK v5.3.0 DETERMINISTIC SUITE ===
 {
-  <span class="c-key">"strict_unit_tests"</span>: "181 / 181 PASS",
+  <span class="c-key">"strict_unit_tests"</span>: "275 / 275 PASS",
   <span class="c-key">"runtime_ms"</span>: 52.98,
   <span class="c-key">"composite_raw"</span>: 0.205,
   <span class="c-key">"composite_b2b_lite"</span>: <span class="c-ok">0.9663</span>,
@@ -967,11 +970,11 @@
 
       <div class="stats-grid">
         <div class="stat-tile">
-          <div class="stat-num">181 / 181</div>
+          <div class="stat-num">275 / 275</div>
           <div class="stat-lbl" data-i18n="s_tests">严格单测通过（-W error::ResourceWarning）</div>
         </div>
         <div class="stat-tile">
-          <div class="stat-num">44 Tools</div>
+          <div class="stat-num">55 Tools</div>
           <div class="stat-lbl" data-i18n="s_mcp">零依赖 stdio MCP Server 工具集</div>
         </div>
         <div class="stat-tile">
@@ -996,20 +999,20 @@
         <button type="button" class="install-card active" role="tab" aria-selected="true" data-install="plugin">
           <span class="install-badge" data-i18n="i_b1">推荐 · Codex / Claude Code</span>
           <h3 data-i18n="i_t1">1. 完整桌面插件（Mode A）</h3>
-          <p data-i18n="i_d1">一次打包 Skill 协议层（含 14 份参考）与 44 工具零依赖本地 MCP Server，内置 <code>.codex-plugin</code>、<code>.claude-plugin</code> 与 <code>.mcp.json</code>。</p>
-          <div class="install-meta"><span>brick-by-brick-v5.2.2-plugin.zip</span><span>↓</span></div>
+          <p data-i18n="i_d1">一次打包 Skill 协议层（含 19 份参考）与 55 工具零依赖本地 MCP Server（支持 13 工具 Core 精简模式），内置 <code>.codex-plugin</code>、<code>.claude-plugin</code> 与 <code>.mcp.json</code>。</p>
+          <div class="install-meta"><span>brick-by-brick-v5.3.0-plugin.zip</span><span>↓</span></div>
         </button>
         <button type="button" class="install-card" role="tab" aria-selected="false" data-install="skill">
           <span class="install-badge mint" data-i18n="i_b2">零代码 · 网页端通用</span>
           <h3 data-i18n="i_t2">2. 仅安装 Skill（Mode B）</h3>
           <p data-i18n="i_d2">只需 <code>SKILL.md</code> 与 <code>references/</code>，零 Python 依赖。直接上传到 ChatGPT / Claude“上传技能”弹窗，或贴入项目指令。</p>
-          <div class="install-meta"><span>brick-by-brick-v5.2.2-skill.zip</span><span>↓</span></div>
+          <div class="install-meta"><span>brick-by-brick-v5.3.0-skill.zip</span><span>↓</span></div>
         </button>
         <button type="button" class="install-card" role="tab" aria-selected="false" data-install="runtime">
           <span class="install-badge ice" data-i18n="i_b3">开发者 · CLI / CI</span>
           <h3 data-i18n="i_t3">3. 源码与 CLI 运行包</h3>
-          <p data-i18n="i_d3">包含完整 181 项严格单测、4 维离线基准、Git Merge Driver 与可插拔 Heavy 插件，支持 <code>uvx</code> 与 <code>pip install</code>。</p>
-          <div class="install-meta"><span>brick-by-brick-v5.2.2-runtime.zip</span><span>↓</span></div>
+          <p data-i18n="i_d3">包含完整 275 项严格单测、4 维离线基准、Git Merge Driver 与可插拔 Heavy 插件，支持 <code>uvx</code> 与 <code>pip install</code>。</p>
+          <div class="install-meta"><span>brick-by-brick-v5.3.0-runtime.zip</span><span>↓</span></div>
         </button>
       </div>
       <div id="installPanel" class="install-panel" role="tabpanel" aria-live="polite"></div>
@@ -1019,7 +1022,7 @@
       <div class="sec-head">
         <div>
           <div class="sec-eyebrow">Deterministic Verification</div>
-          <h2 data-i18n="b_title">v5.2.2 离线 4 维基准与 5 行消融准入门</h2>
+          <h2 data-i18n="b_title">v5.3.0 离线 4 维基准与 5 行消融准入门</h2>
           <p class="sec-sub" data-i18n="b_sub">纯 Python 标准库离线可复现评测（本次 52.98 ms，耗时因环境而异），每项核心机制必须通过消融校验才允许保留在核心中。</p>
         </div>
       </div>
@@ -1158,8 +1161,8 @@
       <div class="sec-head">
         <div>
           <div class="sec-eyebrow">Architecture Evolution</div>
-          <h2 data-i18n="ms_title">v2.7.0 → v5.2.2 全版本能力展厅</h2>
-          <p class="sec-sub" data-i18n="ms_sub">点击版本标签浏览从底层防线到 v5.2.2 记忆隔离与跨平台加固的全部落地模块。</p>
+          <h2 data-i18n="ms_title">v2.7.0 → v5.3.0 全版本能力展厅</h2>
+          <p class="sec-sub" data-i18n="ms_sub">点击版本标签浏览从底层防线到 v5.3.0 验证门禁闭环、本地控制面板与多智能体施工章程的全部落地模块。</p>
         </div>
       </div>
 
@@ -1182,10 +1185,62 @@
       </div>
     </section>
 
+    <section id="feedback" class="block">
+      <div class="sec-head">
+        <div>
+          <div class="sec-eyebrow">Field Telemetry &amp; Impact</div>
+          <h2 data-i18n="fb_title">效果怎么看 &amp; 实测数据反馈入口</h2>
+          <p class="sec-sub" data-i18n="fb_sub">默认仅在本地生成白名单脱敏报告（零源码、零路径、零提示词、零密钥、绝不自动上传），预览确认后再自愿提交。</p>
+        </div>
+      </div>
+
+      <div class="install-grid">
+        <div class="glass-card" style="display:flex;flex-direction:column;gap:12px;">
+          <span class="install-badge" data-i18n="fb_b1">Mode A · 桌面插件 / CLI</span>
+          <h3 style="margin:0;font-size:17px;" data-i18n="fb_t1">1. 一键导出脱敏实测报告</h3>
+          <p style="margin:0;color:var(--text-soft);font-size:13.5px;line-height:1.65;" data-i18n="fb_d1">任务结束后在对话输入 <code>/b2b-report</code> 或本地运行下方命令，只读聚合砖块数、验证通过率、漂移/回滚信号与 MCP 工具频次，生成 <code>.b2b/B2B_FIELD_REPORT.md</code>（亦可搭配 <code>b2b_export_dashboard</code> 查看可视化看板）。</p>
+          <div class="cmd-bar" style="margin-top:auto;">
+            <code>python3 runtime/b2b_runtime.py export-report .</code>
+            <button class="copy-mini" type="button" id="copyFbCliBtn" data-i18n="fb_copy_cmd">复制命令</button>
+          </div>
+        </div>
+
+        <div class="glass-card" style="display:flex;flex-direction:column;gap:12px;">
+          <span class="install-badge mint" data-i18n="fb_b2">Mode B · 网页纯 Skill</span>
+          <h3 style="margin:0;font-size:17px;" data-i18n="fb_t2">2. 网页端复盘自检指令</h3>
+          <p style="margin:0;color:var(--text-soft);font-size:13.5px;line-height:1.65;" data-i18n="fb_d2">在 ChatGPT / Claude / Gemini 网页端完成任务后，发送下方指令即可输出统一格式的脱敏自检卡片（无法统计的指标一律标 <code>unknown</code>，绝不编造数字）。</p>
+          <div class="cmd-bar" style="margin-top:auto;">
+            <code data-i18n="fb_prompt_code">/b2b-report 请按脱敏白名单格式输出本次任务的 B2B 效果复盘与卡壳点（不含源码与路径）</code>
+            <button class="copy-mini" type="button" id="copyFbPromptBtn" data-i18n="fb_copy_prompt">复制指令</button>
+          </div>
+        </div>
+
+        <div class="glass-card" style="display:flex;flex-direction:column;gap:12px;">
+          <span class="install-badge ice" data-i18n="fb_b3">自愿提交 · 零自动上传</span>
+          <h3 style="margin:0;font-size:17px;" data-i18n="fb_t3">3. 预览无误后提交 GitHub</h3>
+          <p style="margin:0;color:var(--text-soft);font-size:13.5px;line-height:1.65;" data-i18n="fb_d3">打开本地 <code>B2B_FIELD_REPORT.md</code> 确认不含任何私密内容后，复制粘贴到 GitHub Issue，顺手补一句「哪步最有用 / 哪步卡壳或绕过了校验」，即可直接推动 v5.3 迭代。</p>
+          <div class="install-actions" style="margin-top:auto;">
+            <a class="btn btn-primary" href="https://github.com/Gg22333/brick-by-brick/issues/new?title=%5BField+Report%5D+v5.3.0+Usage+Feedback&amp;body=%3C!--+%E8%AF%B7%E7%B2%98%E8%B4%B4+B2B_FIELD_REPORT.md+%E6%88%96+%2Fb2b-report+%E8%BE%93%E5%87%BA%EF%BC%88%E8%AF%B7%E5%8B%BF%E5%8C%85%E5%90%AB%E4%B8%9A%E5%8A%A1%E6%BA%90%E7%A0%81%E4%B8%8E%E5%AF%86%E9%92%A5%EF%BC%89+--%3E%0A" target="_blank" rel="noopener noreferrer" data-i18n="fb_submit">提交实测反馈 Issue ↗</a>
+          </div>
+        </div>
+      </div>
+
+      <div class="glass-card" style="margin-top:16px;display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:16px;">
+        <div>
+          <h3 style="margin:0 0 8px;font-size:15px;" data-i18n="fb_allow_t">白名单导出字段（仅聚合指标）</h3>
+          <p style="margin:0;color:var(--text-soft);font-size:13px;line-height:1.65;" data-i18n="fb_allow_d">仅包含：报告 schema 版本、B2B 版本、运行模式、证据等级、粗粒度系统类型、砖块总数与状态分布、验证通过/失败次数、护栏事件计数、MCP 工具调用频次与耗时区间、动态日志上限模式、数据缺失标记。</p>
+        </div>
+        <div>
+          <h3 style="margin:0 0 8px;font-size:15px;" data-i18n="fb_deny_t">默认严格排除（零隐私泄露）</h3>
+          <p style="margin:0;color:var(--text-soft);font-size:13px;line-height:1.65;" data-i18n="fb_deny_d">永不导出：文件路径、项目名、源码、diff、命令参数、提示词、长期记忆正文、原始日志、凭证密钥、设备 ID 或精确时间戳，并经过 RedactionHook 二次脱敏。更新检查支持 b2b check-update --disable 或 B2B_OFFLINE=1 一键关闭。</p>
+        </div>
+      </div>
+    </section>
+
     <footer class="creator-card">
       <div class="creator-info">
         <h3 data-i18n="ft_author">关于作者 · zezeze</h3>
-        <p data-i18n="ft_meta">brick-by-brick v5.2.2 · MIT License · Pure Python 3.10+ Stdlib + Markdown · 按 Ctrl+K 快速跳转</p>
+        <p data-i18n="ft_meta">brick-by-brick v5.3.0 · MIT License · Pure Python 3.10+ Stdlib + Markdown · 按 Ctrl+K 快速跳转</p>
       </div>
       <div class="creator-links">
         <a class="social-btn" href="https://zezeze.bbroot.com/" target="_blank" rel="noopener noreferrer" data-i18n="ft_hub">🌌 创作基地 ↗</a>
@@ -1269,6 +1324,55 @@
       };
 
       const MILESTONES = [
+        {
+          id: "v530",
+          tab_zh: "v5.3.0 验证门禁与本地面板",
+          tab_en: "v5.3.0 Gates & Control Panel",
+          cards: [
+            {
+              title_zh: "验证结果与账本提交硬绑定（Commit Gate）",
+              title_en: "Commit-Bound Verification Gate",
+              desc_zh: "将验证决定直接绑定到 COMMIT_ALLOWED / COMMITTED 状态迁移，阻断未通过、过期或产物被篡改后的砖块提交。",
+              desc_en: "Binds verification decisions directly to COMMIT_ALLOWED / COMMITTED ledger transitions, blocking unverified, stale, or tampered commits.",
+              file: "runtime/gate_state.py & ledger_runtime.py"
+            },
+            {
+              title_zh: "R02 验证完整性守卫 & R03 独立审查协议",
+              title_en: "R02 Integrity Guard & R03 Independent Review",
+              desc_zh: "验收契约哈希锁、观察/声明证据分离与 Python AST 复核信号；只读审查包支持 REJECTED/CONFLICT 硬阻断与诚实风险接受状态。",
+              desc_en: "Enforces acceptance-contract hash locks, observed vs declared check separation, AST review signals, and read-only review packets with hard blocks.",
+              file: "runtime/integrity_guard.py & independent_review.py"
+            },
+            {
+              title_zh: "三段式施工章程 & 127.0.0.1 本地控制面板",
+              title_en: "Three-Stage Charter & 127.0.0.1 Control Panel",
+              desc_zh: "支持主-子-主多智能体与单智能体四轮严格施工章程；本地只读控制面板（绑定 127.0.0.1，支持一次性安全导出）实时可视化任务状态。",
+              desc_en: "Ships multi-agent and single-agent four-turn charter bundles plus a localhost-only (127.0.0.1) control panel with one-shot export.",
+              file: "runtime/charter_protocol.py & local_panel.py"
+            },
+            {
+              title_zh: "R01 脱敏实测报告 & 外部 Skill 只读审计",
+              title_en: "R01 Redacted Field Report & Skill Auditor",
+              desc_zh: "严格白名单 + 双层脱敏本地实测报告与账本隔离式 MCP 频次统计；只读审计外部 Skill 安全与兼容性风险。",
+              desc_en: "Generates allowlist-only double-redacted local field reports, ledger-isolated MCP telemetry, and read-only external skill security/compatibility audits.",
+              file: "runtime/field_report.py & skill_auditor.py"
+            },
+            {
+              title_zh: "R04 被动版本提醒 & R05 SHA-256 安全下载",
+              title_en: "R04 Passive Update Check & R05 Safe Download",
+              desc_zh: "非阻塞 24h 缓存版本检查（可随时永久关闭）；显式下载仅核验 SHA-256 与 HTTPS 来源，绝不自动解包或覆盖现有文件。",
+              desc_en: "Non-blocking 24h-cached version checks with persistent opt-out; explicit HTTPS downloader verifies SHA-256 with zero auto-unpack or overwrite.",
+              file: "runtime/update_check.py & safe_download.py"
+            },
+            {
+              title_zh: "R06 MCP 工具集分层（55 full / 13 core）",
+              title_en: "R06 Layered MCP Toolsets (55 full / 13 core)",
+              desc_zh: "默认 55 工具全量可用（27,532 字节），一键切换 13 工具 Core 精简集（6,763 字节，UTF-8 schema 字节减少 75.4%）。",
+              desc_en: "Exposes 55 tools by default (27,532 bytes) or a 13-tool Core profile (6,763 bytes, -75.4% UTF-8 schema bytes) for lean sessions.",
+              file: "integrations/mcp_server.py"
+            }
+          ]
+        },
         {
           id: "v522",
           tab_zh: "v5.2.2 记忆隔离与加固",
@@ -1629,29 +1733,29 @@
           zh: {
             title: "完整桌面插件（Codex Desktop / Claude Code · Mode A）",
             steps: [
-              "下载 brick-by-brick-v5.2.2-plugin.zip（214 KB，内置 Skill + 44 工具本地 MCP Server）。",
+              "下载 brick-by-brick-v5.3.0-plugin.zip（299 KB，内置 Skill + 55 工具本地 MCP Server）。",
               "打开 Codex Desktop / Claude Code 的“创建插件”弹窗，直接拖入该压缩包并启用。",
               "Windows 若本机无 python3 命令，可将 .mcp.json 中的 python3 改为 python；若桌面端插件技能未自动出现在会话列表，可将 skill.zip 解压至 ~/.codex/skills/brick-by-brick/。"
             ],
             cmdLabel: "验证本地 MCP 服务",
-            cmd: "python3 -B integrations/mcp_server.py --version\n# 预期输出: brick-by-brick-mcp 5.2.2",
+            cmd: "python3 -B integrations/mcp_server.py --version\n# 预期输出: brick-by-brick-mcp 5.3.0",
             links: [
-              { label: "下载 plugin.zip (214 KB)", href: "https://github.com/Gg22333/brick-by-brick/releases/download/v5.2.2/brick-by-brick-v5.2.2-plugin.zip", primary: true },
-              { label: "查看 v5.2.2 Release ↗", href: "https://github.com/Gg22333/brick-by-brick/releases/tag/v5.2.2", primary: false }
+              { label: "下载 plugin.zip (299 KB)", href: "https://github.com/Gg22333/brick-by-brick/releases/download/v5.3.0/brick-by-brick-v5.3.0-plugin.zip", primary: true },
+              { label: "查看 v5.3.0 Release ↗", href: "https://github.com/Gg22333/brick-by-brick/releases/tag/v5.3.0", primary: false }
             ]
           },
           en: {
             title: "Complete Desktop Plugin (Codex Desktop / Claude Code · Mode A)",
             steps: [
-              "Download brick-by-brick-v5.2.2-plugin.zip (214 KB, bundles Skill + 44-tool local MCP server).",
+              "Download brick-by-brick-v5.3.0-plugin.zip (299 KB, bundles Skill + 55-tool local MCP server).",
               "Open Create Plugin in Codex Desktop or Claude Code and drag-and-drop the archive.",
               "On Windows without python3 on PATH, change python3 to python in .mcp.json. If plugin skills do not appear in a fresh session, also copy skills/brick-by-brick/ into ~/.codex/skills/."
             ],
             cmdLabel: "Verify Local MCP Server",
-            cmd: "python3 -B integrations/mcp_server.py --version\n# Expected: brick-by-brick-mcp 5.2.2",
+            cmd: "python3 -B integrations/mcp_server.py --version\n# Expected: brick-by-brick-mcp 5.3.0",
             links: [
-              { label: "Download plugin.zip (214 KB)", href: "https://github.com/Gg22333/brick-by-brick/releases/download/v5.2.2/brick-by-brick-v5.2.2-plugin.zip", primary: true },
-              { label: "View v5.2.2 Release ↗", href: "https://github.com/Gg22333/brick-by-brick/releases/tag/v5.2.2", primary: false }
+              { label: "Download plugin.zip (299 KB)", href: "https://github.com/Gg22333/brick-by-brick/releases/download/v5.3.0/brick-by-brick-v5.3.0-plugin.zip", primary: true },
+              { label: "View v5.3.0 Release ↗", href: "https://github.com/Gg22333/brick-by-brick/releases/tag/v5.3.0", primary: false }
             ]
           }
         },
@@ -1659,29 +1763,29 @@
           zh: {
             title: "仅安装 Skill（零代码 · Mode B · ChatGPT / Claude / Gemini 通用）",
             steps: [
-              "下载 brick-by-brick-v5.2.2-skill.zip（29 KB，根目录直接为 SKILL.md + 14 份参考文档），或直接下载单文件 SKILL.md。",
+              "下载 brick-by-brick-v5.3.0-skill.zip（41 KB，含 SKILL.md + 19 份参考文档），或直接下载单文件 SKILL.md。",
               "在 ChatGPT / Claude 的“上传技能”弹窗中直接拖入 skill.zip 或严格命名为 SKILL.md 的单文件。",
               "也可以把 SKILL.md 直接贴入项目自定义指令 / Custom GPT，零 Python 依赖即可启用防漂移纪律。"
             ],
             cmdLabel: "对话内快捷触发指令",
             cmd: "/b2b-init 帮我按砖块拆解并执行这个多文件长任务\n/b2b-audit 检查当前进度是否偏离 B2B_ORIGIN.md 锚点",
             links: [
-              { label: "下载 skill.zip (29 KB)", href: "https://github.com/Gg22333/brick-by-brick/releases/download/v5.2.2/brick-by-brick-v5.2.2-skill.zip", primary: true },
-              { label: "下载单文件 SKILL.md", href: "https://github.com/Gg22333/brick-by-brick/releases/download/v5.2.2/SKILL.md", primary: false }
+              { label: "下载 skill.zip (41 KB)", href: "https://github.com/Gg22333/brick-by-brick/releases/download/v5.3.0/brick-by-brick-v5.3.0-skill.zip", primary: true },
+              { label: "下载单文件 SKILL.md", href: "https://github.com/Gg22333/brick-by-brick/releases/download/v5.3.0/SKILL.md", primary: false }
             ]
           },
           en: {
             title: "Skill Only (Zero-Code · Mode B · ChatGPT / Claude / Gemini)",
             steps: [
-              "Download brick-by-brick-v5.2.2-skill.zip (29 KB, root SKILL.md + 14 reference docs) or standalone SKILL.md.",
+              "Download brick-by-brick-v5.3.0-skill.zip (41 KB, SKILL.md + 19 reference docs) or standalone SKILL.md.",
               "Drag skill.zip or exact-named SKILL.md into the Upload Skill dialog.",
               "Or paste SKILL.md into Project Instructions / Custom GPT—zero Python or terminal required."
             ],
             cmdLabel: "In-Chat Shorthand Commands",
             cmd: "/b2b-init Plan and execute this multi-file task with B2B_ORIGIN.md\n/b2b-audit Verify alignment against IMMUTABLE_ANCHORS",
             links: [
-              { label: "Download skill.zip (29 KB)", href: "https://github.com/Gg22333/brick-by-brick/releases/download/v5.2.2/brick-by-brick-v5.2.2-skill.zip", primary: true },
-              { label: "Download SKILL.md", href: "https://github.com/Gg22333/brick-by-brick/releases/download/v5.2.2/SKILL.md", primary: false }
+              { label: "Download skill.zip (41 KB)", href: "https://github.com/Gg22333/brick-by-brick/releases/download/v5.3.0/brick-by-brick-v5.3.0-skill.zip", primary: true },
+              { label: "Download SKILL.md", href: "https://github.com/Gg22333/brick-by-brick/releases/download/v5.3.0/SKILL.md", primary: false }
             ]
           }
         },
@@ -1689,28 +1793,28 @@
           zh: {
             title: "源码与 CLI 运行包（开发者 / CI / 本地全量验证）",
             steps: [
-              "下载 brick-by-brick-v5.2.2-runtime.zip（376 KB）或直接 git clone 仓库，包含全部 181 项严格单测与离线基准。",
+              "下载 brick-by-brick-v5.3.0-runtime.zip或直接 git clone 仓库，包含全部 275 项严格单测与离线基准。",
               "本地零外部依赖运行全量单测、5 项 Heavy Armor 自测与跨平台 wheel 安装校验。",
               "下方“轻重自由组合：模块配置器”可为你的本地项目生成 .b2b/config.json 配置。"
             ],
             cmdLabel: "本地源码与全量验收命令",
             cmd: "git clone https://github.com/Gg22333/brick-by-brick.git && cd brick-by-brick\npython3 -B -W error::ResourceWarning -m unittest discover -s tests -v\npython3 -m pip install --no-deps . && b2b --help",
             links: [
-              { label: "下载 runtime.zip (376 KB)", href: "https://github.com/Gg22333/brick-by-brick/releases/download/v5.2.2/brick-by-brick-v5.2.2-runtime.zip", primary: true },
+              { label: "下载 runtime.zip", href: "https://github.com/Gg22333/brick-by-brick/releases/download/v5.3.0/brick-by-brick-v5.3.0-runtime.zip", primary: true },
               { label: "跳转到模块配置器 ↓", href: "#modular", primary: false }
             ]
           },
           en: {
             title: "Source & CLI Runtime (Developers / CI / Full Verification)",
             steps: [
-              "Download brick-by-brick-v5.2.2-runtime.zip (376 KB) or clone the repo for all 181 strict tests and offline benchmarks.",
+              "Download brick-by-brick-v5.3.0-runtime.zip or clone the repo for all 275 strict tests and offline benchmarks.",
               "Run the strict ResourceWarning suite, 5 Heavy Armor self-tests, and isolated wheel install with zero external dependencies.",
               "Use the Modular Profile Builder below to generate .b2b/config.json for your project."
             ],
             cmdLabel: "Local Source & Verification Commands",
             cmd: "git clone https://github.com/Gg22333/brick-by-brick.git && cd brick-by-brick\npython3 -B -W error::ResourceWarning -m unittest discover -s tests -v\npython3 -m pip install --no-deps . && b2b --help",
             links: [
-              { label: "Download runtime.zip (376 KB)", href: "https://github.com/Gg22333/brick-by-brick/releases/download/v5.2.2/brick-by-brick-v5.2.2-runtime.zip", primary: true },
+              { label: "Download runtime.zip", href: "https://github.com/Gg22333/brick-by-brick/releases/download/v5.3.0/brick-by-brick-v5.3.0-runtime.zip", primary: true },
               { label: "Jump to Profile Builder ↓", href: "#modular", primary: false }
             ]
           }
@@ -1723,42 +1827,62 @@
         nav_mod: "Lite/Heavy",
         nav_ms: "Evolution",
         nav_rec: "Recipes",
-        now_text: "Featured Exhibit: <strong>brick-by-brick v5.2.2</strong> (Cross-Platform · Linux / macOS / Windows)",
+        nav_fb: "Feedback",
+        fb_title: "Measure Impact &amp; Share Field Reports",
+        fb_sub: "Generates an allowlist-only redacted report locally (zero source code, paths, prompts, or secrets; never uploads automatically). Preview first, then share voluntarily.",
+        fb_b1: "Mode A · Desktop Plugin / CLI",
+        fb_t1: "1. Export Redacted Field Report",
+        fb_d1: "Run <code>/b2b-report</code> in chat or execute the command below to aggregate brick counts, verification pass/fail rates, drift/rollback signals, and MCP tool usage into <code>.b2b/B2B_FIELD_REPORT.md</code> (pair with <code>b2b_export_dashboard</code> for visual inspection).",
+        fb_copy_cmd: "Copy Cmd",
+        fb_b2: "Mode B · Zero-Code Web Skill",
+        fb_t2: "2. Web Chat Self-Report Command",
+        fb_d2: "After finishing a task in ChatGPT, Claude, or Gemini web chat, send this command to emit a standardized redacted summary (unmeasurable fields stay <code>unknown</code>, never fabricated).",
+        fb_copy_prompt: "Copy Prompt",
+        fb_prompt_code: "/b2b-report Output a redacted allowlist-only field report for this task (no source code, paths, or secrets; mark unmeasurable fields as unknown)",
+        fb_b3: "Voluntary · Zero Auto-Upload",
+        fb_t3: "3. Preview &amp; Submit to GitHub",
+        fb_d3: "Inspect <code>B2B_FIELD_REPORT.md</code> locally to confirm zero private content, then paste it into a GitHub Issue with a quick note on what helped or where friction/bypasses occurred.",
+        fb_submit: "Submit Field Report Issue ↗",
+        fb_allow_t: "Allowlisted Fields (Aggregates Only)",
+        fb_allow_d: "Includes only: report schema & B2B version, mode, evidence level, coarse OS family, brick counts & state distribution, verification pass/fail totals, guard signal counts, MCP tool call/duration buckets, dynamic log cap mode, and missing-data flags.",
+        fb_deny_t: "Strictly Excluded by Default",
+        fb_deny_d: "Never emits: file paths, project names, source code, diffs, CLI args, prompts, long-term memory text, raw logs, credentials, device IDs, or exact timestamps, plus a second-pass RedactionHook scrub. Disable update checks anytime via b2b check-update --disable or B2B_OFFLINE=1.",
+        now_text: "Featured Exhibit: <strong>brick-by-brick v5.3.0</strong> (Cross-Platform · Linux / macOS / Windows)",
         now_repo: "GitHub Repo ↗",
         hero_kicker: "Zero External Deps · Python 3.10+ Stdlib + Markdown",
         hero_title: 'Keep Long AI Tasks <span class="accent-grad">Rock-Solid</span>:<br />Zero-Dep Core, Pluggable Power',
-        hero_desc: "brick-by-brick v5.2.2 unifies drift-proof ledgers, physical memory-task separation, Mode C bi-temporal memory, Goal-Horizon self-extension, Swarm/PID homeostasis, Git Merge Driver, adaptive immune antibodies, EVOI hypotheses, and causal bisect—with 100% automatic Lite fallback.",
-        cta_bench: "Copy v5.2.2 Benchmark Cmd",
+        hero_desc: "brick-by-brick v5.3.0 unifies drift-proof ledgers, physical memory-task separation, Mode C bi-temporal memory, Goal-Horizon self-extension, Swarm/PID homeostasis, Git Merge Driver, adaptive immune antibodies, EVOI hypotheses, and causal bisect—with 100% automatic Lite fallback.",
+        cta_bench: "Copy v5.3.0 Benchmark Cmd",
         cta_install: "Choose Plugin or Skill Only",
         i_title: "Modular Installation: Full Plugin or Skill Only",
-        i_sub: "Click any card below to switch direct v5.2.2 download links, setup steps, and verification commands.",
+        i_sub: "Click any card below to switch direct v5.3.0 download links, setup steps, and verification commands.",
         i_b1: "Recommended · Codex / Claude Code",
         i_t1: "1. Complete Desktop Plugin (Mode A)",
-        i_d1: "Bundles the Skill protocol (14 references) plus the 44-tool zero-dep local MCP server with <code>.codex-plugin</code>, <code>.claude-plugin</code>, and <code>.mcp.json</code>.",
+        i_d1: "Bundles the Skill protocol (19 references) plus the 55-tool zero-dep local MCP server (with 13-tool Core mode), <code>.codex-plugin</code>, <code>.claude-plugin</code>, and <code>.mcp.json</code>.",
         i_b2: "Zero-Code · Web Chats",
         i_t2: "2. Skill Only (Mode B)",
         i_d2: "Load only <code>SKILL.md</code> and <code>references/</code> with zero Python setup. Drag into ChatGPT / Claude Upload Skill or paste into Project Instructions.",
         i_b3: "Developers · CLI / CI",
         i_t3: "3. Source & CLI Runtime",
-        i_d3: "Full repository with 181 strict tests, 4D offline benchmarks, Git Merge Driver, and optional Heavy plugins. Supports <code>uvx</code> and <code>pip install</code>.",
+        i_d3: "Full repository with 275 strict tests, 4D offline benchmarks, Git Merge Driver, and optional Heavy plugins. Supports <code>uvx</code> and <code>pip install</code>.",
         cta_rel: "View Releases ↗",
         s_tests: "Strict Unit Tests (-W error::ResourceWarning)",
         s_mcp: "Zero-Dep stdio MCP Server Tools",
         s_deps: "dependencies = [] · Zero Background Daemons",
         s_bench: "4D Offline Benchmark Score (-73.0% Cost)",
-        b_title: "v5.2.2 4D Benchmark & 5-Row Ablation Gate",
+        b_title: "v5.3.0 4D Benchmark & 5-Row Ablation Gate",
         b_sub: "Pure-stdlib deterministic suite (observed 52.98 ms; timing varies): every core mechanism must clear the anti-bloat ablation admission gate.",
         b_t1: "Four-Dimensional Comparison (Raw vs B2B Lite vs B2B Pro)",
         b_t2: "Five-Row Ablation Matrix (Anti-Bloat Admission Gate)",
         m_title: "Composable Lite / Heavy Profile Builder",
         m_sub: "Toggle any of the 6 subsystems between Lite and Heavy, or lock deterministic mode via B2B_PROFILE=lite / --no-adaptive.",
         btn_copy: "Copy JSON",
-        ms_title: "v2.7.0 → v5.2.2 Full Capability Gallery",
-        ms_sub: "Explore every milestone from security guardrails to v5.2.2 memory-task separation and cross-platform hardening.",
+        ms_title: "v2.7.0 → v5.3.0 Full Capability Gallery",
+        ms_sub: "Explore every milestone from security guardrails to v5.3.0 commit-bound verification gates, local control panel, and charter bundles.",
         r_title: "5 Built-In Scenario Recipes",
         r_sub: "Scaffold B2B_ORIGIN.md, .b2b/plan.json, profile config, and ledger in one command.",
         ft_author: "About Creator · zezeze",
-        ft_meta: "brick-by-brick v5.2.2 · MIT License · Pure Python 3.10+ Stdlib + Markdown · Press Ctrl+K to jump",
+        ft_meta: "brick-by-brick v5.3.0 · MIT License · Pure Python 3.10+ Stdlib + Markdown · Press Ctrl+K to jump",
         ft_hub: "🌌 Creator Hub ↗",
         ft_bili: "📺 Bilibili ↗"
       };
@@ -1965,6 +2089,15 @@
       document.getElementById("copyConfigBtn").addEventListener("click", function () {
         copyText(document.getElementById("configPreview").textContent, this);
       });
+      document.getElementById("copyFbCliBtn").addEventListener("click", function () {
+        copyText("python3 runtime/b2b_runtime.py export-report .", this);
+      });
+      document.getElementById("copyFbPromptBtn").addEventListener("click", function () {
+        const promptText = currentLang === "en"
+          ? "/b2b-report Output a redacted allowlist-only field report for this task (no source code, paths, or secrets; mark unmeasurable fields as unknown)"
+          : "/b2b-report 请按脱敏白名单格式输出本次任务的 B2B 效果复盘与卡壳点（不含源码与路径）";
+        copyText(promptText, this);
+      });
 
       const themeBtn = document.getElementById("themeToggle");
       function toggleTheme() {
@@ -1979,8 +2112,9 @@
         { label: "跳转到：按需分层安装", label_en: "Jump to: Modular Installation", hint: "#install", run: () => document.getElementById("install").scrollIntoView() },
         { label: "跳转到：实测基准与 5 行消融", label_en: "Jump to: 4D Benchmarks & 5-Row Ablation", hint: "#benchmarks", run: () => document.getElementById("benchmarks").scrollIntoView() },
         { label: "跳转到：Lite / Heavy 模块配置器", label_en: "Jump to: Lite / Heavy Profile Builder", hint: "#modular", run: () => document.getElementById("modular").scrollIntoView() },
-        { label: "跳转到：v2.7 → v5.2.2 版本能力展厅", label_en: "Jump to: v2.7 → v5.2.2 Capability Gallery", hint: "#milestones", run: () => document.getElementById("milestones").scrollIntoView() },
+        { label: "跳转到：v2.7 → v5.3.0 版本能力展厅", label_en: "Jump to: v2.7 → v5.3.0 Capability Gallery", hint: "#milestones", run: () => document.getElementById("milestones").scrollIntoView() },
         { label: "跳转到：5 套场景配方（Recipes）", label_en: "Jump to: 5 Built-In Recipes", hint: "#recipes", run: () => document.getElementById("recipes").scrollIntoView() },
+        { label: "跳转到：效果查看与实测反馈入口", label_en: "Jump to: Impact & Field Report Feedback", hint: "#feedback", run: () => document.getElementById("feedback").scrollIntoView() },
         { label: "切换昼夜主题（Night / Day）", label_en: "Toggle Theme (Night / Day)", hint: "Theme", run: toggleTheme },
         { label: "访问 GitHub 仓库 ↗", label_en: "Open GitHub Repository ↗", hint: "External", run: () => window.open("https://github.com/Gg22333/brick-by-brick", "_blank", "noopener,noreferrer") },
         { label: "访问 zezeze · 个人创作基地 ↗", label_en: "Open zezeze · Creator Hub ↗", hint: "External", run: () => window.open("https://zezeze.bbroot.com/", "_blank", "noopener,noreferrer") },

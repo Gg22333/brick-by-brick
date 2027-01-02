@@ -15,7 +15,9 @@ import os
 import shutil
 from typing import Any
 
-from ledger_runtime import win_safe_replace
+from pathlib import Path
+from ledger_runtime import FileLock
+from gate_state import atomic_json
 
 CONFIG_VERSION = "2.7.0"
 
@@ -92,6 +94,22 @@ def resolve_effective_modules(modules: dict[str, str]) -> dict[str, Any]:
     return {"effective_modules": effective, "fallbacks": fallbacks}
 
 
+def config_lock(project_root):
+    base = Path(project_root).resolve() / ".b2b"
+    if base.resolve() != base or (base / "config.json").is_symlink():
+        raise ValueError("Configuration must be a local file")
+    base.mkdir(parents=True, exist_ok=True)
+    return FileLock(base / ".config.lock", owner_id="config")
+
+
+def read_config_for_update(project_root):
+    path = Path(config_path(project_root))
+    data = json.loads(path.read_text(encoding="utf-8")) if path.exists() else {}
+    if not isinstance(data, dict):
+        raise ValueError("Invalid configuration, original preserved")
+    return data
+
+
 def save_profile_config(
     project_root: str,
     profile: str = "lite",
@@ -114,11 +132,8 @@ def save_profile_config(
         "fallbacks": resolved["fallbacks"],
     }
     path = config_path(project_root)
-    os.makedirs(os.path.dirname(path), exist_ok=True)
-    tmp = f"{path}.tmp.{os.getpid()}"
-    with open(tmp, "w", encoding="utf-8", newline="\n") as f:
-        json.dump(cfg, f, indent=2, ensure_ascii=False)
-    win_safe_replace(tmp, path)
+    with config_lock(project_root):
+        atomic_json(path, {**read_config_for_update(project_root), **cfg})
     return {"config_path": path, **cfg}
 
 

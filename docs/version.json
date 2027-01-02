@@ -1,0 +1,98 @@
+{
+  "schema_version": "b2b-version-manifest-1.0",
+  "latest": "5.3.0",
+  "releases": [
+    {
+      "version": "5.3.0",
+      "date": "2027-01-02",
+      "channel": "stable",
+      "breaking": false,
+      "migration_required": false,
+      "min_supported_version": "5.2.0",
+      "changes": {
+        "zh": [
+          "新增验证结果与账本提交硬绑定（runtime/gate_state.py + ledger_runtime.py），阻止未通过、过期或被篡改的砖块提交",
+          "新增 R01 脱敏实测报告导出（严格枚举白名单 + 双层脱敏）与隔离式动态上限 MCP 频次统计",
+          "新增 R02 验证完整性守卫（验收契约哈希锁 + 观察/声明证据分离 + Python AST 非阻断复核信号）",
+          "新增 R03 独立审查协议（只读审查包、拒绝/冲突硬阻断与诚实风险接受状态）",
+          "新增 R04 非阻塞被动版本提醒（24h 缓存 + 持久关闭开关）与 R05 显式 SHA-256 安全下载器（零自动解包/覆盖）",
+          "新增 R06 MCP 工具集分层（full 默认 55 工具 / core 13 工具 -75.4% UTF-8 schema 字节）",
+          "新增三段式主-子-主/单智能体四轮施工章程、127.0.0.1 本地控制面板与只读外部 Skill 安全/兼容性审计"
+        ],
+        "en": [
+          "Bound verification decisions directly to ledger COMMIT_ALLOWED / COMMITTED transitions (runtime/gate_state.py + ledger_runtime.py)",
+          "Added R01 redacted allowlist-only field report exporter and ledger-isolated adaptive MCP usage telemetry",
+          "Added R02 Verification Integrity Guard (protected acceptance contract lock, observed vs declared check separation, non-blocking Python AST review signals)",
+          "Added R03 Independent Review Protocol (read-only review packets, REJECTED/CONFLICT hard blocks, honest RISK_ACCEPTED_NOT_APPROVED state)",
+          "Added R04 passive non-blocking update check with persistent opt-out and R05 explicit SHA-256 verified downloader (zero auto-unpack/overwrite)",
+          "Added R06 layered MCP toolsets (full default 55 tools / core 13 tools, -75.4% UTF-8 schema bytes)",
+          "Added Three-Stage Multi-Agent / Single-Agent Four-Turn Charter Bundle, 127.0.0.1 Local Control Panel, and read-only external Skill Auditor"
+        ]
+      },
+      "release_url": "https://github.com/Gg22333/brick-by-brick/releases/tag/v5.3.0",
+      "compare_url": "https://github.com/Gg22333/brick-by-brick/compare/v5.2.2...v5.3.0",
+      "artifacts": [
+        {
+          "tier": "plugin",
+          "url": "https://github.com/Gg22333/brick-by-brick/releases/download/v5.3.0/brick-by-brick-v5.3.0-plugin.zip",
+          "size_bytes": 306253,
+          "sha256": "0673eb40be28989d46c2df4af4709ed59147729d16c55425c9506a0b08994148"
+        },
+        {
+          "tier": "skill",
+          "url": "https://github.com/Gg22333/brick-by-brick/releases/download/v5.3.0/brick-by-brick-v5.3.0-skill.zip",
+          "size_bytes": 42379,
+          "sha256": "d89d57d6461dbb32fb2c3c35e66a0a17834a926d10f17ce42c72d51c3e164cad"
+        },
+        {
+          "tier": "runtime",
+          "url": "https://github.com/Gg22333/brick-by-brick/releases/download/v5.3.0/brick-by-brick-v5.3.0-runtime.zip",
+          "size_bytes": 507471,
+          "sha256": "770c507e0410da8e947eb667e99abf450a56efced64537109b769ffbb40b409e"
+        }
+      ]
+    },
+    {
+      "version": "5.2.2",
+      "date": "2026-12-31",
+      "channel": "stable",
+      "breaking": false,
+      "migration_required": false,
+      "min_supported_version": "5.2.0",
+      "changes": {
+        "zh": [
+          "封堵 MCP 导出路径穿越（b2b_export_dashboard / b2b_archive_export）",
+          "新增 chmod 555 安全无锁只读 GlobalMemoryStore 审计与检索",
+          "加固 Windows msvcrt 并发锁与跨平台原子快照替换，推出三层按需分发包"
+        ],
+        "en": [
+          "Enforced project_root path boundaries on MCP export tools",
+          "Added lock-free read-only GlobalMemoryStore audit & retrieval (chmod 555 safe)",
+          "Hardened Windows msvcrt locking and cross-platform atomic snapshot replacement with 3-tier distribution"
+        ]
+      },
+      "release_url": "https://github.com/Gg22333/brick-by-brick/releases/tag/v5.2.2",
+      "compare_url": "https://github.com/Gg22333/brick-by-brick/compare/v5.2.1...v5.2.2",
+      "artifacts": [
+        {
+          "tier": "plugin",
+          "url": "https://github.com/Gg22333/brick-by-brick/releases/download/v5.2.2/brick-by-brick-v5.2.2-plugin.zip",
+          "size_bytes": 218824,
+          "sha256": "b427b7cc6f98b59e0212e057ed02e9d25218befd7481ff150d39e3a18f0c4460"
+        },
+        {
+          "tier": "skill",
+          "url": "https://github.com/Gg22333/brick-by-brick/releases/download/v5.2.2/brick-by-brick-v5.2.2-skill.zip",
+          "size_bytes": 29731,
+          "sha256": "9826e9aa7856d1050d4c1d259b117e62f9ecacb50073f7701d9381c047da43ac"
+        },
+        {
+          "tier": "runtime",
+          "url": "https://github.com/Gg22333/brick-by-brick/releases/download/v5.2.2/brick-by-brick-v5.2.2-runtime.zip",
+          "size_bytes": 385349,
+          "sha256": "0d7329d5afb3f4b756aed239c29c57f2db2b948fe984b109c47dfb90247a3381"
+        }
+      ]
+    }
+  ]
+}

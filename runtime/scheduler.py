@@ -251,6 +251,22 @@ def _has_valid_verify_cache(root: str, brick: dict[str, Any], plan_obj: dict[str
     if not target_files:
         return False
 
+    from gate_state import gate_lock, validate_latest
+    # Governance needs a fresh gate decision, never an inferred DAG completion.
+    if not os.path.isdir(os.path.join(root, ".b2b", "evidence")):
+        return False
+    if any(os.path.exists(os.path.join(root, ".b2b", name)) for name in (
+            "acceptance_contract.json", "independent_reviews.jsonl", "active_charter_index.json")):
+        return False
+    if any(brick.get(key) or plan_obj.get(key) for key in (
+            "strict_review", "strict_integrity", "external_verifiers", "test_baseline", "doc_rules")):
+        return False
+    try:
+        with gate_lock(root):
+            decision = validate_latest(root, brick["id"], required=True)
+    except (ValueError, KeyError, OSError, TypeError, AttributeError):
+        return False
+
     owned_paths = brick.get("owned_paths")
     file_hashes: dict[str, str] = {}
     for rel in target_files:
@@ -284,6 +300,7 @@ def _has_valid_verify_cache(root: str, brick: dict[str, Any], plan_obj: dict[str
             allow_shell,
             protected_hashes=protected_hashes,
             owned_paths=cand_owned,
+            snapshot_sha256=decision["snapshot"],
         )
         cache_path = os.path.join(ev_dir, f"cache_{input_hash[:16]}.json")
         if not os.path.isfile(cache_path):
@@ -292,7 +309,7 @@ def _has_valid_verify_cache(root: str, brick: dict[str, Any], plan_obj: dict[str
             with open(cache_path, "r", encoding="utf-8") as f:
                 cached = json.load(f)
             if (
-                cached.get("input_hash") == input_hash
+                cached.get("input_hash") == input_hash == decision["input_hash"]
                 and cached.get("verdict") == "VERIFIED"
                 and cached.get("commit_allowed") is True
             ):
@@ -328,7 +345,7 @@ def evaluate_schedule(
         raw_st = ledger_states.get(bid, "")
         if raw_st in _DONE_STATES:
             continue
-        if prune_cached and raw_st not in ("RUNNING",) and _has_valid_verify_cache(root, b, plan_obj):
+        if prune_cached and raw_st in ("", "READY") and _has_valid_verify_cache(root, b, plan_obj):
             cached_pruned_bricks.add(bid)
             continue
         max_r = int(b.get("max_retries", default_max_retries))

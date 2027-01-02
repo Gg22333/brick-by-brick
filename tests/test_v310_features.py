@@ -244,7 +244,7 @@ class TestV310GoalHorizonAndLoopEngineering(unittest.TestCase):
 
         # MCP initialize & tools/list check (39 tools, v3.1.0)
         init_resp = mcp_server.handle_request({"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {}})
-        self.assertIn(init_resp["result"]["serverInfo"]["version"], ("3.1.0", "3.2.0", "3.3.0", "3.4.0", "3.5.0", "4.0.0", "5.0.0", "5.1.0", "5.1.1", "5.1.2", "5.1.3", "5.1.4", "5.1.5", "5.1.6", "5.1.7", "5.1.8", "5.2.0", "5.2.1", "5.2.2"))
+        self.assertIn(init_resp["result"]["serverInfo"]["version"], ("3.1.0", "3.2.0", "3.3.0", "3.4.0", "3.5.0", "4.0.0", "5.0.0", "5.1.0", "5.1.1", "5.1.2", "5.1.3", "5.1.4", "5.1.5", "5.1.6", "5.1.7", "5.1.8", "5.2.0", "5.2.1", "5.2.2", "5.3.0"))
         list_resp = mcp_server.handle_request({"jsonrpc": "2.0", "id": 2, "method": "tools/list", "params": {}})
         tools = list_resp["result"]["tools"]
         self.assertGreaterEqual(len(tools), 39)

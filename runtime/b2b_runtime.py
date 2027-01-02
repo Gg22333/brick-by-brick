@@ -43,6 +43,19 @@ from recipes import apply_recipe, list_recipes
 from profile_config import load_profile_config
 from project_init import adopt_project, emit_agents_md, init_project
 from dashboard_export import export_dashboard
+from field_report import export_field_report
+from verify_integrity import register_acceptance_contract, evaluate_verification_integrity
+from independent_review import build_review_packet, record_independent_review, record_risk_acceptance, evaluate_review_gate
+from update_check import DEFAULT_MANIFEST_URL, _fetch_manifest_url, check_for_updates, is_network_disabled, set_auto_update_enabled
+from safe_download import download_verified_artifact
+from skill_audit import audit_environment_and_skills
+from control_panel import run_control_panel
+from charter_bundle import (
+    enforce_charter_gates,
+    issue_implementation_charter,
+    submit_execution_plan,
+    submit_project_plan,
+)
 
 
 def main():
@@ -204,6 +217,12 @@ def main():
     p_vf.add_argument("--allow-shell", action="store_true")
     p_vf.add_argument("--origin-sha256", default=None)
     p_vf.add_argument("--no-cache", action="store_true")
+    p_vf.add_argument("--strict-review", action="store_true")
+    p_vf.add_argument("--strict-integrity", action="store_true")
+    p_vf.add_argument("--no-enforce-charter", action="store_true", help="Legacy option. Active charters still require enforcement.")
+    p_vf.add_argument("--charter-turn-id", type=int)
+    p_vf.add_argument("--no-risk-acceptance", action="store_true")
+    p_vf.add_argument("--completed-check", action="append", default=[])
     p_vf.add_argument("--owned-paths", nargs="*", default=None)
     p_vf.add_argument("--protected-hashes-json", default=None)
     p_vf.add_argument("--external-verifiers-json", default=None)
@@ -306,6 +325,98 @@ def main():
     p_db.add_argument("root")
     p_db.add_argument("--output", default=None)
     p_db.add_argument("--title", default=None)
+
+    p_fr = sub.add_parser("export-report", help="Export redacted allowlist-only B2B_FIELD_REPORT.md")
+    p_fr.add_argument("root")
+    p_fr.add_argument("--output", default=None)
+    p_fr.add_argument("--category", default=None)
+    p_fr.add_argument("--extended", action="store_true")
+
+    p_lc = sub.add_parser("lock-contract", help="R02: Lock protected test/verification files into acceptance_contract.json")
+    p_lc.add_argument("root")
+    p_lc.add_argument("--files", nargs="+", required=True)
+    p_lc.add_argument("--required-checks", nargs="*", default=[])
+
+    p_vi = sub.add_parser("verify-integrity", help="R02: Evaluate acceptance contract & AST review signals")
+    p_vi.add_argument("root")
+    p_vi.add_argument("--completed-checks", nargs="*", default=[])
+    p_vi.add_argument("--authorized-amendment", action="store_true")
+    p_vi.add_argument("--strict", action="store_true")
+
+    p_rr = sub.add_parser("review-record", help="R03: Record an independent review verdict")
+    p_rr.add_argument("root")
+    p_rr.add_argument("--brick", required=True)
+    p_rr.add_argument("--artifact-sha", required=True)
+    p_rr.add_argument("--source", required=True)
+    p_rr.add_argument("--verdict", required=True)
+    p_rr.add_argument("--verified", action="store_true")
+
+    p_rg = sub.add_parser("review-gate", help="R03: Evaluate independent review gate for a brick")
+    p_rg.add_argument("root")
+    p_rg.add_argument("--brick", required=True)
+    p_rg.add_argument("--artifact-sha", required=True)
+    p_rg.add_argument("--strict", action="store_true")
+
+    p_cu = sub.add_parser("check-update", help="R04: Check for newer brick-by-brick versions (read-only)")
+    p_cu.add_argument("--include-prerelease", action="store_true")
+    p_cu.add_argument("--no-cache", action="store_true")
+    p_cu.add_argument("--disable", action="store_true", help="Disable automatic passive update checks")
+    p_cu.add_argument("--enable", action="store_true", help="Re-enable automatic passive update checks")
+
+    p_du = sub.add_parser("download-update", help="R05: Download and SHA-256 verify a single release artifact (never unpacks or overwrites)")
+    p_du.add_argument("--tier", choices=["plugin", "skill", "runtime"], required=True)
+    p_du.add_argument("--dest", required=True)
+    p_du.add_argument("--version", default=None)
+    p_du.add_argument("--manifest-file", default=None)
+    p_du.add_argument("--root", default=None)
+
+    p_ae = sub.add_parser("audit-env", help="Read-only environment health & external skill compatibility/security audit")
+    p_ae.add_argument("root", nargs="?", default=".")
+    p_ae.add_argument("--skills-dir", action="append", default=None, help="Explicit skill directory to scan (repeatable)")
+
+    p_pn = sub.add_parser("panel", help="Launch local-only 127.0.0.1 interactive web control panel")
+    p_pn.add_argument("root", nargs="?", default=".")
+    p_pn.add_argument("--port", type=int, default=0, help="Local TCP port (default: auto free port)")
+    p_pn.add_argument("--skills-dir", action="append", default=None)
+    p_pn.add_argument("--no-open", action="store_true", help="Do not auto-open system browser")
+
+    p_cp = sub.add_parser("charter-project-plan", help="Stage 1 (Master): Submit Project Plan")
+    p_cp.add_argument("root")
+    p_cp.add_argument("--turn-id", type=int)
+    p_cp.add_argument("--id", required=True)
+    p_cp.add_argument("--orchestration-mode", choices=["multi_agent", "single_agent_multi_turn"], default="multi_agent")
+    p_cp.add_argument("--master", required=True)
+    p_cp.add_argument("--title", required=True)
+    p_cp.add_argument("--objective", action="append", required=True)
+    p_cp.add_argument("--non-negotiable", action="append", default=[])
+    p_cp.add_argument("--risk", choices=["LOW", "MEDIUM", "HIGH"], default="MEDIUM")
+
+    p_ce = sub.add_parser("charter-exec-plan", help="Stage 2 (Worker): Submit Execution Plan")
+    p_ce.add_argument("root")
+    p_ce.add_argument("--turn-id", type=int)
+    p_ce.add_argument("--id", required=True)
+    p_ce.add_argument("--worker", required=True)
+    p_ce.add_argument("--step", action="append", required=True)
+    p_ce.add_argument("--file", action="append", default=[])
+    p_ce.add_argument("--check", action="append", default=[])
+    p_ce.add_argument("--assumption", action="append", default=[])
+
+    p_ci = sub.add_parser("charter-issue", help="Stage 3 (Master): Issue Implementation Charter & Seal Index Bundle")
+    p_ci.add_argument("root")
+    p_ci.add_argument("--turn-id", type=int)
+    p_ci.add_argument("--id", required=True)
+    p_ci.add_argument("--master", required=True)
+    p_ci.add_argument("--step", action="append", required=True)
+    p_ci.add_argument("--gates-json", required=True)
+    p_ci.add_argument("--no-lock", action="store_true")
+
+    p_cf = sub.add_parser("charter-enforce", help="Stage 4: Mechanically enforce sealed Charter Anti-Cheat Gates")
+    p_cf.add_argument("root")
+    p_cf.add_argument("--turn-id", type=int)
+    p_cf.add_argument("--id", default=None)
+    p_cf.add_argument("--changed", action="append", default=[])
+    p_cf.add_argument("--check", action="append", default=[])
+    p_cf.add_argument("--authorized-amendment", action="store_true")
 
     p_is = sub.add_parser("io-slice")
     p_is.add_argument("root")
@@ -577,6 +688,12 @@ def main():
             protected_hashes=protected,
             owned_paths=args.owned_paths,
             external_verifiers=ext_verifiers,
+            completed_checks=args.completed_check or None,
+            strict_integrity=args.strict_integrity,
+            strict_review=args.strict_review,
+            enforce_charter=not args.no_enforce_charter,
+            charter_turn_id=args.charter_turn_id,
+            allow_risk_acceptance=not args.no_risk_acceptance,
         )
         print(json.dumps(rec, ensure_ascii=False))
         sys.exit(0 if rec["commit_allowed"] else 2)
@@ -719,6 +836,65 @@ def main():
     elif args.cmd == "export-dashboard":
         rec = export_dashboard(args.root, output_path=args.output, title=args.title)
         print(json.dumps(rec, ensure_ascii=False))
+    elif args.cmd == "export-report":
+        rec = export_field_report(args.root, output_path=args.output, task_category=args.category, extended=getattr(args, "extended", False))
+        print(json.dumps(rec, ensure_ascii=False))
+    elif args.cmd == "lock-contract":
+        rec = register_acceptance_contract(args.root, args.files, required_checks=args.required_checks)
+        print(json.dumps(rec, ensure_ascii=False))
+    elif args.cmd == "verify-integrity":
+        rec = evaluate_verification_integrity(args.root, completed_checks=args.completed_checks, authorized_amendment=args.authorized_amendment, strict=args.strict)
+        print(json.dumps(rec, ensure_ascii=False))
+    elif args.cmd == "review-record":
+        rec = record_independent_review(args.root, args.brick, args.artifact_sha, args.source, args.verdict, independence_verified=args.verified)
+        print(json.dumps(rec, ensure_ascii=False))
+    elif args.cmd == "review-gate":
+        rec = evaluate_review_gate(args.root, args.brick, args.artifact_sha, strict=args.strict)
+        print(json.dumps(rec, ensure_ascii=False))
+    elif args.cmd == "check-update":
+        if args.disable:
+            rec = set_auto_update_enabled(False)
+        elif args.enable:
+            rec = set_auto_update_enabled(True)
+        else:
+            rec = check_for_updates(use_cache=not args.no_cache, include_prerelease=args.include_prerelease)
+        print(json.dumps(rec, ensure_ascii=False))
+    elif args.cmd == "download-update":
+        if is_network_disabled():
+            print(json.dumps({"ok": False, "error": "NETWORK_DISABLED"}))
+            sys.exit(2)
+        if args.manifest_file:
+            with open(args.manifest_file, "r", encoding="utf-8") as mf:
+                manifest = json.load(mf)
+        else:
+            manifest = _fetch_manifest_url(DEFAULT_MANIFEST_URL)
+        rec = download_verified_artifact(
+            manifest,
+            tier=args.tier,
+            dest_dir=args.dest,
+            version=args.version,
+            project_root=args.root,
+        )
+        print(json.dumps(rec, ensure_ascii=False))
+    elif args.cmd == "audit-env":
+        rec = audit_environment_and_skills(args.root, skills_dirs=args.skills_dir)
+        print(json.dumps(rec, ensure_ascii=False))
+    elif args.cmd == "panel":
+        sys.exit(run_control_panel(args.root, port=args.port, skills_dirs=args.skills_dir, open_browser=not args.no_open))
+    elif args.cmd == "charter-project-plan":
+        rec = submit_project_plan(args.root, args.id, args.master, args.title, args.objective, args.non_negotiable, risk_tier=args.risk, orchestration_mode=args.orchestration_mode, turn_id=args.turn_id)
+        print(json.dumps(rec, ensure_ascii=False))
+    elif args.cmd == "charter-exec-plan":
+        rec = submit_execution_plan(args.root, args.id, args.worker, args.step, args.file, args.check, assumptions=args.assumption, turn_id=args.turn_id)
+        print(json.dumps(rec, ensure_ascii=False))
+    elif args.cmd == "charter-issue":
+        rec = issue_implementation_charter(args.root, args.id, args.master, args.step, json.loads(args.gates_json), lock_protected_files=not args.no_lock, turn_id=args.turn_id)
+        print(json.dumps(rec, ensure_ascii=False))
+    elif args.cmd == "charter-enforce":
+        rec = enforce_charter_gates(args.root, args.changed, completed_checks=args.check, charter_id=args.id, authorized_amendment=args.authorized_amendment, turn_id=args.turn_id)
+        print(json.dumps(rec, ensure_ascii=False))
+        if not rec["commit_allowed"]:
+            sys.exit(2)
     elif args.cmd == "io-slice":
         rec = slice_input(
             args.root,
